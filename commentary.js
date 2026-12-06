@@ -90,6 +90,11 @@
     'obstacle:down:dodged': ['{a} lặn xuống, {o} sượt qua đầu!', '{a} ngụp đầu né {o} trong gang tấc!'],
     'obstacle:up:hit': ['{a} đâm sầm vào {o}, lật nhào!', 'Ối! {a} quên nhảy, vấp {o}!'],
     'obstacle:down:hit': ['Cộp! {a} không kịp lặn, bị {o} đâm trúng!', '{a} đụng ngay {o}, choáng váng!'],
+    // chaos-v11: brake (left) for what falls or crosses ahead, dash (right) away from what comes from behind or below.
+    'obstacle:left:dodged': ['{a} phanh gấp, {o} lướt qua ngay trước mỏ!', 'Kít! {a} thắng lại vừa kịp, né {o} trong gang tấc!'],
+    'obstacle:right:dodged': ['{a} lướt vút đi, bỏ lại {o} phía sau!', 'Vèo! {a} tăng tốc thoát khỏi {o}!'],
+    'obstacle:left:hit': ['Bốp! {a} không kịp phanh, dính {o} lật nhào!', '{a} lao thẳng vào {o}, ối giời ơi!'],
+    'obstacle:right:hit': ['{a} chậm chân, bị {o} cuốn quay mòng mòng!', 'Ối! {o} tóm được {a} rồi!'],
     'obstacle:lucky': ['{a} may mắn lách qua {o}!'],
     'obstacle:over': ['{a} bay vèo qua {o}!'],
     'obstacle:smashed': ['{a} khổng lồ, {o} chẳng cản nổi!'],
@@ -101,6 +106,9 @@
     // chaos-v8 quizzes (read on the owner's page only).
     'quiz:right': ['{a} trả lời đúng, được thưởng tăng tốc!', 'Chuẩn không cần chỉnh! {a} bơi vèo vèo!'],
     'quiz:lucky': ['{a} đoán bừa mà trúng, hên ghê!'],
+    // chaos-v11 mini games.
+    'quiz:pass': ['{a} qua thử thách ngon lành, được tăng tốc!', 'Đạt! {a} bơi nhanh hẳn lên!'],
+    'quiz:excellent': ['Xuất sắc! {a} được tăng tốc thật lâu!', 'Đỉnh của chóp! {a} lướt như bay!'],
     'quiz:lightning': ['Trời phạt! Sét đánh {a} lật thuyền!', 'Ông trời không tha, {a} bị sét đánh!'],
     'quiz:cloud': ['Trời phạt! Mây đen kéo tới mưa xối xả lên đầu {a}!', 'Mưa trút xuống {a}, bơi lóp ngóp!'],
     'quiz:wave': ['Trời phạt! Sóng lớn đẩy {a} lùi lại!', 'Một con sóng ập tới, {a} quay mòng mòng!'],
@@ -136,7 +144,7 @@
     for (const ch of String(text)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
     return h;
   }
-  const LANE_NAMES = { up: 'tảng đá', down: 'con chim sà', speed: 'rune tốc độ', bubble: 'rune bong bóng' };
+  const LANE_NAMES = { up: 'tảng đá', down: 'con chim sà', left: 'trái dừa rơi', right: 'xoáy nước', speed: 'rune tốc độ', bubble: 'rune bong bóng' };
   function laneLine(event, a) {
     // event.thing: what the page drew there (lane-art.js), else the plain name of the key.
     const kind = event.rune ? 'rune' : 'obstacle', o = event.thing || LANE_NAMES[event.rune || event.key] || 'chướng ngại';

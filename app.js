@@ -1,12 +1,13 @@
 (() => {
   'use strict';
-  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
+  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
   // Saved races replay with the engine version they were started on. New races run chaos-v4 (C3: it keeps every chaos-v3 skill).
-  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
+  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
   // Every page of a room must run the same code. BUILD matches the ?v= on index.html's scripts and styles (a test keeps
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
-  const BUILD='20261126-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
+  const BUILD='20261206-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -25,7 +26,7 @@
     if(cast)n+=race.racers.filter(r=>!C3.passive.includes(r.skill.id)).length; // a race with casts sizes it from every skill to come, so it never changes mid-race
     slowMs=Math.round(Math.max(SLOW_MIN,Math.min(SLOW_MAX,((race?.duration||40)*.5/Math.max(1,n)+SLOWMO_WINDOW)*1000)));document.documentElement.style.setProperty('--fx-time',`${slowmoMs()/1000}s`);}
   // New days race at least this long so every twist has room to play out (older days keep their length).
-  const MIN_RACE_SECONDS=50,DEFAULT_RACE_SECONDS=55;let slowmoUntil=0;
+  const MIN_RACE_SECONDS=50,DEFAULT_RACE_SECONDS=65;let slowmoUntil=0;
   // Photo finish: when the runner-up ends within PHOTO_GAP of the line, the last
   // PHOTO_WINDOW race-seconds play at PHOTO_RATE with the camera on the finish line.
   const PHOTO_GAP=.015, PHOTO_WINDOW=1.2, PHOTO_RATE=.3;let photoFinish=false, photoActive=false;
@@ -103,7 +104,7 @@
     &&(l.casts===undefined||Array.isArray(l.casts)&&l.casts.length===count&&l.casts.every(t=>t===null||Number.isFinite(t)&&t>=0))
     &&(l.targets===undefined||Array.isArray(l.targets)&&l.targets.length===count&&l.targets.every(t=>t===null||duckNo(t,count)||Array.isArray(t)&&t.length>0&&t.every(x=>duckNo(x,count))&&new Set(t).size===t.length))
     &&(l.pilots===undefined||Array.isArray(l.pilots)&&l.pilots.length===count&&l.pilots.every(p=>typeof p==='boolean'))
-    &&(l.dodges===undefined||Array.isArray(l.dodges)&&l.dodges.length===count&&l.dodges.every(d=>d===null||Array.isArray(d)&&d.length<=60&&d.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&p[0]>=0&&(p[1]==='up'||p[1]==='down'))));
+    &&(l.dodges===undefined||Array.isArray(l.dodges)&&l.dodges.length===count&&l.dodges.every(d=>d===null||Array.isArray(d)&&d.length<=60&&d.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&p[0]>=0&&DODGE_KEYS.includes(p[1]))));
   const plainLineup=l=>({skills:[...l.skills],traits:[...l.traits],...(l.luck?{luck:[...l.luck]}:{}),...(l.rule?{rule:l.rule}:{}),...(l.casts?{casts:[...l.casts]}:{}),...(l.targets?{targets:l.targets.map(t=>Array.isArray(t)?[...t]:t)}:{}),...(l.pilots?{pilots:[...l.pilots]}:{}),...(l.dodges?{dodges:l.dodges.map(d=>d&&d.map(p=>[...p]))}:{}),...(l.answers?{answers:l.answers.map(x=>x&&[...x])}:{}),...(l.riddles?{riddles:l.riddles.map(x=>x&&x.map(a=>[...a]))}:{})});
   // Special rule: a new one each round (days made before rules existed have none).
   const dayRuleOf=id=>C3.dayRules.find(r=>r.id===id);
@@ -175,7 +176,7 @@
   function tone(f,d=.12,delay=0){if(!sound||!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.10,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+d+.02);o.onended=()=>{o.disconnect();g.disconnect();};}
   function stop(){if(raf!==null)cancelAnimationFrame(raf);raf=null;}
   function schedule(){raf=requestAnimationFrame(frame);}
-  function clearRace(){stop();cancelSfx();visuals?.destroy();visuals=null;race=null;phase='idle';eventCursor=0;runeMarkerKey='';obstacleNodes.clear();pendingDodges=[];pendingRiddles=[];quizAnswer=null;specialsKey='';$('river').classList.remove('upside');document.querySelectorAll('.toll-gate').forEach(e=>e.remove());finaleKey='';document.querySelectorAll('.finale-rock').forEach(e=>e.remove());['quiz-card','quiz-board','camera-pill'].forEach(id=>{const n=$(id);if(n){n.hidden=true;delete n.dataset.key;}});hostLineup=null;document.querySelectorAll('.obstacle-marker').forEach(e=>e.remove());skillNodes=[];if($('dodge-pad'))$('dodge-pad').hidden=true;racerViews=[];currentSample=[];checkpoint=null;lastTimerText='';lastSprintState=false;$('river').classList.remove('is-running');$('race-overlay').hidden=true;$('timer').classList.remove('sprint');$('skill-reveal').replaceChildren();$('event-history').replaceChildren();$('event-feed').replaceChildren();}
+  function clearRace(){stop();cancelSfx();visuals?.destroy();visuals=null;race=null;phase='idle';eventCursor=0;runeMarkerKey='';obstacleNodes.clear();pendingDodges=[];pendingRiddles=[];quizAnswer=null;gameCtl=null;specialsKey='';$('river').classList.remove('upside');document.querySelectorAll('.toll-gate').forEach(e=>e.remove());finaleKey='';document.querySelectorAll('.finale-rock').forEach(e=>e.remove());['quiz-card','quiz-board','camera-pill'].forEach(id=>{const n=$(id);if(n){n.hidden=true;delete n.dataset.key;}});hostLineup=null;document.querySelectorAll('.obstacle-marker').forEach(e=>e.remove());skillNodes=[];if($('dodge-pad'))$('dodge-pad').hidden=true;racerViews=[];currentSample=[];checkpoint=null;lastTimerText='';lastSprintState=false;$('river').classList.remove('is-running');$('race-overlay').hidden=true;$('timer').classList.remove('sprint');$('skill-reveal').replaceChildren();$('event-history').replaceChildren();$('event-feed').replaceChildren();}
 
   function render(){
     if(!current)return;
@@ -508,8 +509,8 @@
       // on this transform: easing chases a moving target and makes overtakes lag.
       const p=glided(r,current.active?.elapsed??race.duration);e.style.transform=`translate3d(${(p*runwayWidth).toFixed(3)}px,${bendAt(p).toFixed(2)}px,0)`;
       const boosting=!!r.boosting&&phase==='running',leading=current.active.elapsed>0&&r.currentRank===1;
-      const flags=(boosting?1:0)|(leading?2:0)|(r.slowed?4:0)|(r.shielded?8:0)|(r.swapping?16:0)|(r.skillUsed?32:0)|(r.pose==='capsized'?64:0)|(r.pose==='spinning'?128:0)|(r.flying?256:0)|(r.pose==='reversed'?512:0)|(r.pose==='frozen'?1024:0)|(r.pose==='ghost'?2048:0)|(r.pose==='lifted'?4096:0)|(r.pose==='asleep'?8192:0)|(r.pose==='hex'?16384:0)|(r.pose==='giant'?32768:0)|(r.bomb?65536:0)|(r.mirror?131072:0)|(r.pose==='grabbed'?262144:0)|(r.pose==='eating'?1<<19:0)|(r.pose==='greedy'?1<<20:0)|(r.pose==='netted'?1<<21:0)|(r.pose==='startled'?1<<22:0)|(r.dodge==='up'?1<<23:0)|(r.dodge==='down'?1<<24:0)|(r.clouded?1<<25:0)|(r.awake?1<<26:0);
-      if(flags!==view.flags){view.flags=flags;e.classList.toggle('boosting',boosting);e.classList.toggle('leading',leading);e.classList.toggle('slowed',!!r.slowed);e.classList.toggle('shielded',!!r.shielded);e.classList.toggle('swapping',!!r.swapping);e.classList.toggle('skill-used',!!r.skillUsed);e.classList.toggle('stunned',!!r.stunned);e.classList.toggle('capsized',r.pose==='capsized');e.classList.toggle('spinning',r.pose==='spinning');e.classList.toggle('flying',!!r.flying);e.classList.toggle('reversed',r.pose==='reversed');e.classList.toggle('frozen',r.pose==='frozen');e.classList.toggle('ghost',r.pose==='ghost');e.classList.toggle('lifted',r.pose==='lifted');e.classList.toggle('asleep',r.pose==='asleep');e.classList.toggle('hex',r.pose==='hex');e.classList.toggle('giant',r.pose==='giant');e.classList.toggle('grabbed',r.pose==='grabbed');for(const c of ['eating','greedy','netted','startled'])e.classList.toggle(c,r.pose===c);e.classList.toggle('dodge-up',r.dodge==='up');e.classList.toggle('dodge-down',r.dodge==='down');e.classList.toggle('clouded',!!r.clouded);e.classList.toggle('awake',!!r.awake);e.classList.toggle('has-bomb',!!r.bomb);e.classList.toggle('has-mirror',!!r.mirror);view.stateBadge.textContent=r.pose==='eating'?'🍜':r.pose==='greedy'?'💸':r.pose==='netted'?'🕸️':r.pose==='startled'?'📣':r.clouded?'⛈️':r.awake?'☕':r.pose==='grabbed'?'🐙':r.pose==='asleep'?'💤':r.pose==='hex'?'🐸':r.pose==='giant'?'🍄':r.pose==='lifted'?'🎈':r.pose==='ghost'?'👻':r.pose==='reversed'?'↩️':r.pose==='frozen'?'🧊':r.pose==='capsized'?'🙃':r.pose==='spinning'?'💫':r.flying?'🪽':r.swapping?'🔄':r.shielded?'🛟':r.mirror?'🪞':r.slowed?'💫':boosting?'⚡':'';skillNodes[r.id]?.classList.toggle('skill-used',!!r.skillUsed);}
+      const flags=(boosting?1:0)|(leading?2:0)|(r.slowed?4:0)|(r.shielded?8:0)|(r.swapping?16:0)|(r.skillUsed?32:0)|(r.pose==='capsized'?64:0)|(r.pose==='spinning'?128:0)|(r.flying?256:0)|(r.pose==='reversed'?512:0)|(r.pose==='frozen'?1024:0)|(r.pose==='ghost'?2048:0)|(r.pose==='lifted'?4096:0)|(r.pose==='asleep'?8192:0)|(r.pose==='hex'?16384:0)|(r.pose==='giant'?32768:0)|(r.bomb?65536:0)|(r.mirror?131072:0)|(r.pose==='grabbed'?262144:0)|(r.pose==='eating'?1<<19:0)|(r.pose==='greedy'?1<<20:0)|(r.pose==='netted'?1<<21:0)|(r.pose==='startled'?1<<22:0)|(r.dodge==='up'?1<<23:0)|(r.dodge==='down'?1<<24:0)|(r.dodge==='left'?1<<27:0)|(r.dodge==='right'?1<<28:0)|(r.clouded?1<<25:0)|(r.awake?1<<26:0);
+      if(flags!==view.flags){view.flags=flags;e.classList.toggle('boosting',boosting);e.classList.toggle('leading',leading);e.classList.toggle('slowed',!!r.slowed);e.classList.toggle('shielded',!!r.shielded);e.classList.toggle('swapping',!!r.swapping);e.classList.toggle('skill-used',!!r.skillUsed);e.classList.toggle('stunned',!!r.stunned);e.classList.toggle('capsized',r.pose==='capsized');e.classList.toggle('spinning',r.pose==='spinning');e.classList.toggle('flying',!!r.flying);e.classList.toggle('reversed',r.pose==='reversed');e.classList.toggle('frozen',r.pose==='frozen');e.classList.toggle('ghost',r.pose==='ghost');e.classList.toggle('lifted',r.pose==='lifted');e.classList.toggle('asleep',r.pose==='asleep');e.classList.toggle('hex',r.pose==='hex');e.classList.toggle('giant',r.pose==='giant');e.classList.toggle('grabbed',r.pose==='grabbed');for(const c of ['eating','greedy','netted','startled'])e.classList.toggle(c,r.pose===c);for(const k of DODGE_KEYS)e.classList.toggle(`dodge-${k}`,r.dodge===k);e.classList.toggle('clouded',!!r.clouded);e.classList.toggle('awake',!!r.awake);e.classList.toggle('has-bomb',!!r.bomb);e.classList.toggle('has-mirror',!!r.mirror);view.stateBadge.textContent=r.pose==='eating'?'🍜':r.pose==='greedy'?'💸':r.pose==='netted'?'🕸️':r.pose==='startled'?'📣':r.clouded?'⛈️':r.awake?'☕':r.pose==='grabbed'?'🐙':r.pose==='asleep'?'💤':r.pose==='hex'?'🐸':r.pose==='giant'?'🍄':r.pose==='lifted'?'🎈':r.pose==='ghost'?'👻':r.pose==='reversed'?'↩️':r.pose==='frozen'?'🧊':r.pose==='capsized'?'🙃':r.pose==='spinning'?'💫':r.flying?'🪽':r.swapping?'🔄':r.shielded?'🛟':r.mirror?'🪞':r.slowed?'💫':boosting?'⚡':'';skillNodes[r.id]?.classList.toggle('skill-used',!!r.skillUsed);}
       // Faces: dizzy when knocked over, silly when spun, cool when flying, grumpy when slowed, party when winning.
       const face=r.pose==='eating'?'😋':r.pose==='greedy'?'🤑':r.pose==='netted'?'😫':r.pose==='startled'?'😳':r.dodge?'😤':r.clouded?'😩':r.awake?'🤩':r.pose==='grabbed'?'😖':r.pose==='asleep'?'😴':r.pose==='hex'?'🐸':r.pose==='giant'?'😈':r.bomb?'😰':r.pose==='lifted'?'😨':r.pose==='ghost'?'😇':r.pose==='reversed'?'😱':r.pose==='frozen'?'🥶':r.pose==='capsized'?'😵':r.pose==='spinning'?'🤪':r.flying?'😎':r.slowed?'😣':current.active.elapsed>=race.duration&&r.rank===1?'🥳':'';
       if(face!==view.face){view.face=face;view.emote.textContent=face;view.emote.classList.toggle('show',!!face);}
@@ -752,7 +753,7 @@
   // Host: a key a player pressed, at their own race time. Like a cast, it only changes the race from then on.
   function dodgeFor(duck,t,key){
     const a=current?.active,list=a?.lineup?.dodges?.[duck]||[];
-    if(viewer||!a?.lineup?.dodges||!race?.racers[duck]||!['up','down'].includes(key)||!Number.isFinite(t)||t<0||t>race.duration||list.length>=60||list.some(p=>p[0]===t&&p[1]===key))return false;
+    if(viewer||!a?.lineup?.dodges||!race?.racers[duck]||!raceKeys().includes(key)||!Number.isFinite(t)||t<0||t>race.duration||list.length>=60||list.some(p=>p[0]===t&&p[1]===key))return false;
     const base=plainLineup(a.lineup),lineup={...base,dodges:base.dodges.map((d,i)=>i===duck?[...(d||[]),[t,key]]:d)};
     let next;try{next=engineFor(a.engine).createRace(participants().map((_,i)=>A.name(i)),current.session.duration,a.seed,lineup);}catch(e){toast(e.message);return false;}
     a.lineup=lineup;swapRace(next);save();publishRoom(true);return true;
@@ -792,7 +793,9 @@
   }
   // What each lane thing of this race looks like (lane-art.js): its drawing comes from the race seed and its place, so
   // every page draws the same. Older races without lanes fall back to the kind alone.
-  let laneLooks=null;const kindById=id=>C3.obstacles.find(o=>o.id===id),keyWord=k=>k==='up'?'nhảy ⬆️':'lặn ⬇️';
+  // The keys a race's lanes take: ↑↓, and ←→ too from chaos-v11.
+  const raceKeys=()=>engineFor(current?.active?.engine)?.keys||DODGE_KEYS.slice(0,2);
+  let laneLooks=null;const kindById=id=>C3.obstacles.find(o=>o.id===id),keyWord=k=>({up:'nhảy ⬆️',down:'lặn ⬇️',left:'phanh ⬅️',right:'lướt ➡️'})[k]||'';
   const pickOf=k=>Math.imul((Number(race.seed)>>>0)^Math.imul(k+1,0x9e3779b1),0x85ebca6b)>>>16;
   function thingOf(e){
     if(laneLooks?.race!==race)laneLooks={race,list:(race.obstacles||[]).map((o,k)=>'duck' in o?window.DuckLaneArt.look(kindById(o.kind),pickOf(k)):null)};
@@ -824,6 +827,8 @@
   // The player's own question: three big answers and the seconds left; once answered, right or wrong at once.
   function renderMyQuiz(card,elapsed,settled){
     const duck=myDuck(),r=Number.isInteger(duck)?riddleShown(duck,elapsed):null,q=r||(Number.isInteger(duck)?quizOf(duck):null);
+    const own=Number.isInteger(duck)?quizOf(duck):null;
+    if(gameOf(own)&&(!r||elapsed>=own.at&&elapsed<own.at+race.quizTime+QUIZ_LINGER&&!riddleFor$(duck,elapsed))){renderMyGame(card,own,elapsed,settled(duck));return;}
     const done=r?riddleDone(r,elapsed):q&&settled(duck),text=q&&quizText(q),total=r?riddleTime():race?.quizTime;
     const shown=!!text&&(elapsed>=q.at&&elapsed<q.at+total||!!done&&elapsed<done.time+QUIZ_LINGER);
     if(card.hidden===shown)card.hidden=!shown;if(!shown)return;
@@ -841,16 +846,38 @@
     const left=Math.max(0,q.at+total-elapsed),bar=card.querySelector('.quiz-bar');bar.style.transform=`scaleX(${(left/total).toFixed(3)})`;
     card.dataset.urgent=String(left>0&&left<2&&!given);
   }
+  // chaos-v11: the player's own mini game (mini-games.js) in the quiz card. The page judges it and sends the grade to
+  // the host like a quiz answer; the card then shows how the race took it.
+  let gameCtl=null;const GAME_GRACE=.5;
+  const GAME_UNKNOWN={name:'Thử thách',icon:'🎮',doing:'đang chơi thử thách',how:'tải lại trang để chơi'};
+  const gameOf=q=>q?.game&&q.game!=='quiz'?window.DuckMiniGames?.games[q.game]||GAME_UNKNOWN:null;
+  const gameOpen=()=>!!gameCtl&&$('quiz-card')?.hidden===false&&quizOpen(gameCtl.q,current?.active?.elapsed);
+  function renderMyGame(card,q,elapsed,done){
+    const total=race.quizTime,shown=elapsed>=q.at&&elapsed<q.at+total||!!done&&elapsed<done.time+QUIZ_LINGER;
+    if(card.hidden===shown)card.hidden=!shown;if(!shown)return;
+    const g=gameOf(q),key=`g|${race.seed}|${q.duck}|${q.at}|${q.game}`;
+    if(card.dataset.key!==key||!gameCtl){
+      card.dataset.key=key;card.classList.remove('riddle');const given=answerOf(q.duck,q);
+      try{gameCtl=window.DuckMiniGames.create(q.game,q.pick,{time:total,given:given?given[1]:null,onGrade:grade=>submitAnswer(q,grade)});}catch(e){toast(e.message);card.hidden=true;return;}
+      gameCtl.q=q;card.replaceChildren(node('div','quiz-head',`${g.icon} ${g.name} · ${g.how}`),gameCtl.el,node('div','quiz-foot'));
+      card.querySelector('.quiz-foot').append(node('i','quiz-bar'),node('span','quiz-verdict',''));
+    }
+    gameCtl.render(elapsed-q.at);
+    const verdict=done?`${done.icon} ${done.label}`:'',v=card.querySelector('.quiz-verdict');if(v.textContent!==verdict)v.textContent=verdict;
+    const left=Math.max(0,q.at+total-elapsed);card.querySelector('.quiz-bar').style.transform=`scaleX(${(left/total).toFixed(3)})`;
+    card.dataset.urgent=String(left>0&&left<2&&gameCtl.result===null);
+  }
   // Everyone's open questions on the host's page (the shared screen), then each one's outcome for a moment.
   function renderQuizBoard(board,elapsed,settled){
     const asks=[...(race.quizzes||[]).map(q=>({q,total:race.quizTime,done:settled(q.duck)})),...(race.riddles||[]).map(q=>({q,total:riddleTime(),done:riddleDone(q,elapsed),riddle:true}))];
     const list=asks.filter(({q,total,done})=>elapsed>=q.at&&elapsed<q.at+total||done&&elapsed<done.time+QUIZ_LINGER);
     if(board.hidden===!!list.length)board.hidden=!list.length;if(!list.length)return;
-    const key=`${race.seed}|`+list.map(i=>`${i.riddle?'r':'q'}${i.q.duck}.${i.q.at}.${i.q.pick}${i.done?i.done.outcome:''}`).join();
+    const key=`${race.seed}|`+list.map(i=>`${i.riddle?'r':'q'}${i.q.duck}.${i.q.at}.${i.q.pick}${i.q.game||''}${i.done?i.done.outcome:''}`).join();
     if(board.dataset.key!==key){board.dataset.key=key;board.replaceChildren(...list.map(({q,done,total,riddle})=>{
-      const who=owners[q.duck]||A.name(q.duck),text=quizText(q),bad=done&&(riddle?['wrong','late'].includes(done.outcome):!!done.penalty);
+      const who=owners[q.duck]||A.name(q.duck),game=!riddle&&gameOf(q),text=game?null:quizText(q),bad=done&&(riddle?['wrong','late'].includes(done.outcome):!!done.penalty);
       const row=node('div',`quiz-row${riddle?' riddle':''}${done?(bad?' bad':' good'):''}`);row.dataset.end=String(q.at+total);row.dataset.total=String(total);
-      if(done)row.append(node('strong','',`${done.icon} ${who}: ${done.label}`));
+      if(done)row.append(node('strong','',`${done.icon} ${who}: ${game?`${game.name} · `:''}${done.label}`));
+      else if(game)row.append(node('strong','',`${game.icon} ${who} ${game.doing}`),node('i','quiz-bar'));
       else{row.append(node('strong','',riddle?`❓ ${who} giải đố mẹo của ${owners[q.by]||A.name(q.by)}`:`🧠 ${who} đang giải đố`),node('span','quiz-row-q',text?text.q:''));if(text)row.append(node('span','quiz-row-a',text.answers.map((t,i)=>`${i+1}. ${t}`).join('   ')));row.append(node('i','quiz-bar'));}
       return row;}));}
     for(const row of board.querySelectorAll('.quiz-row:not(.good):not(.bad)')){const bar=row.querySelector('.quiz-bar');if(bar)bar.style.transform=`scaleX(${(Math.max(0,Number(row.dataset.end)-elapsed)/Number(row.dataset.total)).toFixed(3)})`;}
@@ -858,8 +885,13 @@
   // Player: the answer counts on this page at once and goes to the host (kept until the host's race has it).
   function answerQuiz(choice){
     const r=riddleFor$(myDuck(),current?.active?.elapsed);if(r){answerRiddle(r,choice);return;}
-    const duck=myDuck(),a=current?.active,q=quizOf(duck);
-    if(!viewer||!room||phase!=='running'||!q||!a?.lineup?.answers||!Number.isInteger(duck)||!quizOpen(q,a.elapsed)||answerOf(duck,q))return;
+    const q=quizOf(myDuck());if(!gameOf(q))submitAnswer(q,choice);
+  }
+  // A quiz choice, or a mini game's grade (chaos-v11), for this page's duck while its slot is open.
+  function submitAnswer(q,choice){
+    const duck=myDuck(),a=current?.active;
+    const late=gameOf(q)?GAME_GRACE:0;
+    if(!viewer||!room||phase!=='running'||!q||q.duck!==duck||!a?.lineup?.answers||!Number.isInteger(duck)||!(a.elapsed>=q.at&&a.elapsed<q.at+race.quizTime+late)||answerOf(duck,q))return;
     const t=Math.min(q.at+race.quizTime,Math.max(q.at,Math.round(a.elapsed*100)/100));quizAnswer={race:a.id,duck,answer:[t,choice],at:performance.now()};
     applyLineup(withPending(hostLineup?.id===a.id?hostLineup.lineup:a.lineup,false));renderQuiz(a.elapsed);
     Promise.resolve(room.send({kind:'answer',player:meId,race:a.id,time:t,choice})).catch(e=>toast(e.message));
@@ -941,7 +973,7 @@
       :e.penalty==='wave'?{...e,type:'obstacle',key:'up',outcome:'hit',chips:'#e9fbff'}:e.penalty?null:{...e,type:'obstacle',rune:'speed',key:'up',outcome:'grabbed'};
     if(fx)visuals?.event(fx,currentSample,elapsed,race.sample(Math.max(0,e.time-.051)));
     if(e.penalty&&e.effect==='hit')flashHits({type:'hazard',outcome:'hit',actorId:e.actorId});
-    if(e.actorId===myDuck()){narrate(window.DuckCommentary?.line(e,id=>owners[id]||A.name(id)),2);sfx({lightning:'thunder',cloud:'rain',wave:'wave'}[e.penalty]||(e.outcome==='right'?'ding':'sparkle'));}
+    if(e.actorId===myDuck()){narrate(window.DuckCommentary?.line(e,id=>owners[id]||A.name(id)),2);sfx({lightning:'thunder',cloud:'rain',wave:'wave'}[e.penalty]||(['right','excellent'].includes(e.outcome)?'ding':'sparkle'));}
   }
   // The player's pad: the next thing in their lane and its key, then how it went for a moment.
   function renderDodge(){
@@ -949,7 +981,8 @@
     const shown=!!(viewer&&a?.lineup?.dodges&&race?.obstacles&&Number.isInteger(duck)&&race.racers[duck]);
     if(pad.hidden===shown)pad.hidden=!shown;if(!shown)return;
     const now=a.elapsed,meets=race.events.filter(e=>e.type==='obstacle'&&e.actorId===duck&&!(race.obstacles[e.line]?.from>now)),quiz=quizOf(duck);
-    if(quiz&&quizOpen(quiz,now)||riddleFor$(duck,now)){if(pad.dataset.state!=='idle')pad.dataset.state='idle';const status=$('dodge-status'),t='🧠 Đang giải đố · bấm 1, 2 hoặc 3';if(status.textContent!==t)status.textContent=t;return;}
+    const keys=raceKeys().length===4?'4':'2';if(pad.dataset.keys!==keys)pad.dataset.keys=keys;
+    if(quiz&&quizOpen(quiz,now)||riddleFor$(duck,now)){if(pad.dataset.state!=='idle')pad.dataset.state='idle';const g=!riddleFor$(duck,now)&&gameOf(quiz),status=$('dodge-status'),t=g?`${g.icon} Đang chơi ${g.name}`:'🧠 Đang giải đố · bấm 1, 2 hoặc 3';if(status.textContent!==t)status.textContent=t;return;}
     const done=meets.findLast(e=>e.time<=now&&now-e.time<1.2),next=meets.find(e=>e.time>now);
     let state,text,chosen='';
     if(done){const k=thingOf(done),bad=done.outcome==='hit'||done.outcome==='missed';state=bad?'hit':'pass';
@@ -964,7 +997,7 @@
       else{state='late';text=`${k.icon} ${k.name} · trễ rồi!`;}
     }
     if(pad.dataset.state!==state)pad.dataset.state=state;const status=$('dodge-status');if(status.textContent!==text)status.textContent=text;
-    $('dodge-up').classList.toggle('on',chosen==='up');$('dodge-down').classList.toggle('on',chosen==='down');
+    for(const k of DODGE_KEYS)$(`dodge-${k}`)?.classList.toggle('on',chosen===k);
   }
   // One thing per lane at a time: a lane's next obstacle or rune comes into sight OBSTACLE_SHOW s (race time) before
   // its duck gets there. Then an obstacle is left behind (passed) or knocked (crashed), a rune is eaten (grabbed) or
@@ -1186,16 +1219,19 @@
   $('room-open').onclick=()=>{renderRoom();open('room-dialog');};$('room-close').onclick=()=>{close('room-dialog');if(skillsAfterRoom){skillsAfterRoom=false;showSkills();}};
   $('open-skills').onclick=showSkills;$('open-skills-inline').onclick=showSkills;$('skills-close').onclick=()=>close('skills-dialog');
   $('cancel-season').onclick=requestCancelSeason;$('cancel-season-close').onclick=()=>close('cancel-season-dialog');$('confirm-cancel-season').onclick=confirmCancelSeason;
-  $('cast').onclick=viewerCast;$('dodge-up').onclick=e=>{e.currentTarget.blur();viewerDodge('up');};$('dodge-down').onclick=e=>{e.currentTarget.blur();viewerDodge('down');};$('result-close').onclick=()=>close('result-dialog');$('result-next').onclick=()=>dialogAction();$('export').onclick=exportCsv;$('saved-games').onclick=showSessions;$('sessions-close').onclick=()=>close('sessions-dialog');
+  $('cast').onclick=viewerCast;$('dodge-up').onclick=e=>{e.currentTarget.blur();viewerDodge('up');};$('dodge-down').onclick=e=>{e.currentTarget.blur();viewerDodge('down');};$('dodge-left').onclick=e=>{e.currentTarget.blur();viewerDodge('left');};$('dodge-right').onclick=e=>{e.currentTarget.blur();viewerDodge('right');};$('result-close').onclick=()=>close('result-dialog');$('result-next').onclick=()=>dialogAction();$('export').onclick=exportCsv;$('saved-games').onclick=showSessions;$('sessions-close').onclick=()=>close('sessions-dialog');
   $('final-summary').onclick=()=>{if(outcome().status==='tie'){if(current.stage==='picking'&&current.type==='tie'){toast('Chọn vịt cho nhóm đồng điểm ở bên dưới.');return;}next();}else{current.stage='complete';save();render();showFinal();}};
   $('slow-fx').onclick=()=>{slowFx=!slowFx;try{localStorage.setItem(SLOW_FX_KEY,slowFx?'1':'0');}catch{}setSlowFx();publishRoom();};
   $('sound').onclick=()=>{sound=!sound;try{localStorage.setItem(SOUND_KEY,sound?'1':'0');}catch{}if(!sound){endAmbience();cancelSfx();window.speechSynthesis?.cancel?.();}setSound();activateAudio();tone(700);};
   $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.body.requestFullscreen)await document.body.requestFullscreen();else toast('Dùng phím F11 để mở toàn màn hình.');}catch{toast('Dùng phím F11 để mở toàn màn hình.');}};
-  document.addEventListener('keydown',e=>{if(!viewer||$('cast').hidden||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,textarea,select,a,button:not(.cast-target):not(#cast):not(.dodge-key)')||document.querySelector('dialog[open]'))return;
-    if(e.code==='Space'){e.preventDefault();if(!e.repeat)viewerCast();return;}const step={ArrowLeft:-1,ArrowRight:1}[e.key];if(step&&!$('cast-targets').hidden){e.preventDefault();aimStep(step);}});
-  // Race room (chaos-v4): ↑ jumps, ↓ dives over the next obstacle.
-  document.addEventListener('keydown',e=>{if(!viewer||e.repeat||e.ctrlKey||e.altKey||e.metaKey||!['1','2','3'].includes(e.key)||$('quiz-card')?.hidden!==false||e.target.closest('input,textarea,select')||document.querySelector('dialog[open]'))return;e.preventDefault();answerQuiz(Number(e.key)-1);});
-  document.addEventListener('keydown',e=>{if(!viewer||e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('dodge-pad').hidden||!['ArrowUp','ArrowDown'].includes(e.key)||e.target.closest('input,textarea,select')||document.querySelector('dialog[open]'))return;e.preventDefault();viewerDodge(e.key==='ArrowUp'?'up':'down');});
+  document.addEventListener('keydown',e=>{if(!viewer||$('cast').hidden||gameOpen()||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,textarea,select,a,button:not(.cast-target):not(#cast):not(.dodge-key)')||document.querySelector('dialog[open]'))return;
+    if(e.code==='Space'){e.preventDefault();if(!e.repeat)viewerCast();return;}const step=raceKeys().length===4?0:{ArrowLeft:-1,ArrowRight:1}[e.key];if(step&&!$('cast-targets').hidden){e.preventDefault();aimStep(step);}});
+  // chaos-v11: while a mini game is open, its keys (arrows, SPACE, 1–3) are the game's.
+  document.addEventListener('keydown',e=>{if(!viewer||e.ctrlKey||e.altKey||e.metaKey||!gameOpen()||e.target.closest('input,textarea,select')||document.querySelector('dialog[open]'))return;if(gameCtl.key(e,current.active.elapsed-gameCtl.q.at)||ARROW_KEY[e.key]||e.code==='Space')e.preventDefault();});
+  document.addEventListener('keyup',e=>{if(!viewer||!gameCtl||!current?.active)return;if(gameCtl.keyup(e,current.active.elapsed-gameCtl.q.at)||gameOpen()&&e.code==='Space')e.preventDefault();});
+  // Race room (chaos-v4): ↑ jumps, ↓ dives over the next obstacle (chaos-v11: ← brakes, → dashes).
+  document.addEventListener('keydown',e=>{if(!viewer||e.repeat||e.ctrlKey||e.altKey||e.metaKey||!['1','2','3'].includes(e.key)||$('quiz-card')?.hidden!==false||gameOpen()||e.target.closest('input,textarea,select')||document.querySelector('dialog[open]'))return;e.preventDefault();answerQuiz(Number(e.key)-1);});
+  document.addEventListener('keydown',e=>{if(!viewer||e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('dodge-pad').hidden||gameOpen()||!raceKeys().includes(ARROW_KEY[e.key])||e.target.closest('input,textarea,select')||document.querySelector('dialog[open]'))return;e.preventDefault();viewerDodge(ARROW_KEY[e.key]);});
   document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,textarea,button,a,select')||document.querySelector('dialog[open]')||viewer)return;e.preventDefault();if(current?.active)pause();else if(current?.stage==='picking')start();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&current?.active)save();});window.addEventListener('pagehide',()=>{if(current)save();});
   new ResizeObserver(measure).observe($('river'));

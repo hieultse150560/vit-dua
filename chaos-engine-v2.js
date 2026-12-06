@@ -143,6 +143,13 @@
   // chaos-v4 race rooms: what lies across the river; `key` is how a duck gets past (up = jump over, down = dive under).
   const OBSTACLES = freeze([{ id: 'log', name: 'Khúc gỗ', icon: '🪵', key: 'up' }, { id: 'rock', name: 'Đá ngầm', icon: '🪨', key: 'up' },
     { id: 'branch', name: 'Cành cây thấp', icon: '🌿', key: 'down' }, { id: 'bird', name: 'Chim sà', icon: '🦅', key: 'down' }]);
+  // chaos-v11 lanes: two more keys. left = brake for something that falls or crosses just ahead, right = dash away from
+  // something coming from behind or below. Two kinds per key, so every key comes up as often.
+  const OBSTACLES_V11 = freeze([...OBSTACLES, { id: 'fall', name: 'Vật rơi trước mặt', icon: '🥥', key: 'left' }, { id: 'cross', name: 'Ghe chạy ngang', icon: '🛶', key: 'left' },
+    { id: 'whirl', name: 'Xoáy nước', icon: '🌀', key: 'right' }, { id: 'snap', name: 'Cá sấu đớp', icon: '🐊', key: 'right' }]);
+  const DODGE_KEYS = freeze(['up', 'down', 'left', 'right']), DODGE_MARK = freeze({ up: 128, down: 256, left: 16384, right: 32768 });
+  // A thing that falls on a duck (or one it jumps into) capsizes it; one from above, behind or below spins it.
+  const hitBy = key => (key === 'up' || key === 'left' ? 'capsized' : 'spinning');
   // chaos-v5 lanes: runes lying in a lane too, jump (up) for one floating above the water, dive (down) for one down below.
   const LANE_RUNES = freeze([{ id: 'spark', name: 'Rune tốc độ', icon: '⚡', key: 'up', rune: 'speed' }, { id: 'pearl', name: 'Rune bong bóng', icon: '🫧', key: 'down', rune: 'bubble' }]);
   const OBSTACLE_LABEL = { dodged: 'NÉ ĐẸP!', lucky: 'MAY MẮN NÉ ĐƯỢC!', over: 'BAY QUA CHƯỚNG NGẠI!', smashed: 'GIẪM NÁT CHƯỚNG NGẠI!', hit: 'VẤP CHƯỚNG NGẠI!', immune: 'KHÔNG HỀ HẤN!',
@@ -422,8 +429,10 @@
   const TUNING_V8 = freeze(merged(TUNING_V6, { quiz: { from: 0.22, to: 0.66, time: 5, luck: 0.6, stun: 1.5, slow: 0.4, slowTime: 3, knock: 3, spin: 0.6, quiet: 1 } }));
   const V8_RULES = freeze({ ...V7_RULES, tuning: TUNING_V8, quiz: true });
   const QUIZ_PENALTIES = freeze(['lightning', 'cloud', 'wave']);
-  const QUIZ_LABEL = { right: 'TRẢ LỜI ĐÚNG!', lucky: 'ĐOÁN BỪA MÀ TRÚNG!', lightning: 'TRỜI PHẠT: SÉT ĐÁNH!', cloud: 'TRỜI PHẠT: MÂY MƯA!', wave: 'TRỜI PHẠT: SÓNG ĐẨY LÙI!' };
-  const QUIZ_ICON = { right: '✅', lucky: '🍀', lightning: '⚡', cloud: '🌧️', wave: '🌊' };
+  const QUIZ_LABEL = { right: 'TRẢ LỜI ĐÚNG!', lucky: 'ĐOÁN BỪA MÀ TRÚNG!', pass: 'ĐẠT!', excellent: 'XUẤT SẮC!', lightning: 'TRỜI PHẠT: SÉT ĐÁNH!', cloud: 'TRỜI PHẠT: MÂY MƯA!', wave: 'TRỜI PHẠT: SÓNG ĐẨY LÙI!' };
+  const QUIZ_ICON = { right: '✅', lucky: '🍀', pass: '👍', excellent: '🌟', lightning: '⚡', cloud: '🌧️', wave: '🌊' };
+  // chaos-v11: what a mini game's grade (lineup.answers[duck][1]) means.
+  const GAME_GRADES = freeze(['miss', 'pass', 'excellent']);
   // chaos-v9: chaos-v8 with six skills that bring new rules (traps in a rival's lane, a riddle that can backfire, a speed
   // camera, a pickpocket, a toll gate, an upside-down world), and ducks nobody steers get past lane things and quizzes
   // more often (`luck`), so a player who is not in the room is not left far behind.
@@ -456,6 +465,15 @@
   const V9_RULES = freeze({ ...V8_RULES, skills: freeze([...V8_RULES.skills, ...v9Skills.map(s => ({ ...s, tier: V9_TIER[s.id] }))]), tuning: TUNING_V9 });
   // chaos-v10: chaos-v9 without the speed camera (taken out of the deck on 2026-11-24). chaos-v9 races still rebuild with it.
   const V10_RULES = freeze({ ...V9_RULES, skills: freeze(V9_RULES.skills.filter(s => s.id !== 'camera')) });
+  // chaos-v11: chaos-v10 with a mini game box and four-way lanes.
+  // - Each duck's quiz slot holds one of `games`, dealt from a shuffled deck so a race mixes them; each lasts quiz.time s.
+  //   The quiz keeps its question. For the others the player's page judges the play and sends a grade in lineup.answers
+  //   (GAME_GRADES): excellent = a speed rune `excellent` times as long, pass = a speed rune, miss or late = the sky.
+  // - Lanes hold things for four keys (OBSTACLES_V11), as many as fit: one per `every` s of the lane stretch, at least
+  //   `gapTime` s apart, so a longer race meets more of them.
+  const TUNING_V11 = freeze(merged(TUNING_V9, { quiz: { time: 6, excellent: 1.6 }, lane: { every: 5.5, gapTime: 3 } }));
+  const V11_TRAPS = 'Thả liền 3 chướng ngại vào làn con dẫn đầu, mỗi cái một hướng né khác nhau: chủ vịt phải bấm né đủ cả 3, trượt cái nào vấp cái đó.';
+  const V11_RULES = freeze({ ...V10_RULES, skills: freeze(V10_RULES.skills.map(s => (s.id === 'traps' ? { ...s, description: V11_TRAPS } : s))), tuning: TUNING_V11, games: freeze(['quiz', 'code', 'cups', 'frogs', 'throw']), laneKinds: OBSTACLES_V11 });
   // Skills and traits for each duck, dealt before the picks (chaos-v3); the same seed always deals the same lineup.
   function dealLineup(rules, count, seed) {
     const deckOf = (list, salt) => shuffled(Array.from({ length: Math.ceil(count / list.length) }, () => list).flat(), randomFor(seed, salt)).slice(0, count);
@@ -482,12 +500,12 @@
       || targets.some(t => t !== null && !duck(t) && !(Array.isArray(t) && t.length > 0 && t.every(duck) && new Set(t).size === t.length))))
       throw new RangeError('Mục tiêu skill không hợp lệ.');
     // Race room (chaos-v4): which ducks an owner steers through the obstacles from their own device (the rest get past on
-    // luck), and the keys pressed per duck: [race time, 'up' | 'down'].
+    // luck), and the keys pressed per duck: [race time, 'up' | 'down'] ('left' | 'right' too since chaos-v11).
     const pilots = lineup.pilots === undefined ? null : lineup.pilots;
     if (pilots !== null && (!Array.isArray(pilots) || pilots.length !== count || pilots.some(p => typeof p !== 'boolean'))) throw new RangeError('Danh sách người lái không hợp lệ.');
     const dodges = lineup.dodges === undefined ? null : lineup.dodges;
     if (dodges !== null && (!Array.isArray(dodges) || dodges.length !== count || dodges.some(list => list !== null && (!Array.isArray(list) || list.length > MAX_DODGES
-      || list.some(p => !Array.isArray(p) || p.length !== 2 || typeof p[0] !== 'number' || !Number.isFinite(p[0]) || p[0] < 0 || !['up', 'down'].includes(p[1]))))))
+      || list.some(p => !Array.isArray(p) || p.length !== 2 || typeof p[0] !== 'number' || !Number.isFinite(p[0]) || p[0] < 0 || !(rules.laneKinds ? DODGE_KEYS : DODGE_KEYS.slice(0, 2)).includes(p[1]))))))
       throw new RangeError('Lệnh né chướng ngại không hợp lệ.');
     // Race room (chaos-v8): each duck's answer to its quiz, [race time, choice 0–2] (null = none yet).
     const answers = lineup.answers === undefined ? null : lineup.answers;
@@ -598,13 +616,16 @@
     // Race room (chaos-v5): instead, each lane has its own obstacles and runes at random spots, all in sight from the start.
     // Each duck meets its own at its own time; its owner's key (or luck) gets it past or grabs the rune. They replace the
     // runes that pick themselves up. Same stream as the lines, so nothing else in the race shifts.
-    const items = [], calmFrom = R.calmEnd ? duration * R.calmEnd : duration;
+    const items = [], calmFrom = R.calmEnd ? duration * R.calmEnd : duration, laneKinds = rules.laneKinds || OBSTACLES;
+    // chaos-v11: as many obstacles as fit the race (one per `every` s of the lane stretch), `gapTime` s apart at least.
+    const laneCount = !rules.lanes ? 0 : O.every ? Math.max(O.count - 1, Math.round((O.to - O.from) * duration / O.every)) : duration >= O.longRace ? O.count : O.count - 1;
+    const laneGap = !rules.lanes ? 0 : O.gapTime ? Math.min(O.gap, O.gapTime / duration) : O.gap;
     if (obstacleRng && rules.lanes) for (const id of ids) {
-      const kinds = shuffled([...Array.from({ length: duration >= O.longRace ? O.count : O.count - 1 }, () => OBSTACLES[obstacleRng.integer(OBSTACLES.length)]),
+      const kinds = shuffled([...Array.from({ length: laneCount }, () => laneKinds[obstacleRng.integer(laneKinds.length)]),
         ...Array.from({ length: O.runes * (R.runeScale || 1) }, () => LANE_RUNES[obstacleRng.integer(LANE_RUNES.length)])], obstacleRng);
       // Uniformly random spots `gap` apart: random points in what is left once the gaps are taken out, sorted, gaps put back.
-      const free = O.to - O.from - (kinds.length - 1) * O.gap, spots = kinds.map(() => obstacleRng.unit() * free).sort((a, b) => a - b);
-      kinds.forEach((kind, k) => items.push({ duck: id, kind, luck: obstacleRng.unit() < O.luck, met: false, at: (O.from + spots[k] + k * O.gap) * duration * MAP_COURSE }));
+      const free = O.to - O.from - (kinds.length - 1) * laneGap, spots = kinds.map(() => obstacleRng.unit() * free).sort((a, b) => a - b);
+      kinds.forEach((kind, k) => items.push({ duck: id, kind, luck: obstacleRng.unit() < O.luck, met: false, at: (O.from + spots[k] + k * laneGap) * duration * MAP_COURSE }));
     }
     // Race room (chaos-v8): one quiz per duck at its own moment, spread out so they open one after another. `pick` chooses
     // the question (the app's bank), `right` where its right answer sits among the three. Its own stream: nothing shifts.
@@ -614,9 +635,18 @@
       const quizRng = randomFor(seed, 0x5155495a), order = shuffled(ids, quizRng);
       order.forEach((id, k) => { quizzes[id] = { duck: id, at: tick(duration * (QZ.from + (quizTo - QZ.from) * (k + .2 + quizRng.unit() * .6) / count)) / HZ,
         pick: quizRng.integer(1 << 30), right: quizRng.integer(3), luck: quizRng.unit() < QZ.luck, penalty: QUIZ_PENALTIES[quizRng.integer(3)], done: false }; });
+      // chaos-v11: which game each duck plays, dealt from full sets of them, each shuffled on its own, so a race of five
+      // or more plays every game (its own stream: the quizzes stay put).
+      if (rules.games) {
+        const gameRng = randomFor(seed, 0x47414d45), deck = Array.from({ length: Math.ceil(count / rules.games.length) }, () => shuffled(rules.games, gameRng)).flat();
+        ids.forEach((id, k) => { quizzes[id].game = deck[k]; });
+      }
     }
-    const quizzing = id => quizzes.length > 0 && now >= quizzes[id].at - QZ.quiet - 1e-9 && now <= quizzes[id].at + QZ.time + .5 + 1e-9
+    const quizzing = (id, after = .5) => quizzes.length > 0 && now >= quizzes[id].at - QZ.quiet - 1e-9 && now <= quizzes[id].at + QZ.time + after + 1e-9
       || riddles.some(q => q.duck === id && now >= q.at - 1e-9 && now <= q.at + tuning.riddle.time + .5 + 1e-9);
+    // chaos-v11: a lane stays quiet a key window (O.window) after its duck's game, as the keys were the game's until it
+    // ended (a riddle still only waits the usual .5 s).
+    const laneQuiet = id => quizzing(id, rules.games ? O.window : .5);
     const runeCount = lanes ? 0 : Math.max(3, Math.ceil(count / 3)) * (R.runeScale || 1);
     for (let i = 0; i < runeCount; i++) {
       // chaos-v3: lucky ducks find runes more often (all weights 1 without luck: the same draw as before).
@@ -753,9 +783,10 @@
     // chaos-v9 traps: `count` lane things in a duck's lane, keys alternating, met `first`, `first + every`, … s from now at
     // its speed of the moment (a duck slowed or pushed meets them later, so it only gets longer to press).
     function layTraps(duck, owner) {
-      const TR = tuning.traps, speed = duck.speeds[Math.min(segmentCount - 1, Math.floor(now / segmentLength))], up = effectRng.unit() < .5;
+      // chaos-v11: the keys go round all four from a random one.
+      const TR = tuning.traps, speed = duck.speeds[Math.min(segmentCount - 1, Math.floor(now / segmentLength))], first = effectRng.unit(), up = first < .5;
       for (let k = 0; k < TR.count; k++) {
-        const key = (k % 2 === 0) === up ? 'up' : 'down', choices = OBSTACLES.filter(o => o.key === key);
+        const key = rules.laneKinds ? DODGE_KEYS[(Math.floor(first * 4) + k) % 4] : (k % 2 === 0) === up ? 'up' : 'down', choices = laneKinds.filter(o => o.key === key);
         items.push({ duck: duck.id, kind: choices[effectRng.integer(choices.length)], luck: effectRng.unit() < TR.luck, met: false,
           at: duck.distance + speed * (TR.first + k * TR.every), trap: owner.id, from: now });
       }
@@ -1490,7 +1521,7 @@
       let outcome = now < racer.flyUntil || now < racer.ghostUntil ? 'over' : now < racer.giantUntil ? 'smashed'
         : press?.[1] === kind.key ? 'dodged' : !press && !dealt.pilots?.[racer.id] && line.luck[racer.id] ? 'lucky' : null;
       if (outcome === 'dodged' || outcome === 'lucky') { racer.dodgeUntil = tick(now + O.hop) / HZ; racer.dodgeKey = kind.key; }
-      outcome ??= impair(racer, kind.key === 'up' ? 'capsized' : 'spinning', O.stun) === 'hit' ? 'hit' : 'immune';
+      outcome ??= impair(racer, hitBy(kind.key), O.stun) === 'hit' ? 'hit' : 'immune';
       emit({ type: 'obstacle', actorId: racer.id, obstacle: kind.id, icon: kind.icon, key: kind.key, line: index, outcome, pressed: press ? press[1] : null,
         label: OBSTACLE_LABEL[outcome], ranksBefore: ranks });
     }
@@ -1505,7 +1536,7 @@
         outcome = now < racer.flyUntil || now < racer.ghostUntil ? 'over' : now < racer.giantUntil ? 'smashed' : press?.[1] === kind.key ? 'dodged' : lucky ? 'lucky' : null;
         if (outcome) { if (outcome === 'dodged' || outcome === 'lucky') { racer.dodgeUntil = tick(now + O.hop) / HZ; racer.dodgeKey = kind.key; } }
         else if (item.trap !== undefined) { jump(racer, racer.distance - pct(tuning.traps.knock)); impair(racer, 'spinning', tuning.traps.spin); outcome = 'hit'; }
-        else outcome = impair(racer, kind.key === 'up' ? 'capsized' : 'spinning', O.stun) === 'hit' ? 'hit' : 'immune';
+        else outcome = impair(racer, hitBy(kind.key), O.stun) === 'hit' ? 'hit' : 'immune';
       }
       emit({ type: 'obstacle', ...(kind.rune ? { rune: kind.rune } : {}), ...(item.trap !== undefined ? { trap: item.trap } : {}), actorId: racer.id, obstacle: kind.id, icon: kind.icon, key: kind.key, line: index, outcome,
         pressed: press ? press[1] : null, label: OBSTACLE_LABEL[kind.rune && outcome === 'lucky' ? 'luckyRune' : outcome], ranksBefore: ranks });
@@ -1529,15 +1560,16 @@
         icon: good ? '🔁' : QUIZ_ICON[q.penalty], label: good ? `${QUIZ_LABEL[outcome]} ĐÒN DỘI NGƯỢC!` : QUIZ_LABEL[q.penalty], ranksBefore: ranks, before, after: snapshot([victim]) });
       flush();
     }
+    // chaos-v11: a mini game (any but the quiz) counts the grade its player's page sent instead of a choice.
     function settleQuiz(q) {
-      const racer = racers[q.duck], ranks = ranksNow(), before = snapshot([racer]), a = dealt.answers?.[q.duck];
+      const racer = racers[q.duck], ranks = ranksNow(), before = snapshot([racer]), a = dealt.answers?.[q.duck], game = q.game && q.game !== 'quiz';
       const answer = a && a[0] >= q.at - 1e-9 && a[0] <= q.at + QZ.time + 1e-9 ? a : null;
-      const outcome = answer ? (answer[1] === q.right ? 'right' : 'wrong') : !dealt.pilots?.[q.duck] && q.luck ? 'lucky' : 'late';
-      const good = outcome === 'right' || outcome === 'lucky', penalty = good ? null : q.penalty;
+      const outcome = answer ? (game ? GAME_GRADES[answer[1]] : answer[1] === q.right ? 'right' : 'wrong') : !dealt.pilots?.[q.duck] && q.luck ? (game ? 'pass' : 'lucky') : 'late';
+      const good = ['right', 'lucky', 'pass', 'excellent'].includes(outcome), penalty = good ? null : q.penalty;
       let effect = null;
-      if (good) racer.runeUntil = Math.max(racer.runeUntil, tick(now + tuning.rune.time) / HZ);
+      if (good) racer.runeUntil = Math.max(racer.runeUntil, tick(now + tuning.rune.time * (outcome === 'excellent' ? QZ.excellent : 1)) / HZ);
       else effect = skyPunish(racer, penalty);
-      emit({ type: 'quiz', actorId: q.duck, outcome, penalty, effect, choice: answer ? answer[1] : null, right: q.right, icon: QUIZ_ICON[penalty || outcome],
+      emit({ type: 'quiz', ...(q.game ? { game: q.game } : {}), actorId: q.duck, outcome, penalty, effect, choice: answer ? answer[1] : null, right: q.right, icon: QUIZ_ICON[penalty || outcome],
         label: QUIZ_LABEL[penalty || outcome], ranksBefore: ranks, before, after: snapshot([racer]) });
       flush();
     }
@@ -1563,7 +1595,7 @@
           | (time < r.ghostUntil ? 1024 : 0) | (impaired && r.impairKind === 'lifted' ? 2048 : 0);
         if (marks) marks[index] = (impaired && r.impairKind === 'asleep' ? 1 : 0) | (impaired && r.impairKind === 'hex' ? 2 : 0)
           | (time < r.giantUntil ? 4 : 0) | (bombs.some(b => b.holder === r) ? 8 : 0) | (r.mirror ? 16 : 0) | (impaired && r.impairKind === 'grabbed' ? 32 : 0)
-          | (time < r.holdUntil ? 64 : 0) | (time < r.dodgeUntil ? (r.dodgeKey === 'up' ? 128 : 256) : 0) | (time < r.cloudUntil ? 512 : 0) | (time < r.awakeUntil ? 1024 : 0)
+          | (time < r.holdUntil ? 64 : 0) | (time < r.dodgeUntil ? DODGE_MARK[r.dodgeKey] : 0) | (time < r.cloudUntil ? 512 : 0) | (time < r.awakeUntil ? 1024 : 0)
           | (impaired && r.impairKind === 'greedy' ? 2048 : 0) | (impaired && r.impairKind === 'netted' ? 4096 : 0) | (impaired && r.impairKind === 'startled' ? 8192 : 0);
       }
     }
@@ -1616,7 +1648,7 @@
       for (const r of racers) lines.forEach((line, i) => { if (!line.met[r.id] && r.distance >= line.at) { line.met[r.id] = true; crossObstacle(r, i); } });
       // A duck that only gets to its next one in the calm finish just swims past it (nothing happens then).
       // ... and so does one that gets to it around its quiz (chaos-v8).
-      items.forEach((item, i) => { if (!item.met && racers[item.duck].distance >= item.at) { item.met = true; if (now <= calmFrom + 1e-9 && !quizzing(item.duck)) crossLane(racers[item.duck], i); } });
+      items.forEach((item, i) => { if (!item.met && racers[item.duck].distance >= item.at) { item.met = true; if (now <= calmFrom + 1e-9 && !laneQuiet(item.duck)) crossLane(racers[item.duck], i); } });
       for (const q of quizzes) if (!q.done && now >= q.at + QZ.time - 1e-9) { q.done = true; settleQuiz(q); }
       for (const q of riddles) if (!q.done && now >= q.at + tuning.riddle.time - 1e-9) { q.done = true; settleRiddle(q); }
       while (cursor < schedule.length && schedule[cursor].tick === step) apply(schedule[cursor++]);
@@ -1681,7 +1713,8 @@
       // chaos-v9: a trap also says who laid it and from when it is in the lane.
       ...(items.length ? { obstacles: freeze(items.map(it => freeze({ duck: it.duck, at: it.at / courseDistance, kind: it.kind.id, ...(it.trap !== undefined ? { trap: it.trap, from: it.from } : {}) }))), calmFrom } : {}),
       // chaos-v8 race rooms: each duck's quiz (when it opens, the question pick, where the right answer sits) and its time.
-      ...(quizzes.length ? { quizzes: freeze(quizzes.map(q => freeze({ duck: q.duck, at: q.at, pick: q.pick, right: q.right }))), quizTime: QZ.time } : {}),
+      // chaos-v11: and the game it is (`pick` also seeds the game's own layout on the player's page).
+      ...(quizzes.length ? { quizzes: freeze(quizzes.map(q => freeze({ duck: q.duck, at: q.at, pick: q.pick, right: q.right, ...(q.game ? { game: q.game } : {}) }))), quizTime: QZ.time } : {}),
       // chaos-v9: each riddle thrown (who answers it, who threw it, when it opens, the question pick, where the right answer sits).
       ...(riddles.length ? { riddles: freeze(riddles.map(q => freeze({ duck: q.duck, by: q.by, at: q.at, pick: q.pick, right: q.right }))), riddleTime: tuning.riddle.time } : {}),
       sample(elapsedSeconds) {
@@ -1716,8 +1749,9 @@
             flying: !!(state & 128),
             // chaos-v3 only (absent in chaos-v2, whose sample shape is pinned): who holds a bomb, whose mirror is up.
             ...(marks ? { bomb: !!(mark & 8), mirror: !!(mark & 16) } : {}),
-            // chaos-v4 only: a jump ('up') or dive ('down') past an obstacle, a rain cloud overhead, wide awake on coffee.
-            ...(rules.obstacles ? { dodge: mark & 128 ? 'up' : mark & 256 ? 'down' : null, clouded: !!(mark & 512), awake: !!(mark & 1024) } : {}) };
+            // chaos-v4 only: a jump ('up') or dive ('down') past an obstacle (chaos-v11: a brake 'left' or a dash 'right'),
+            // a rain cloud overhead, wide awake on coffee.
+            ...(rules.obstacles ? { dodge: DODGE_KEYS.find(k => mark & DODGE_MARK[k]) || null, clouded: !!(mark & 512), awake: !!(mark & 1024) } : {}) };
         });
       }
     });
@@ -1781,14 +1815,22 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V9_RULES, count, seed);
     } });
-  // chaos-v10: what new races use. chaos-v9 without the speed camera.
+  // chaos-v10: chaos-v9 without the speed camera.
   const v10 = Object.freeze({ ...v9, version: 'chaos-v10', skills: V10_RULES.skills,
     createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v10', V10_RULES, names, duration, seed, lineup),
     deal: (count, seed = newSeed()) => {
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V10_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10,
+  // chaos-v11: what new races use. chaos-v10 with a mini game box (lineup.answers carries a game's grade) and four-way
+  // lanes that fill longer races.
+  const v11 = Object.freeze({ ...v10, version: 'chaos-v11', skills: V11_RULES.skills, tuning: TUNING_V11, obstacles: freeze([...OBSTACLES_V11, ...LANE_RUNES]), games: V11_RULES.games, keys: DODGE_KEYS,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v11', V11_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V11_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -1799,5 +1841,6 @@
   root.DuckChaosEngineV8 = v8;
   root.DuckChaosEngineV9 = v9;
   root.DuckChaosEngineV10 = v10;
+  root.DuckChaosEngineV11 = v11;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
