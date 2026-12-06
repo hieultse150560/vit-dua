@@ -44,7 +44,7 @@ async function playDay({ host: hostOptions = {}, hiddenHost = false, rounds = 2 
       const racing = hiddenHost && last ? pages : all;
       for (let i = 0; i < 1400 && !pages.every(g => g.$('river').dataset.ended); i++) {
         for (const g of pages) {
-          if (rnd() < .3) key(g, rnd() < .5 ? 'ArrowUp' : 'ArrowDown');
+          if (rnd() < .3) key(g, ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'][Math.floor(rnd() * 4)]); // ←→ only count in a chaos-v11 race
           const cast = g.$('cast'); if (cast && !cast.hidden && !cast.disabled && rnd() < .04) cast.click();
         }
         if (racing !== all) host.advance(100, 50, false);
@@ -77,8 +77,16 @@ test("the day's last round (⭐ forced) scores the same on every page, with the 
 // The players' pages (today's build) must still take every key, cast and answer of that race.
 test("a host still on the build before chaos-v10 (its races chaos-v9, a speed camera dealt): the players' pages keep its race", () => {
   const app = readFileSync(new URL('../dist/app.js', import.meta.url), 'utf8'), engine = readFileSync(new URL('../dist/chaos-engine-v2.js', import.meta.url), 'utf8');
-  const oldApp = app.replace('C3=DuckChaosEngineV10', 'C3=DuckChaosEngineV9').replace(/const BUILD='[\w-]+'/, "const BUILD='20261123-02'");
+  const oldApp = app.replace('C3=DuckChaosEngineV11', 'C3=DuckChaosEngineV9').replace(/const BUILD='[\w-]+'/, "const BUILD='20261123-02'");
   const deal = 'return dealLineup(V9_RULES, count, seed);', cameras = engine.replace(deal, "{ const l = dealLineup(V9_RULES, count, seed); return { ...l, skills: l.skills.map((s, i) => (i ? s : 'camera')) }; }");
   assert.ok(oldApp !== app && cameras !== engine, 'the files changed: update this test');
   return playDay({ host: { scripts: { 'app.js': oldApp, 'chaos-engine-v2.js': cameras } }, rounds: 1 });
+});
+
+// The build before chaos-v11 (its races chaos-v10: quizzes only, two dodge keys) on the host while players load today's.
+test("a host still on the build before chaos-v11 (its races chaos-v10): the players' pages keep its race, with two keys and quizzes", () => {
+  const app = readFileSync(new URL('../dist/app.js', import.meta.url), 'utf8');
+  const oldApp = app.replace('C3=DuckChaosEngineV11', 'C3=DuckChaosEngineV10').replace(/const BUILD='[\w-]+'/, "const BUILD='20261126-01'");
+  assert.ok(oldApp !== app, 'the files changed: update this test');
+  return playDay({ host: { scripts: { 'app.js': oldApp } }, rounds: 1 });
 });

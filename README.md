@@ -144,6 +144,21 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v11`: hộp mini game, né 4 hướng, đường đua dài hơn
+
+Trận mới chạy `chaos-v11`: giữ nguyên skill của `chaos-v10`, thêm:
+
+- **Hộp mini game.** Mỗi vịt vẫn gặp một thử thách mỗi vòng (chỗ của đố vui, cùng khung giờ, làn được dọn trống), nhưng bốc ngẫu nhiên một trong 5 trò, mỗi trò 6 giây. Trận từ 5 vịt trở lên luôn có đủ 5 trò.
+  - 🧠 **Đố vui:** như cũ, đúng thì tăng tốc, sai là trời phạt.
+  - 💃 **Mã Audition:** gõ đúng dãy 5–6 mũi tên (sai một phím là gõ lại từ đầu), rồi bấm SPACE khi kim vào ô PERFECT (xuất sắc) hoặc GREAT (đạt).
+  - 🥚 **Tráo ly:** nhớ ly có ngọc, nhìn theo 6 lần tráo rồi chọn ly (1, 2, 3). Đúng là đạt.
+  - 🐸 **Đập ếch:** 7 con ếch lần lượt nhô lên trên lưới 3×3 lá sen; đập trúng từ 6 con là xuất sắc, 3–5 con là đạt.
+  - 🛟 **Ném phao:** giữ SPACE (hoặc giữ nút) để lấy lực, thả ra khi vạch vào ô xanh (xuất sắc) hoặc ô vàng (đạt).
+  - **Xuất sắc:** tăng tốc lâu gấp 1,6 lần rune thường. **Đạt:** rune tăng tốc. **Trượt hoặc hết giờ:** trời phạt (sét, mây mưa hoặc sóng). Người vắng mặt có 75% được tính đạt.
+  - Máy người chơi tự chấm trò của mình rồi gửi mức điểm (0 trượt, 1 đạt, 2 xuất sắc) lên máy chủ trong `lineup.answers`, đúng chỗ và đúng đường của đáp án đố vui, nên máy nào cũng ra cùng kết quả. Chỉnh độ khó (`dist/mini-games.js`) không cần bản luật mới.
+- **Né 4 hướng.** ⬆️ Nhảy (thứ nổi trên mặt nước), ⬇️ Lặn (thứ bay hoặc treo phía trên), ⬅️ **Phanh** (thứ rơi hay chạy ngang ngay trước mặt: dừa rơi, ghe, chài quăng, cá nhảy), ➡️ **Lướt** (thứ ập tới từ phía sau hoặc dưới chân: xoáy nước, cá sấu, sóng đuổi, lưới kéo). Vấp thứ phải phanh thì lật, vấp thứ phải lướt thì quay mòng mòng. Bẫy liên hoàn xoay vòng cả 4 hướng. Phím ←→ không còn dùng để đổi mục tiêu skill (bấm chuột hoặc chạm vào mục tiêu).
+- **Đường đua dài hơn.** Ngày mới mặc định 65 giây/vòng. Số chướng ngại tăng theo độ dài (khoảng 5,5 giây gặp một cái, cách nhau ít nhất 3 giây): vòng 65 giây có 7 cái mỗi làn, 55 giây có 6 cái. Đoạn về đích vẫn trống.
+
 ### `chaos-v10`: bỏ Camera phạt nguội
 
 Trận mới chạy `chaos-v10`: giống hệt `chaos-v9` nhưng bộ bài không còn 📸 Camera phạt nguội (còn 5 skill luật mới: Bẫy liên hoàn, Đố mẹo, Móc túi, Trạm BOT, Thế giới đảo ngược). Trận `chaos-v9` đã chơi (có camera) vẫn dựng lại bằng engine của nó. Cân bằng vẫn trong khoảng 0,7–1,3 lần mức công bằng cho mọi skill.

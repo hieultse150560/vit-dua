@@ -454,7 +454,11 @@
       if (b.key === 'down') {
         ctx.strokeStyle = '#eafcff'; ctx.lineWidth = 1.5;
         for (let i = 0; i < 7; i++) { const u = (p * 1.4 + noise(b.id + i) * .5) % 1; ctx.globalAlpha = a * (1 - u) * .9; ctx.beginPath(); ctx.arc(s.x - 10 + noise(i + 2) * 30, s.y + 4 - u * 34, 2 + noise(i) * 3, 0, TAU); ctx.stroke(); }
-      } else splash({ x: s.x - 6, y: s.y + 2 }, p * 1.1, a * .8, b.id, '#effcff', 10);
+      } else if (b.key === 'right') {
+        // chaos-v11 dash: speed streaks trailing the duck.
+        ctx.strokeStyle = '#eafcff'; ctx.lineWidth = 2;
+        for (let i = 0; i < 4; i++) { const y = s.y - 20 + i * 7, x = s.x - 28 - p * 24, len = 16 + noise(b.id + i) * 18; ctx.globalAlpha = a * .8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - len, y); ctx.stroke(); }
+      } else splash({ x: s.x + (b.key === 'left' ? 24 : -6), y: s.y + 2 }, p * 1.1, a * .8, b.id, '#effcff', 10); // a brake splashes up in front
       ripples(s, p, a * .7);
       if (o === 'dodged') particles({ x: s.x, y: s.y - 46 }, p, '#ffe27a', 8, 34, b.id + 3);
     }
