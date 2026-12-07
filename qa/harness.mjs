@@ -79,3 +79,23 @@ export function loadGame(saved = {}, options = {}) {
   const storage = () => Object.fromEntries(Array.from({ length: window.localStorage.length }, (_, index) => { const key = window.localStorage.key(index); return [key, window.localStorage.getItem(key)]; }));
   return { window, $, click, fill, advance, errors, storage, raf, timers, now: () => now, close: () => window.happyDOM.abort() };
 }
+
+// chaos-v11: a player at the mini game open on their page, playing one step of it, sometimes well and sometimes not:
+// arrows and SPACE for the Audition code, 1–3 for the cups, taps on the frogs, SPACE held then let go for the throw.
+// Returns false when no game is open there.
+const ARROW_OF = { '⬆': 'ArrowUp', '⬇': 'ArrowDown', '⬅': 'ArrowLeft', '➡': 'ArrowRight' };
+export function playMiniGame(game, rnd) {
+  const doc = game.window.document, card = doc.getElementById('quiz-card'), el = card && !card.hidden && card.querySelector('.mini-game');
+  if (!el) return false;
+  const press = (code, key, type = 'keydown') => doc.body.dispatchEvent(new game.window.KeyboardEvent(type, { code, key, bubbles: true }));
+  if (el.classList.contains('mg-code')) {
+    const next = el.querySelector('.mg-arrow.next');
+    if (next && rnd() < .5) { const k = rnd() < .85 ? ARROW_OF[next.textContent] : 'ArrowLeft'; press(k, k); }
+    else if (el.classList.contains('ready') && rnd() < .2) press('Space', ' ');
+  } else if (el.classList.contains('mg-cups')) {
+    if (el.querySelector('.mg-picks .mg-key:not(:disabled)') && rnd() < .3) { const d = String(1 + Math.floor(rnd() * 3)); press(`Digit${d}`, d); }
+  } else if (el.classList.contains('mg-frogs')) {
+    for (const pad of el.querySelectorAll('.mg-lily.up')) if (rnd() < .6) pad.dispatchEvent(new game.window.Event('pointerdown', { bubbles: true, cancelable: true }));
+  } else if (el.classList.contains('mg-throw') && rnd() < .3) press('Space', ' ', rnd() < .5 ? 'keydown' : 'keyup');
+  return true;
+}

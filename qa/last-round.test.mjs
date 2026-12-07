@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { loadGame } from './harness.mjs';
+import { loadGame, playMiniGame } from './harness.mjs';
 
 // A whole room day over the end of its last round (⭐ forced there), checked the way players see it: each page's race
 // ends on the host's inputs (its last frame is the host's river), and its table and day summary are the host's.
@@ -16,7 +16,7 @@ const tableOf = game => [...game.window.document.querySelectorAll('#result-conte
 const sigOf = l => JSON.stringify([l?.casts, l?.targets, l?.dodges, l?.answers, l?.riddles]);
 
 async function playDay({ host: hostOptions = {}, hiddenHost = false, rounds = 2 } = {}) {
-  let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 2 ** 32; };
+  let seed = Number(process.env.QA_SEED) || 7; const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 2 ** 32; };
   const host = loadGame({}, { ...withChannel, ...hostOptions }), pages = [];
   try {
     host.fill('setup-season-name', 'Mùa cuối'); host.fill('setup-names', 'Phú\nAn\nBình'); host.fill('setup-date', '2026-11-25'); host.fill('setup-rounds', String(rounds)); host.fill('setup-duration', '55');
@@ -46,6 +46,7 @@ async function playDay({ host: hostOptions = {}, hiddenHost = false, rounds = 2 
         for (const g of pages) {
           if (rnd() < .3) key(g, ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'][Math.floor(rnd() * 4)]); // ←→ only count in a chaos-v11 race
           const cast = g.$('cast'); if (cast && !cast.hidden && !cast.disabled && rnd() < .04) cast.click();
+          playMiniGame(g, rnd); // chaos-v11: each plays their game, its grade reaching the host (in the background or not)
         }
         if (racing !== all) host.advance(100, 50, false);
         await step(racing);

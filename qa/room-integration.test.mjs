@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { loadGame } from './harness.mjs';
+import { loadGame, playMiniGame } from './harness.mjs';
 
 // Two pages talk through Node's BroadcastChannel, the same transport room.js uses between tabs.
 const KEY = 'vit-dua-seasons-v3';
@@ -697,8 +697,9 @@ const tableOf = game => [...game.window.document.querySelectorAll('#result-conte
 const sigOf = l => JSON.stringify([l?.casts, l?.targets, l?.dodges, l?.answers, l?.riddles]);
 
 test('over a slow network, with players pressing (and mashing), answering and casting, every page ends every round on the host\'s race and result', async () => {
-  let seed = 20261124; const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 2 ** 32; };
-  const host = loadGame({}, slowNet(rnd)), pages = [];
+  // QA_SEED=<number> replays the test with other presses and delays.
+  let seed = Number(process.env.QA_SEED) || 20261124; const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 2 ** 32; };
+  const host = loadGame({}, slowNet(rnd)), pages = []; let grades = 0, sideKeys = 0;
   try {
     host.fill('setup-season-name', 'Mùa mạng chậm'); host.fill('setup-names', 'Phú\nAn\nBình'); host.fill('setup-date', '2026-11-24'); host.fill('setup-rounds', '3'); host.fill('setup-duration', '55');
     submit(host, 'setup-form'); await settle();
@@ -723,9 +724,11 @@ test('over a slow network, with players pressing (and mashing), answering and ca
       for (let i = 0; i < 1400 && !all.every(g => g.$('result-dialog').open); i++) {
         for (const g of pages) {
           const doc = g.window.document, pad = doc.getElementById('dodge-pad');
-          if (rnd() < .3) key(g, rnd() < .5 ? 'ArrowUp' : 'ArrowDown'); // some players mash the keys (past the 60 a race the host keeps)
-          if (pad?.dataset.state === 'reveal' && rnd() < .5) { const k = rnd() < .8 ? (/nhảy/.test(doc.getElementById('dodge-status').textContent) ? 'ArrowUp' : 'ArrowDown') : 'ArrowUp'; key(g, k); }
-          if (doc.getElementById('quiz-card')?.hidden === false && !doc.querySelector('#quiz-card .quiz-answer:disabled') && rnd() < .3) { const d = String(1 + Math.floor(rnd() * 3)); key(g, 'Digit' + d, d); }
+          const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], WORDS = ['nhảy', 'lặn', 'phanh', 'lướt'];
+          if (rnd() < .3) key(g, ARROWS[Math.floor(rnd() * 4)]); // some players mash the keys (past the 60 a race the host keeps)
+          if (pad?.dataset.state === 'reveal' && rnd() < .5) { const w = WORDS.findIndex(x => doc.getElementById('dodge-status').textContent.includes(x)); key(g, rnd() < .8 && w >= 0 ? ARROWS[w] : 'ArrowUp'); }
+          if (playMiniGame(g, rnd)) {} // chaos-v11: their game, played well or not, its grade sent over the slow line
+          else if (doc.getElementById('quiz-card')?.hidden === false && !doc.querySelector('#quiz-card .quiz-answer:disabled') && rnd() < .3) { const d = String(1 + Math.floor(rnd() * 3)); key(g, 'Digit' + d, d); }
           const cast = doc.getElementById('cast');
           if (cast && !cast.hidden && !cast.disabled && rnd() < .04) cast.click();
         }
@@ -743,8 +746,13 @@ test('over a slow network, with players pressing (and mashing), answering and ca
       });
       const inputs = replay.lineup.dodges.filter(Boolean).flat().length + replay.lineup.answers.filter(Boolean).length + replay.lineup.casts.filter(c => c !== null).length;
       assert.ok(inputs > 0, `round ${round + 1}: the players did something (${inputs} inputs)`);
+      const slots = host.window.DuckChaosEngineV11.createRace(['a', 'b', 'c'], 55, replay.seed, replay.lineup).quizzes;
+      grades += replay.lineup.answers.filter((a, duck) => a && slots[duck].game !== 'quiz').length;
+      sideKeys += replay.lineup.dodges.filter(Boolean).flat().filter(p => p[1] === 'left' || p[1] === 'right').length;
       if (round < 2) { host.click('result-next'); for (let i = 0; i < 10; i++) await step(); }
     }
+    assert.ok(grades >= 2, `mini game grades went through the slow line (${grades})`);
+    assert.ok(sideKeys > 0, `brake and dash keys went through too (${sideKeys})`);
     assert.deepEqual([...host.errors, ...pages.flatMap(g => g.errors)].map(String), []);
   } finally { await host.close(); for (const g of pages) await g.close(); }
 });
