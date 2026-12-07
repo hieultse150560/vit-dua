@@ -667,7 +667,7 @@ body.viewer.race-active .timer{font-size:28px;min-width:0;padding:4px 14px}
 body.viewer.race-active .skill-reveal-heading{display:none}
 body.viewer.race-active .skill-reveal-wrap{padding:7px 16px}
 body.viewer.race-active{padding-bottom:76px}
-body.viewer.race-active .race-talk{position:fixed;left:0;right:0;bottom:0;z-index:30;justify-content:center;align-items:center;gap:10px;margin:0;padding:7px max(12px,calc((100vw - 1290px) / 2));background:rgba(255,252,243,.96);border-top:1px solid #e7dcc4;box-shadow:0 -6px 16px rgba(40,60,50,.12)}
+body.viewer.race-active .race-talk{position:fixed;left:0;right:0;bottom:0;z-index:30;justify-content:flex-start;align-items:center;gap:10px;margin:0;padding:7px max(12px,calc((100vw - 1290px) / 2));background:rgba(255,252,243,.96);border-top:1px solid #e7dcc4;box-shadow:0 -6px 16px rgba(40,60,50,.12)}
 body.viewer.race-active .cast-panel{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0;max-width:100%}
 body.viewer.race-active .cast-panel:not(:has(>:not([hidden]))){display:none}
 body.viewer.race-active .cast-button{margin:0;padding:8px 16px;font-size:14px;white-space:nowrap;box-shadow:0 3px 10px rgba(229,88,43,.3)}
@@ -675,12 +675,14 @@ body.viewer.race-active .cast-targets{flex-wrap:nowrap;overflow-x:auto;min-width
 body.viewer.race-active .cast-target{padding:3px 9px;font-size:12px;white-space:nowrap}
 body.viewer.race-active .cast-aim-label{white-space:nowrap;font-size:12px}
 body.viewer.race-active .cast-keys{display:none}
-body.viewer.race-active .dodge-pad{grid-template-columns:minmax(0,auto) auto auto;align-items:center;gap:5px;max-width:none;margin:0;padding:3px 4px 3px 10px;border-radius:999px}
-body.viewer.race-active .dodge-pad .dodge-status{grid-column:auto;max-width:240px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The bar holds still while its words change: the pad's status line has a fixed width and comes first (on narrow
+   screens the pad is the bottom row), and a quiet commentary keeps its two lines, so the keys never move under a finger. */
+body.viewer.race-active .dodge-pad{order:-1;flex:none;grid-template-columns:240px auto auto;align-items:center;gap:5px;max-width:none;margin:0;padding:3px 4px 3px 10px;border-radius:999px}
+body.viewer.race-active .dodge-pad .dodge-status{grid-column:auto;max-width:240px;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.viewer.race-active .dodge-key{min-height:34px;padding:3px 12px;font-size:14px;border-radius:999px}
-body.viewer.race-active .race-talk .commentary,body.viewer.race-active .cast-panel+.commentary{flex:1 1 0;min-width:0;max-width:none;margin:0;padding:5px 12px;border-radius:12px;font-size:12px;text-align:left;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-body.viewer.race-active .race-talk .commentary[hidden]{display:none}
-@media(max-width:900px){body.viewer.race-active .race-talk{flex-direction:column;align-items:stretch;gap:6px}body.viewer.race-active .cast-panel{flex-wrap:wrap;justify-content:center}body.viewer.race-active .race-talk .commentary,body.viewer.race-active .cast-panel+.commentary{flex:none;text-align:center}}
+body.viewer.race-active .race-talk .commentary,body.viewer.race-active .cast-panel+.commentary{flex:1 1 0;min-width:0;max-width:none;margin:0;padding:5px 12px;border-radius:12px;font-size:12px;text-align:left;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;height:calc(2.7em + 10px)}
+body.viewer.race-active .race-talk .commentary[hidden]{display:-webkit-box!important;visibility:hidden}
+@media(max-width:900px){body.viewer.race-active .race-talk{flex-direction:column;align-items:stretch;gap:6px}body.viewer.race-active .cast-panel{flex-wrap:wrap;justify-content:center}body.viewer.race-active .race-talk .commentary{order:-1}body.viewer.race-active .dodge-pad{order:1;width:100%}body.viewer.race-active .race-talk .commentary,body.viewer.race-active .cast-panel+.commentary{flex:none;text-align:center}}
 @media(max-width:650px){body.viewer.race-active .dodge-pad{grid-template-columns:1fr 1fr;border-radius:16px;padding:6px}body.viewer.race-active .dodge-pad .dodge-status{grid-column:1/-1;max-width:none;text-align:center}body.viewer.race-active .dodge-key{min-height:44px}body.viewer.race-active .cast-button{width:100%}body.viewer.race-active .cast-targets{max-width:100%}}
 /* chaos-v8 quizzes. A player's own question: a card above their control bar, three big answers, a shrinking bar for the
    seconds left (orange in the last two), then right or wrong at once. The host's page (the shared screen): each open
@@ -740,7 +742,9 @@ body.viewer.race-active .race-talk .commentary[hidden]{display:none}
 .dodge-pad:not([data-keys="4"]) :is(#dodge-left,#dodge-right){display:none}
 .dodge-pad[data-state="reveal"] #dodge-left{background:#8a5bd6;color:#fff;box-shadow:0 4px 0 #5f3aa3}
 .dodge-pad[data-state="reveal"] #dodge-right{background:#1fa38a;color:#fff;box-shadow:0 4px 0 #157361}
-body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:minmax(0,auto) auto auto auto auto}
+body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px repeat(4,auto)}
+/* The key the next thing wants glows and pulses; the others step back. */
+.dodge-pad[data-state="reveal"] .dodge-key:not(.want){opacity:.4;animation:none}
 @media(max-width:650px){body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:420px){body.viewer.race-active .dodge-pad[data-keys="4"] .dodge-key{padding:3px 4px;font-size:18px}body.viewer.race-active .dodge-pad[data-keys="4"] .dodge-word{display:none}}
 /* chaos-v11 mini games, in the player's quiz card (mini-games.js). */
