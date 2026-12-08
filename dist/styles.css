@@ -743,8 +743,6 @@ body.viewer.race-active .race-talk .commentary[hidden]{display:-webkit-box!impor
 .dodge-pad[data-state="reveal"] #dodge-left{background:#8a5bd6;color:#fff;box-shadow:0 4px 0 #5f3aa3}
 .dodge-pad[data-state="reveal"] #dodge-right{background:#1fa38a;color:#fff;box-shadow:0 4px 0 #157361}
 body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px repeat(4,auto)}
-/* The key the next thing wants glows and pulses; the others step back. */
-.dodge-pad[data-state="reveal"] .dodge-key:not(.want){opacity:.4;animation:none}
 @media(max-width:650px){body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:420px){body.viewer.race-active .dodge-pad[data-keys="4"] .dodge-key{padding:3px 4px;font-size:18px}body.viewer.race-active .dodge-pad[data-keys="4"] .dodge-word{display:none}}
 /* chaos-v11 mini games, in the player's quiz card (mini-games.js). */

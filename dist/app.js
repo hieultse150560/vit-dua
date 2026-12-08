@@ -7,7 +7,7 @@
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
-  const BUILD='20261207-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261208-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -984,7 +984,7 @@
     const keys=raceKeys().length===4?'4':'2';if(pad.dataset.keys!==keys)pad.dataset.keys=keys;
     if(quiz&&quizOpen(quiz,now)||riddleFor$(duck,now)){if(pad.dataset.state!=='idle')pad.dataset.state='idle';const g=!riddleFor$(duck,now)&&gameOf(quiz),status=$('dodge-status'),t=g?`${g.icon} Đang chơi ${g.name}`:'🧠 Đang giải đố · bấm 1, 2 hoặc 3';if(status.textContent!==t)status.textContent=t;return;}
     const done=meets.findLast(e=>e.time<=now&&now-e.time<1.2),next=meets.find(e=>e.time>now);
-    let state,text,chosen='',want='';
+    let state,text,chosen='';
     if(done){const k=thingOf(done),bad=done.outcome==='hit'||done.outcome==='missed';state=bad?'hit':'pass';
       text=done.rune?(bad?`💨 Hụt ${k.name.toLowerCase()}`:`${k.icon} Ăn ${k.name.toLowerCase()}!`):done.outcome==='hit'?`💥 Vấp ${k.name.toLowerCase()}!`:`✨ ${done.label}`;}
     else if(!next){state='idle';text='🏁 Hết chướng ngại, về đích thôi!';}
@@ -993,11 +993,11 @@
       const press=(a.lineup.dodges[duck]||[]).filter(p=>p[0]>=next.time-OBSTACLE_REVEAL-1e-6&&p[0]<=next.time-OBSTACLE_LEAD+1e-6).at(-1);
       if(next.time-now>OBSTACLE_REVEAL){state='idle';text=`${what} · còn ${Math.ceil(next.time-now)}s`;}
       else if(press){state='pressed';chosen=press[1];text=`${k.icon} ${k.name} · đã chọn ${keyWord(press[1])}`;}
-      else if(next.time-now>OBSTACLE_LEAD){state='reveal';want=k.key;text=`${what} · ${(next.time-now-OBSTACLE_LEAD).toFixed(1)}s`;}
+      else if(next.time-now>OBSTACLE_LEAD){state='reveal';text=`${what} · ${(next.time-now-OBSTACLE_LEAD).toFixed(1)}s`;}
       else{state='late';text=`${k.icon} ${k.name} · trễ rồi!`;}
     }
     if(pad.dataset.state!==state)pad.dataset.state=state;const status=$('dodge-status');if(status.textContent!==text)status.textContent=text;
-    for(const k of DODGE_KEYS){const b=$(`dodge-${k}`);b?.classList.toggle('on',chosen===k);b?.classList.toggle('want',want===k);}
+    for(const k of DODGE_KEYS)$(`dodge-${k}`)?.classList.toggle('on',chosen===k);
   }
   // One thing per lane at a time: a lane's next obstacle or rune comes into sight OBSTACLE_SHOW s (race time) before
   // its duck gets there. Then an obstacle is left behind (passed) or knocked (crashed), a rune is eaten (grabbed) or

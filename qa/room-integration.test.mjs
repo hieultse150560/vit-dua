@@ -358,7 +358,6 @@ test('lane obstacles and runes: in sight from the start; a player steers their o
     const wanted = KEYS.find(k => viewer.$('dodge-status').textContent.includes(WORD[k])), name = ARROW[wanted];
     const TIERS = { up: ['low', 'spark'], down: ['high', 'pearl'], left: ['ahead'], right: ['behind'] };
     assert.ok(TIERS[wanted].some(tier => mine.classList.contains(tier)), `its look matches the key (${wanted}: ${mine.className})`);
-    assert.deepEqual(KEYS.filter(k => viewer.$(`dodge-${k}`).classList.contains('want')), [wanted], 'only the key it wants glows');
     assert.ok(host.window.document.querySelectorAll('.obstacle-marker').length > 0, 'the host shows them too');
     // A change of mind: the wrong key, then at once the right one, before the host echoes either. The latest counts.
     const wrong = ARROW[KEYS[(KEYS.indexOf(wanted) + 1) % 4]];
