@@ -7,7 +7,7 @@
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
-  const BUILD='20261208-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261208-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -728,7 +728,7 @@
     a.lineup=lineup;swapRace(next);save();publishRoom(true);return true; // at once: the players' pages need it before the wind-up ends
   }
   // ---- Obstacles (race room, chaos-v4): ↑ jumps, ↓ dives; a key counts for the obstacle a duck meets 1–3 s later ----
-  const OBSTACLE_REVEAL=3,OBSTACLE_LEAD=1,OBSTACLE_SHOW=5;
+  const OBSTACLE_REVEAL=3,OBSTACLE_LEAD=1,OBSTACLE_SHOW=5,CHASE_GAP=14;
   // ---- Race room clock: every page (host and players) reads its race time off the room's clock, so all of them show
   // the same moment, a tab that sat in the background catches up exactly, and every page finishes together. Race time
   // runs 1:1 except in the slow motion after each twist and in a photo finish, both worked out from the race itself.
@@ -1021,7 +1021,11 @@
         obstacleNodes.set(id,m);runway.append(m);
       }
       if(m.dataset.state!==state)m.dataset.state=state;
-      const left=`${Math.max(0,Math.min(1,e.progress))*100}%`;if(m.style.left!==left){m.style.left=left;m.style.translate=`0 ${bendAt(e.progress).toFixed(1)}px`;}
+      // A dash thing chases from behind: until the duck meets it, it rides at the duck's tail, closing in (--chase,
+      // CHASE_GAP px per second still to go); then it stays where they met while the duck dashes on.
+      const r=state==='shown'&&kind.tier==='behind'&&currentSample?.find(s=>s.id===o.duck),at=r?glided(r,elapsed):e.progress;
+      const left=`${Math.max(0,Math.min(1,at))*100}%`;if(m.style.left!==left){m.style.left=left;m.style.translate=`0 ${bendAt(at).toFixed(1)}px`;}
+      if(kind.tier==='behind'){const gap=`${r?(Math.max(0,e.time-elapsed)*CHASE_GAP).toFixed(1):0}px`;if(m.style.getPropertyValue('--chase')!==gap)m.style.setProperty('--chase',gap);}
     });
     for(const [id,m] of obstacleNodes)if(!seen.has(id)){m.remove();obstacleNodes.delete(id);}
   }

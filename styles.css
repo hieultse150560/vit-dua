@@ -552,12 +552,14 @@ body:not(.viewer) .skill-chip[data-cast="ready"]:hover{background:#fff1e8}
    it). The height shows the key: low things (.low: rock, log, water hyacinth, turtle, barrel, net floats, honeycomb
    sandal, bamboo basket) sit in the water (jump); high things (.high: gull, kingfisher, low branch, conical hat,
    clothesline, paper kite, monkey bridge) fly or hang at head height over their shadow (dive); brake things (.ahead:
-   coconut, crossing boat, cast net, leaping fish) come down or cross over a pulsing red ring just ahead (brake); dash
-   things (.behind: whirlpool, crocodile, chasing wave, drag net) rise from a dark swirl at the water line (dash). The
+   coconut, crossing boat, cast net, leaping fish) keep coming down or across onto a red ring just ahead (brake); dash
+   things (.behind: whirlpool, crocodile, chasing wave, drag net) chase the duck from behind over a dark swirl (dash). The
    gold rune floats high over its shadow (jump for it), the pearl rune lies under the water below a ring on the surface
    (dive for it). Your own lane's thing glows gold. --water-line: the ducks' water line, from the lane top. */
 .obstacle-marker{--water-line:58px;position:absolute;top:0;height:100%;width:84px;margin-left:calc(var(--racer-size,94px) * .9);transform:translateX(-50%);z-index:1;pointer-events:none;animation:thing-in .45s ease-out both}
 .obstacle-marker .thing-art{position:absolute;left:50%;translate:-50% 0;overflow:visible}
+/* A dash thing sits behind the duck, its front at the duck's tail once --chase (set by app.js) closes to 0. */
+.obstacle-marker.behind{margin-left:calc(var(--racer-size,94px) * .1 - 40px - var(--chase,0px))}
 .obstacle-marker .thing-shadow{position:absolute;left:50%;top:calc(var(--water-line) - 6px);width:46px;height:11px;margin-left:-23px;border-radius:50%;background:radial-gradient(closest-side,rgba(10,55,58,.55),rgba(10,55,58,0))}
 .obstacle-marker .thing-landing{position:absolute;left:50%;top:calc(var(--water-line) - 7px);width:50px;height:14px;margin-left:-25px;border:2px solid rgba(232,84,72,.9);border-radius:50%;background:radial-gradient(closest-side,rgba(255,128,108,.45),rgba(255,128,108,0));box-shadow:0 0 0 3px rgba(255,150,130,.3)}
 /* The swirl is a round churn flattened onto the water, wider than the thing so it shows round it: `scale` flattens
@@ -593,21 +595,28 @@ body:not(.viewer) .skill-chip[data-cast="ready"]:hover{background:#fff1e8}
 .is-running .obstacle-marker.spark .thing-art{animation:thing-bob 1s ease-in-out infinite alternate}
 .is-running .obstacle-marker.pearl .bubble{animation:thing-bubble 1.6s ease-in infinite}
 .is-running .obstacle-marker.pearl .bubble.b2{animation-delay:-.8s}
-.is-running .obstacle-marker:is(.float,.sandal,.basket,.ferry) .thing-art{animation:thing-float 1.4s ease-in-out infinite alternate}
+.is-running .obstacle-marker:is(.float,.sandal,.basket) .thing-art{animation:thing-float 1.4s ease-in-out infinite alternate}
 .is-running .obstacle-marker.laundry .thing-art{animation:thing-sway 1.6s ease-in-out infinite alternate}
 .is-running .obstacle-marker.paperkite .thing-art{animation:thing-wobble 1.2s ease-in-out infinite alternate}
-.is-running .obstacle-marker.coconut .thing-art{animation:thing-drop .9s ease-in-out infinite alternate}
-.is-running .obstacle-marker:is(.castnet,.leapfish,.dragnet) .thing-art{animation:thing-bob .8s ease-in-out infinite alternate}
+/* Brake things keep coming down or across onto the red ring just ahead, every 1.3 s (the ring flares as they land):
+   the coconut drops, the net is thrown and spreads, the boat cuts across the lane, the fish leaps over the ring. */
+.obstacle-marker .fall{transform-box:fill-box;transform-origin:50% 100%}
+.obstacle-marker.castnet .thing-art{transform-origin:50% 14%}
+.is-running .obstacle-marker.coconut .fall{animation:thing-fall 1.3s ease-in infinite}
+.is-running .obstacle-marker.castnet .thing-art{animation:thing-cast 1.3s ease-in infinite}
+.is-running .obstacle-marker.ferry .thing-art{animation:thing-cross 1.3s ease-in-out infinite}
+.is-running .obstacle-marker.leapfish .fall{transform-origin:50% 50%;animation:thing-leap 1.3s linear infinite}
+.is-running .obstacle-marker.dragnet .thing-art{animation:thing-bob .8s ease-in-out infinite alternate}
 .is-running .obstacle-marker.chasewave .thing-art{animation:thing-surge 1.3s ease-in-out infinite alternate}
 .is-running .obstacle-marker :is(.spin,.thing-swirl){animation:thing-spin 2.6s linear infinite}
 .is-running .obstacle-marker .jaw{animation:thing-snap 1.8s ease-in-out infinite}
-.is-running .obstacle-marker .thing-landing{animation:thing-landing .8s ease-in-out infinite alternate}
+.is-running .obstacle-marker .thing-landing{animation:thing-landing 1.3s ease-out infinite}
 /* Then: a passed rock and a missed rune fade, a dodged gull or kite flies off, the boat sails on across, the fish,
    coconut and crocodile splash down, the wave rolls on, an eaten rune pops into the duck, a hit shakes. */
 .obstacle-marker[data-state="passed"],.obstacle-marker[data-state="missed"]{animation:thing-out .9s ease-out forwards}
 .obstacle-marker:is(.gull,.kingfisher,.hat,.paperkite)[data-state="passed"]{animation:thing-fly-off .9s ease-in forwards}
 .obstacle-marker.ferry[data-state="passed"]{animation:thing-sail-off 1.1s ease-in forwards}
-.obstacle-marker:is(.leapfish,.coconut,.croc)[data-state="passed"]{animation:thing-splash-off .8s ease-in forwards}
+.obstacle-marker:is(.leapfish,.coconut,.castnet,.croc)[data-state="passed"]{animation:thing-splash-off .8s ease-in forwards}
 .obstacle-marker.chasewave[data-state="passed"]{animation:thing-roll-off 1s ease-out forwards}
 .obstacle-marker[data-state="grabbed"]{animation:rune-eat .5s ease-out forwards}
 .obstacle-marker[data-state="crashed"]{animation:obstacle-crash .8s ease-out forwards}
@@ -622,11 +631,14 @@ body:not(.viewer) .skill-chip[data-cast="ready"]:hover{background:#fff1e8}
 @keyframes thing-shadow{to{transform:scale(.85);opacity:.8}}
 @keyframes thing-bubble{from{transform:translateY(6px);opacity:0}30%{opacity:1}to{transform:translateY(-10px);opacity:0}}
 @keyframes thing-float{from{rotate:-2.5deg;translate:-50% 0}to{rotate:2.5deg;translate:-50% -2px}}
-@keyframes thing-drop{from{rotate:-8deg;translate:-50% -3px}to{rotate:8deg;translate:-50% 2px}}
+@keyframes thing-fall{0%{transform:translateY(-24px);opacity:0}14%{opacity:1}58%{transform:translateY(8px);opacity:1}72%,100%{transform:translateY(9px) scale(1.15,.55);opacity:0}}
+@keyframes thing-cast{0%{translate:-50% -22px;scale:.5 .7;opacity:0}14%{opacity:1}58%{translate:-50% 8px;scale:1}72%{translate:-50% 10px;scale:1.04 .92;opacity:1}100%{translate:-50% 12px;scale:1.04 .88;opacity:0}}
+@keyframes thing-cross{0%{translate:-50% -16px;scale:.82;opacity:0}20%{opacity:1}60%{translate:-50% 0;scale:1;opacity:1}100%{translate:-50% 12px;scale:1.08;opacity:0}}
+@keyframes thing-leap{0%{transform:translate(-31px,27px) rotate(-55deg);opacity:0}10%{opacity:1}25%{transform:translate(-20px,7px) rotate(-30deg)}50%{transform:translate(0,0) rotate(0deg)}75%{transform:translate(20px,7px) rotate(30deg)}90%{opacity:1}100%{transform:translate(31px,25px) rotate(55deg);opacity:0}}
 @keyframes thing-surge{from{translate:-53% 0}to{translate:-47% -2px}}
 @keyframes thing-spin{to{transform:rotate(-360deg)}}
 @keyframes thing-snap{0%,55%,100%{transform:none}72%{transform:rotate(-16deg)}}
-@keyframes thing-landing{from{transform:scale(.82);opacity:.65}to{transform:scale(1.1);opacity:1}}
+@keyframes thing-landing{0%,40%{transform:scale(.8);opacity:.55}60%{transform:scale(1.18);opacity:1}100%{transform:scale(.9);opacity:.6}}
 @keyframes thing-sail-off{to{opacity:0;transform:translateX(-50%) translate(-6px,-18px) scale(.6)}}
 @keyframes thing-splash-off{to{opacity:0;transform:translateX(-50%) translate(8px,16px) scale(.8,.5)}}
 @keyframes thing-roll-off{to{opacity:0;transform:translateX(-50%) translate(44px,0) scale(.9)}}
