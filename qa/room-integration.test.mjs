@@ -359,6 +359,7 @@ test('lane obstacles and runes: in sight from the start; a player steers their o
     const TIERS = { up: ['low', 'spark'], down: ['high', 'pearl'], left: ['ahead'], right: ['behind'] };
     assert.ok(TIERS[wanted].some(tier => mine.classList.contains(tier)), `its look matches the key (${wanted}: ${mine.className})`);
     assert.ok(host.window.document.querySelectorAll('.obstacle-marker').length > 0, 'the host shows them too');
+    for (const m of shown.filter(m => m.classList.contains('behind'))) assert.ok(parseFloat(m.style.getPropertyValue('--chase')) > 0, 'a dash thing rides behind its duck, closing in');
     // A change of mind: the wrong key, then at once the right one, before the host echoes either. The latest counts.
     const wrong = ARROW[KEYS[(KEYS.indexOf(wanted) + 1) % 4]];
     key(viewer, wrong, wrong); viewer.advance(60, 30); key(viewer, name, name); await sync(host, viewer, 50);
