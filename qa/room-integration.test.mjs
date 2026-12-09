@@ -437,6 +437,10 @@ test("a player answers their own quiz from their page; the host gets the answer 
     const sent = current(host).active.lineup.answers[1];
     assert.ok(Array.isArray(sent) && sent[1] === 1, `the host has the answer (${JSON.stringify(sent)})`);
     assert.ok(card().querySelectorAll('.quiz-answer:disabled').length === 3 && card().querySelector('.quiz-verdict').textContent.length > 0, 'answered: right or wrong at once');
+    const answeredAt = current(host).active.elapsed;
+    for (let i = 0; i < 30 && card().hidden === false; i++) await sync(host, viewer, 100);
+    assert.equal(card().hidden, true, 'the card closes soon after the answer');
+    assert.ok(current(host).active.elapsed - answeredAt < 2, `well before the slot ends (${(current(host).active.elapsed - answeredAt).toFixed(2)} s)`);
     for (let i = 0; i < 60 && !/An:/.test(board()?.textContent || ''); i++) { await sync(host, viewer, 150); if (/An đang giải đố/.test(board()?.textContent || '')) sawBoard = true; }
     assert.ok(sawBoard, 'the host showed An\'s open question');
     assert.match(board().textContent, /An: (TRẢ LỜI ĐÚNG|TRỜI PHẠT)/, 'then how it went');
@@ -508,7 +512,8 @@ for (const [game, play] of Object.entries(PLAYS)) {
       for (let i = 0; i < 80 && !/An:/.test(board()?.textContent || ''); i++) { await sync(host, viewer, 150); if (/An đang/.test(board()?.textContent || '')) sawBoard = true; }
       assert.ok(sawBoard, 'the host showed An playing');
       assert.match(board().textContent, new RegExp(`An: ${name} · (ĐẠT|XUẤT SẮC)!`), 'then how it went');
-      assert.match(card().querySelector('.quiz-verdict').textContent, /ĐẠT|XUẤT SẮC/, 'and so does the player card');
+      assert.equal(card().hidden, true, 'the player card closed soon after the result, so the race goes on in sight');
+      assert.doesNotMatch(viewer.$('dodge-status').textContent, /Đang chơi/, 'and the pad is back on the lane');
       assert.deepEqual([...host.errors, ...viewer.errors].map(String), []);
     } finally { await host.close(); await viewer?.close(); }
   });
