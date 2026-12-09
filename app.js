@@ -7,7 +7,7 @@
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
-  const BUILD='20261208-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261209-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -806,6 +806,10 @@
   // every open question, then how it went. The question comes from the bank (quiz-bank.js) by the race's pick, its right
   // answer at the place the race says.
   const QUIZ_LINGER=2.5;
+  // A player's own card closes RESULT_HOLD s after they answer or finish (unanswered: after the race settles it), so the
+  // river and the keys are theirs again at once; the race still settles it at the slot's end.
+  const RESULT_HOLD=1.2;
+  const cardEnd=(q,total,given,done)=>given?given[0]+RESULT_HOLD:done?done.time+RESULT_HOLD:q.at+total;
   const quizOf=duck=>race?.quizzes?.[duck]||null;
   function quizText(q){
     const bank=window.DuckQuizBank?.bank||[];if(!bank.length)return null;
@@ -828,11 +832,11 @@
   function renderMyQuiz(card,elapsed,settled){
     const duck=myDuck(),r=Number.isInteger(duck)?riddleShown(duck,elapsed):null,q=r||(Number.isInteger(duck)?quizOf(duck):null);
     const own=Number.isInteger(duck)?quizOf(duck):null;
-    if(gameOf(own)&&(!r||elapsed>=own.at&&elapsed<own.at+race.quizTime+QUIZ_LINGER&&!riddleFor$(duck,elapsed))){renderMyGame(card,own,elapsed,settled(duck));return;}
-    const done=r?riddleDone(r,elapsed):q&&settled(duck),text=q&&quizText(q),total=r?riddleTime():race?.quizTime;
-    const shown=!!text&&(elapsed>=q.at&&elapsed<q.at+total||!!done&&elapsed<done.time+QUIZ_LINGER);
+    if(gameOf(own)&&(!r||elapsed>=own.at&&elapsed<cardEnd(own,race.quizTime,answerOf(duck,own),settled(duck))&&!riddleFor$(duck,elapsed))){renderMyGame(card,own,elapsed,settled(duck));return;}
+    const done=r?riddleDone(r,elapsed):q&&settled(duck),text=q&&quizText(q),total=r?riddleTime():race?.quizTime,given=q&&(r?riddleAnswer(r):answerOf(duck,q));
+    const shown=!!text&&elapsed>=q.at&&elapsed<cardEnd(q,total,given,done);
     if(card.hidden===shown)card.hidden=!shown;if(!shown)return;
-    const given=r?riddleAnswer(r):answerOf(duck,q),key=`${r?'r':'q'}|${q.duck}|${q.at}|${q.pick}|${given?given[1]:'-'}|${done?done.outcome:''}`;
+    const key=`${r?'r':'q'}|${q.duck}|${q.at}|${q.pick}|${given?given[1]:'-'}|${done?done.outcome:''}`;
     if(card.dataset.key!==key){
       const thrower=r?owners[r.by]||A.name(r.by):'';
       card.dataset.key=key;const verdict=r?(done?`${done.icon} ${done.label}`:given?(given[1]===q.right?`✅ Đúng rồi! Đòn sắp dội ngược vào ${thrower}…`:'❌ Sai rồi! Chờ trời phạt…'):'')
@@ -853,7 +857,7 @@
   const gameOf=q=>q?.game&&q.game!=='quiz'?window.DuckMiniGames?.games[q.game]||GAME_UNKNOWN:null;
   const gameOpen=()=>!!gameCtl&&$('quiz-card')?.hidden===false&&quizOpen(gameCtl.q,current?.active?.elapsed);
   function renderMyGame(card,q,elapsed,done){
-    const total=race.quizTime,shown=elapsed>=q.at&&elapsed<q.at+total||!!done&&elapsed<done.time+QUIZ_LINGER;
+    const total=race.quizTime,shown=elapsed>=q.at&&elapsed<cardEnd(q,total,answerOf(q.duck,q),done);
     if(card.hidden===shown)card.hidden=!shown;if(!shown)return;
     const g=gameOf(q),key=`g|${race.seed}|${q.duck}|${q.at}|${q.game}`;
     if(card.dataset.key!==key||!gameCtl){
@@ -899,10 +903,10 @@
   // ---- chaos-v9 riddles: a quiz a rival's skill throws at a duck (it may get more than one). Shown like a quiz; the
   // answer goes in lineup.riddles[duck]. Right: the sky punishes the thrower; wrong or late: the duck that answers. ----
   const riddleTime=()=>race?.riddleTime||4;
-  // The riddle open for a duck now, or (riddleShown) open or just settled.
+  // The riddle open for a duck now, or (riddleShown) one whose card is still up (see cardEnd).
   const riddleFor$=(duck,elapsed)=>Number.isInteger(duck)&&Number.isFinite(elapsed)?(race?.riddles||[]).find(q=>q.duck===duck&&elapsed>=q.at&&elapsed<q.at+riddleTime())||null:null;
   const riddleDone=(q,elapsed)=>race.events.find(e=>e.type==='riddle'&&e.actorId===q.duck&&Math.abs(e.time-q.at-riddleTime())<.06&&e.time<=elapsed+1e-8)||null;
-  const riddleShown=(duck,elapsed)=>(race?.riddles||[]).find(q=>q.duck===duck&&(elapsed>=q.at&&elapsed<q.at+riddleTime()||(d=>d&&elapsed<d.time+QUIZ_LINGER)(riddleDone(q,elapsed))))||null;
+  const riddleShown=(duck,elapsed)=>(race?.riddles||[]).find(q=>q.duck===duck&&elapsed>=q.at&&elapsed<cardEnd(q,riddleTime(),riddleAnswer(q),riddleDone(q,elapsed)))||null;
   const riddleAnswer=(q,lineup=current?.active?.lineup)=>(lineup?.riddles?.[q.duck]||[]).filter(a=>a[0]>=q.at-1e-6&&a[0]<=q.at+riddleTime()+1e-6).sort((x,y)=>x[0]-y[0])[0]||null;
   function answerRiddle(q,choice){
     const duck=myDuck(),a=current?.active;
@@ -982,7 +986,8 @@
     if(pad.hidden===shown)pad.hidden=!shown;if(!shown)return;
     const now=a.elapsed,meets=race.events.filter(e=>e.type==='obstacle'&&e.actorId===duck&&!(race.obstacles[e.line]?.from>now)),quiz=quizOf(duck);
     const keys=raceKeys().length===4?'4':'2';if(pad.dataset.keys!==keys)pad.dataset.keys=keys;
-    if(quiz&&quizOpen(quiz,now)||riddleFor$(duck,now)){if(pad.dataset.state!=='idle')pad.dataset.state='idle';const g=!riddleFor$(duck,now)&&gameOf(quiz),status=$('dodge-status'),t=g?`${g.icon} Đang chơi ${g.name}`:'🧠 Đang giải đố · bấm 1, 2 hoặc 3';if(status.textContent!==t)status.textContent=t;return;}
+    const ask=riddleFor$(duck,now),asking=!!ask&&!riddleAnswer(ask),playing=!!quiz&&quizOpen(quiz,now)&&!answerOf(duck,quiz);
+    if(asking||playing){if(pad.dataset.state!=='idle')pad.dataset.state='idle';const g=!asking&&gameOf(quiz),status=$('dodge-status'),t=g?`${g.icon} Đang chơi ${g.name}`:'🧠 Đang giải đố · bấm 1, 2 hoặc 3';if(status.textContent!==t)status.textContent=t;return;}
     const done=meets.findLast(e=>e.time<=now&&now-e.time<1.2),next=meets.find(e=>e.time>now);
     let state,text,chosen='';
     if(done){const k=thingOf(done),bad=done.outcome==='hit'||done.outcome==='missed';state=bad?'hit':'pass';
