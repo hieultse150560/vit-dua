@@ -148,7 +148,7 @@ Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 t
 
 Trận mới chạy `chaos-v12`: giữ nguyên skill, đặc tính và né 4 hướng của `chaos-v11`, thêm:
 
-- **4 mini game mới** (giờ có 9 trò, mỗi trò 6 giây, chia từ các bộ đủ 9 trò đã xáo):
+- **4 mini game mới** (giờ có 9 trò, chia từ các bộ đủ 9 trò đã xáo). Lượt vẫn 6 giây nhưng mỗi trò chỉ chơi 5 giây, để kết quả kịp bay về máy chủ phòng trước lúc phân xử (đố vui vẫn đủ 6 giây):
   - 🎣 **Câu cá giật cần:** phao giật nhẹ vài lần để nhử; chỉ khi phao chìm hẳn mới giật (SPACE hoặc nút Giật!). Giật sớm là hụt; trong 0,35 giây là xuất sắc, trong 0,7 giây là đạt.
   - 🎈 **Bơm bóng bay:** bơm (SPACE hoặc nút Bơm) rồi chốt (Enter hoặc nút Chốt) trước khi bóng nổ. Không ai biết bóng nổ ở cỡ nào; chốt từ vạch 80% là xuất sắc, từ 50% là đạt, nổ là trượt.
   - 🥥 **Hứng dừa:** dời rổ (← → hoặc chạm hai bên) hứng dừa ngon, né dừa thối (trừ 1). Hứng 6 trái là xuất sắc, 3 trái là đạt.

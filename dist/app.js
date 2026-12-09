@@ -7,7 +7,7 @@
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
-  const BUILD='20261209-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261209-03',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -918,7 +918,7 @@
     const g=gameOf(q),key=`g|${race.seed}|${q.duck}|${q.at}|${q.game}`;
     if(card.dataset.key!==key||!gameCtl){
       card.dataset.key=key;card.classList.remove('riddle');card.classList.toggle('duel',q.vs!==undefined);const given=answerOf(q.duck,q);
-      try{gameCtl=window.DuckMiniGames.create(q.game,q.pick,{time:total,given:given?given[1]:null,onGrade:(grade,score)=>submitAnswer(q,grade,score)});}catch(e){toast(e.message);card.hidden=true;return;}
+      try{gameCtl=window.DuckMiniGames.create(q.game,q.pick,{time:total-window.DuckMiniGames.grace,given:given?given[1]:null,onGrade:(grade,score)=>submitAnswer(q,grade,score)});}catch(e){toast(e.message);card.hidden=true;return;}
       gameCtl.q=q;card.replaceChildren(node('div','quiz-head',q.vs!==undefined?`⚔️ Đấu trường với ${owners[q.vs]||A.name(q.vs)} · ${g.icon} ${g.name} · ${g.how}`:`${g.icon} ${g.name} · ${g.how}`),gameCtl.el,node('div','quiz-foot'));
       card.querySelector('.quiz-foot').append(node('i','quiz-bar'),node('span','quiz-verdict',''));
     }

@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('../dist/mini-games.js');
-const TIME = 6;
+const TIME = 6 - G.grace; // the app gives a game its 6 s slot minus the grace, so the grade reaches the host in time
 
 test('every game but the quiz has a name, an icon and how to play it', () => {
   assert.deepEqual(Object.keys(G.games), ['quiz', 'code', 'cups', 'frogs', 'throw', 'fish', 'balloon', 'catch', 'numbers']);
@@ -133,11 +133,11 @@ test('balloon: a hidden pop size 40–100% of the gauge; popped scores 0; kept: 
   assert.equal(G.gradeBalloon(safe, G.balloonSize(9)), 1, '9 pumps the pass mark');
 });
 
-test('coconuts: 8 good and 2–3 rotten, one at a time (never two at once in different lanes), all down before time is up', () => {
+test('coconuts: 8 good and 1–2 rotten, one at a time (never two at once in different lanes), all down before time is up', () => {
   for (let pick = 0; pick < 500; pick++) {
     const plan = G.catchPlan(pick * 104729 + 11);
     assert.equal(plan.filter(c => !c.rotten).length, G.tuning.CATCH.good);
-    assert.ok([2, 3].includes(plan.filter(c => c.rotten).length));
+    assert.ok([1, 2].includes(plan.filter(c => c.rotten).length));
     assert.equal(plan[0].rotten, false, 'it starts with a good one');
     for (const c of plan) assert.ok(c.lane >= 0 && c.lane <= 2 && c.at - G.tuning.CATCH.fall > 0, `pick ${pick}`);
     for (let i = 1; i < plan.length; i++) assert.ok(plan[i].at - plan[i - 1].at >= 0.3, `pick ${pick}: landings ${plan[i - 1].at} and ${plan[i].at}`);

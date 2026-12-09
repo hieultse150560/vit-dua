@@ -16,6 +16,10 @@
     catch: { name: 'Hứng dừa', icon: '🥥', doing: 'đang hứng dừa', how: 'dời rổ bằng ← → hoặc chạm hai bên, hứng dừa ngon, né dừa thối' },
     numbers: { name: 'Tìm số 1→9', icon: '🔢', doing: 'đang tìm số', how: 'chạm số theo thứ tự 1 → 9; bàn phím: Q W E / A S D / Z X C theo ô' }
   });
+  // A game ends GRACE s before its slot settles, so its grade reaches the host over the network first. Sent at the very
+  // end, the host would settle the slot (or duel) as a miss, then flip it when the grade landed. The app hands each game
+  // `time` = the slot minus GRACE (the quiz keeps the whole slot: a click can come any time).
+  const GRACE = 1;
   // Seeded stream (mulberry32).
   function rng(seed) {
     let a = seed >>> 0;
@@ -35,7 +39,7 @@
   const gradeCode = pos => { const d = Math.abs(pos - .5); return d <= CODE.perfect ? 2 : d <= CODE.great ? 1 : 0; };
 
   // Cups: the pearl shows under its cup for `show` s, then `swaps` swaps of two cups, `swap` s each; then pick a place.
-  const CUPS = Object.freeze({ show: 1, swap: 0.42, swaps: 6 }), CUPS_PICK = CUPS.show + CUPS.swap * CUPS.swaps;
+  const CUPS = Object.freeze({ show: 1, swap: 0.4, swaps: 6 }), CUPS_PICK = CUPS.show + CUPS.swap * CUPS.swaps;
   function cupsPlan(pick) {
     const r = rng(pick), pearl = Math.floor(r() * 3);
     return { pearl, swaps: Array.from({ length: CUPS.swaps }, () => { const a = Math.floor(r() * 3); return [a, (a + 1 + Math.floor(r() * 2)) % 3]; }) };
@@ -52,7 +56,7 @@
   const gradeCups = (plan, place) => (cupPlaces(plan, Infinity)[plan.pearl] === place ? 1 : 0);
 
   // Frogs: `count` frogs on a 3×3 pond, one every `every` s from `first`, each up for `up` s.
-  const FROGS = Object.freeze({ count: 7, first: 0.4, every: 0.68, up: 0.95, excellent: 6, pass: 3 });
+  const FROGS = Object.freeze({ count: 7, first: 0.4, every: 0.55, up: 0.95, excellent: 6, pass: 3 });
   function frogsPlan(pick) {
     const r = rng(pick), frogs = [];
     for (let i = 0; i < FROGS.count; i++) {
@@ -110,11 +114,11 @@
   const gradeBalloon = (plan, size) => (balloonPops(plan, size) ? 0 : size >= BALLOON.excellent ? 2 : size >= BALLOON.pass ? 1 : 0);
   const scoreBalloon = (plan, size) => (balloonPops(plan, size) ? 0 : Math.round(size * 1000));
 
-  // Coconuts: `good` ones and 2–3 rotten ones (never the first) land one at a time, spread evenly from `first` to `last`
+  // Coconuts: `good` ones and 1–2 rotten ones (never the first) land one at a time, spread evenly from `first` to `last`
   // s with a little jitter, each after falling `fall` s down one of 3 lanes. Caught: a good one +1, a rotten one −1.
-  const CATCH = Object.freeze({ good: 8, first: 1.3, last: 5.45, jitter: 0.05, fall: 1.15, linger: 0.15, excellent: 6, pass: 3 });
+  const CATCH = Object.freeze({ good: 8, first: 1.25, last: 4.4, jitter: 0.02, fall: 1.15, linger: 0.15, excellent: 6, pass: 3 });
   function catchPlan(pick) {
-    const r = rng(pick), n = CATCH.good + 2 + Math.floor(r() * 2), step = (CATCH.last - CATCH.first) / (n - 1), rotten = new Set();
+    const r = rng(pick), n = CATCH.good + 1 + Math.floor(r() * 2), step = (CATCH.last - CATCH.first) / (n - 1), rotten = new Set();
     while (rotten.size < n - CATCH.good) rotten.add(1 + Math.floor(r() * (n - 1)));
     return Array.from({ length: n }, (_, i) => ({ at: CATCH.first + i * step + (r() - .5) * 2 * CATCH.jitter, lane: Math.floor(r() * 3), rotten: rotten.has(i) }));
   }
@@ -408,7 +412,7 @@
   }
 
   const api = Object.freeze({
-    games: GAMES, create, rng,
+    games: GAMES, create, rng, grace: GRACE,
     codePlan, codeMarker, gradeCode, scoreCode, cupsPlan, cupPlaces, gradeCups, scoreCups, CUPS_PICK, frogsPlan, frogsEnd, gradeFrogs, scoreFrogs,
     throwPlan, throwPower, gradeThrow, scoreThrow, fishPlan, fishDip, gradeFish, scoreFish, balloonPlan, balloonSize, balloonPops, gradeBalloon, scoreBalloon,
     catchPlan, catchEnd, catchTally, gradeCatch, scoreCatch, numbersPlan, gradeNumbers, scoreNumbers,
