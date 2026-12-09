@@ -129,6 +129,9 @@
     'riddle:lucky': ['{a} đoán bừa mà trúng, {b} tự ăn đòn!'],
     'riddle:wrong': ['{a} trả lời sai câu đố của {b}, trời phạt liền!'],
     'riddle:late': ['Hết giờ! {a} không kịp giải câu đố của {b}, trời phạt!'],
+    // chaos-v12 duel arena ({a} won and {b} lost; a miss: {a} and {b} both).
+    'duel:won': ['{a} thắng đấu trường sinh tử, cướp đà của {b}!', 'Đấu trường gọi tên {a}! {b} bị cướp mất một đoạn!', 'Nhanh hơn, chuẩn hơn! {a} hạ gục {b} giữa đấu trường!'],
+    'duel:missed': ['Đấu trường không ai thắng! {a} và {b} cùng ăn phạt!', 'Cả {a} lẫn {b} đều trượt, trời phạt cả đôi!'],
     // Race room: an area skill its owner aimed past the leaders ({c} = the ducks it struck).
     aimed: ['{a} chỉ mặt điểm tên, {c} lãnh trọn!', '{a} bỏ qua tốp đầu, nhắm thẳng {c}!', 'Có thù riêng chăng? {a} nhắm đúng {c}!']
   };
@@ -161,8 +164,8 @@
     const id = event.skill || event.hazard, a = nameOf(event.actorId);
     if (event.type === 'obstacle') return laneLine(event, a);
     if (event.type === 'quiz') return quizLine(event, a);
-    // chaos-v9: a riddle settled ({a} answered it, {b} threw it), a toll paid ({a} owns the gate, {b} paid).
-    if (event.type === 'riddle' || event.type === 'toll') {
+    // chaos-v9: a riddle settled ({a} answered it, {b} threw it), a toll paid ({a} owns the gate, {b} paid); chaos-v12: a duel ({a} won or played first, {b} the other).
+    if (event.type === 'riddle' || event.type === 'toll' || event.type === 'duel') {
       const pool = LINES[`${event.type}:${event.outcome}`] || [`${a} ${event.label || ''}`.trim()], b = nameOf(event.type === 'riddle' ? event.byId : event.targetId);
       return pool[hash(`${event.id}|${event.time}`) % pool.length].replaceAll('{a}', a).replaceAll('{b}', b);
     }
@@ -185,7 +188,9 @@
     const opener = OPENERS[hash(race?.seed ?? 0) % OPENERS.length];
     return race?.weather ? `${opener} ${race.weather.icon} ${race.weather.name}: ${WEATHER[race.weather.id] || ''}`.trim() : opener;
   }
-  function finish(winner, runnerUp, close) {
+  // reverse (chaos-v12 kì ngộ): {winner} is the last duck, who takes the top points.
+  function finish(winner, runnerUp, close, reverse) {
+    if (reverse) return `Vòng đảo ngược! ${winner} về chót mà ẵm trọn điểm, cả sông ngã ngửa!`;
     return close ? `Sát nút! Ảnh chụp vạch đích cho thấy ${winner} thắng ${runnerUp} chỉ trong gang tấc!` : `${winner} về nhất! Một chiến thắng đầy cảm xúc!`;
   }
   // The round's last duck gets a poem, a song or a rap: chin up, and thanks for feeding the fund. {n} = its owner.

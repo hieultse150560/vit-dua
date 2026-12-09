@@ -154,7 +154,7 @@
   const LANE_RUNES = freeze([{ id: 'spark', name: 'Rune tốc độ', icon: '⚡', key: 'up', rune: 'speed' }, { id: 'pearl', name: 'Rune bong bóng', icon: '🫧', key: 'down', rune: 'bubble' }]);
   const OBSTACLE_LABEL = { dodged: 'NÉ ĐẸP!', lucky: 'MAY MẮN NÉ ĐƯỢC!', over: 'BAY QUA CHƯỚNG NGẠI!', smashed: 'GIẪM NÁT CHƯỚNG NGẠI!', hit: 'VẤP CHƯỚNG NGẠI!', immune: 'KHÔNG HỀ HẤN!',
     grabbed: 'ĂN RUNE!', luckyRune: 'MAY MẮN ĂN RUNE!', missed: 'HỤT RUNE!' };
-  const MAX_DODGES = 60;
+  const MAX_DODGES = 60, MAX_PLAYS = 6;
   // Finish distance of a partial race (the display scale of a race room), keyed by its exact input: a new key press
   // only adds the newest prefix, so rebuilding stays cheap however many keys were pressed.
   const FINISH_CACHE = new Map();
@@ -344,7 +344,25 @@
   ]);
   // Retired day rules: never drawn or shown again, kept only so races already played with them rebuild the same.
   const retiredRules = freeze([{ id: 'double', name: 'Skill kép', icon: '⚡', description: 'Mỗi vịt tung skill chủ động 2 lần (đã bỏ).' }]);
-  const RULE_TWEAKS = { chaos: { hazardScale: 2 }, double: { doubleSkill: true }, runes: { runeScale: 2 }, storm: { noSun: true }, thriller: { finaleChance: 1 }, comeback: { luckScale: 2 } };
+  const RULE_TWEAKS = { chaos: { hazardScale: 2 }, double: { doubleSkill: true }, runes: { runeScale: 2 }, storm: { noSun: true }, thriller: { finaleChance: 1 }, comeback: { luckScale: 2 },
+    // chaos-v12 kì ngộ (the ids below are new; 'double' above is the retired skill rule, so points x2 is 'points2').
+    dense: { laneScale: 1.5 }, games: { gamesEach: 2 }, duel2: { duels: 2 }, noskill: { noSkills: true }, reverse: { reverse: true, luckScale: 0 }, points2: {} };
+  // chaos-v12: the day rule becomes the race's "kì ngộ", which a god announces at the start. Mild ones come up often; big
+  // ones (`big`) rarely (the app draws them). `says` is what the god proclaims. Reversed scoring and double points are
+  // counted by the day's scoring (tournament.js), not by the river.
+  const KI_NGO = freeze([
+    { id: 'chaos', name: 'Vòng hỗn loạn', icon: '🌀', description: 'Sự kiện sông nước nhiều gấp đôi.', says: 'Ta khuấy động dòng sông: sự kiện nhiều gấp đôi!' },
+    { id: 'runes', name: 'Mưa rune', icon: '💎', description: 'Rune trên sông nhiều gấp đôi.', says: 'Ta rải rune khắp sông: nhặt cho kỹ!' },
+    { id: 'storm', name: 'Trời nổi giông', icon: '⛈️', description: 'Không có nắng đẹp: mưa, gió, bão, sương mù hoặc đêm.', says: 'Ta gọi giông tố: hôm nay không có nắng đẹp!' },
+    { id: 'comeback', name: 'Lội ngược dòng', icon: '🍀', description: 'Bùa may của người đang thua mạnh gấp đôi.', says: 'Ta phù hộ kẻ yếu: bùa may của người đang thua mạnh gấp đôi!' },
+    { id: 'dense', name: 'Sông dày vật cản', icon: '🪨', description: 'Chướng ngại trong làn nhiều gấp rưỡi.', says: 'Ta thả thêm vật cản: né cho kỹ, chướng ngại nhiều gấp rưỡi!' },
+    { id: 'games', name: 'Hội trò chơi', icon: '🎮', description: 'Mỗi người chơi hai mini game thay vì một.', says: 'Ta mở hội: mỗi người chơi hai trò thay vì một!' },
+    { id: 'reverse', name: 'Vòng đảo ngược', icon: '🔄', big: true, description: 'Về chót được điểm nhất, về nhất bị điểm chót.', says: 'Ta đảo ngược trời đất: ai về chót được tính điểm nhất!' },
+    { id: 'points2', name: 'Nhân đôi điểm', icon: '⭐', big: true, description: 'Điểm ván này nhân đôi cho tất cả.', says: 'Ta ban phúc: điểm ván này nhân đôi!' },
+    { id: 'duel2', name: 'Đấu trường kép', icon: '⚔️', big: true, description: 'Hai trận đấu trường sinh tử trong một ván.', says: 'Ta mở hai đấu trường sinh tử trong ván này!' },
+    { id: 'noskill', name: 'Cấm skill', icon: '🚫', big: true, description: 'Không ai được tung skill: chỉ còn né và mini game.', says: 'Ta phong ấn mọi skill: chỉ còn tài né và trò chơi!' },
+    { id: 'thriller', name: 'Về đích nghẹt thở', icon: '🎬', big: true, description: 'Chắc chắn có đá ngầm sát đích quật ngã con dẫn đầu.', says: 'Ta đặt đá ngầm sát đích: con dẫn đầu coi chừng!' }
+  ]);
 
   // smartTargets (chaos-v3): random picks lean toward the leading ducks.
   // epic (chaos-v3): hook reels in the leader, wave sweeps the top 3 behind the caster.
@@ -474,6 +492,21 @@
   const TUNING_V11 = freeze(merged(TUNING_V9, { quiz: { time: 6, excellent: 1.6 }, lane: { every: 5.5, gapTime: 3 } }));
   const V11_TRAPS = 'Thả liền 3 chướng ngại vào làn con dẫn đầu, mỗi cái một hướng né khác nhau: chủ vịt phải bấm né đủ cả 3, trượt cái nào vấp cái đó.';
   const V11_RULES = freeze({ ...V10_RULES, skills: freeze(V10_RULES.skills.map(s => (s.id === 'traps' ? { ...s, description: V11_TRAPS } : s))), tuning: TUNING_V11, games: freeze(['quiz', 'code', 'cups', 'frogs', 'throw']), laneKinds: OBSTACLES_V11 });
+  // chaos-v12: chaos-v11 with four more games, the duel arena and the kì ngộ.
+  // - The game deck adds fish, balloon, catch and numbers. A player's page sends each play in lineup.plays: a list per duck
+  //   of [race time, value, score] (value: the quiz choice or the game's grade; score 0–1000, the finer measure a duel
+  //   compares; 0 for a quiz).
+  // - The duel arena: `duels` (1, or 2 with the kì ngộ) pairs of ducks whose owners steer (pilots), drawn from the seed, play
+  //   the same quiz or game in one slot instead of their own. The better play wins (a right quiz answer or a higher grade,
+  //   then a higher score, then the earlier one; a dead heat goes to the duck behind): the winner steals `steal`% of the
+  //   course from the loser (who also flinches `stun` s). A miss or no play cannot win: if neither does better, the sky
+  //   punishes both.
+  // - The kì ngộ (KI_NGO) replaces the day rule; it may give each duck `gamesEach` slots, `duels` duels, `laneScale` times
+  //   the lane things, no skills (`noSkills`), or reversed scoring (`reverse`: a duck nobody steers then gets past things
+  //   on the opposite of its luck, so its absent owner is not hurt by a fast duck, and the day's luck boost is off).
+  const TUNING_V12 = freeze(merged(TUNING_V11, { duel: { steal: 2.5, stun: 0.6 } }));
+  const V12_GAMES = freeze(['quiz', 'code', 'cups', 'frogs', 'throw', 'fish', 'balloon', 'catch', 'numbers']);
+  const V12_RULES = freeze({ ...V11_RULES, tuning: TUNING_V12, games: V12_GAMES, duel: true, kiNgo: true });
   // Skills and traits for each duck, dealt before the picks (chaos-v3); the same seed always deals the same lineup.
   function dealLineup(rules, count, seed) {
     const deckOf = (list, salt) => shuffled(Array.from({ length: Math.ceil(count / list.length) }, () => list).flat(), randomFor(seed, salt)).slice(0, count);
@@ -487,7 +520,7 @@
     if (!lineup || typeof lineup !== 'object') throw new TypeError('Đội hình skill không hợp lệ.');
     const luck = lineup.luck === undefined ? Array(count).fill(0) : lineup.luck;
     if (!Array.isArray(luck) || luck.length !== count || luck.some(l => !Number.isInteger(l) || l < 0 || l > 3)) throw new RangeError('Mức may mắn phải là số nguyên 0–3 cho từng vịt.');
-    const rule = lineup.rule === undefined ? null : [...dayRules, ...retiredRules].find(r => r.id === lineup.rule);
+    const rule = lineup.rule === undefined ? null : (rules.kiNgo ? KI_NGO : [...dayRules, ...retiredRules]).find(r => r.id === lineup.rule);
     if (rule === undefined) throw new RangeError(`Luật của ngày không hợp lệ: ${lineup.rule}`);
     // Race room: the race time each duck's owner cast its active skill (null = not yet). Absent = skills fire on their own.
     const casts = lineup.casts === undefined ? null : lineup.casts;
@@ -507,8 +540,8 @@
     if (dodges !== null && (!Array.isArray(dodges) || dodges.length !== count || dodges.some(list => list !== null && (!Array.isArray(list) || list.length > MAX_DODGES
       || list.some(p => !Array.isArray(p) || p.length !== 2 || typeof p[0] !== 'number' || !Number.isFinite(p[0]) || p[0] < 0 || !(rules.laneKinds ? DODGE_KEYS : DODGE_KEYS.slice(0, 2)).includes(p[1]))))))
       throw new RangeError('Lệnh né chướng ngại không hợp lệ.');
-    // Race room (chaos-v8): each duck's answer to its quiz, [race time, choice 0–2] (null = none yet).
-    const answers = lineup.answers === undefined ? null : lineup.answers;
+    // Race room (chaos-v8): each duck's answer to its quiz, [race time, choice 0–2] (null = none yet). chaos-v12 uses plays.
+    const answers = rules.duel || lineup.answers === undefined ? null : lineup.answers;
     if (answers !== null && (!Array.isArray(answers) || answers.length !== count || answers.some(a => a !== null && (!Array.isArray(a) || a.length !== 2
       || typeof a[0] !== 'number' || !Number.isFinite(a[0]) || a[0] < 0 || ![0, 1, 2].includes(a[1])))))
       throw new RangeError('Câu trả lời đố vui không hợp lệ.');
@@ -517,7 +550,13 @@
     if (riddles !== null && (!Array.isArray(riddles) || riddles.length !== count || riddles.some(list => list !== null && (!Array.isArray(list) || list.length > 12
       || list.some(a => !Array.isArray(a) || a.length !== 2 || typeof a[0] !== 'number' || !Number.isFinite(a[0]) || a[0] < 0 || ![0, 1, 2].includes(a[1]))))))
       throw new RangeError('Câu trả lời đố mẹo không hợp lệ.');
-    return { skills: read(lineup.skills, rules.skills, 'skill'), traits: read(lineup.traits, rules.traits, 'đặc tính'), luck, rule, casts, targets, pilots, dodges, answers, riddles };
+    // Race room (chaos-v12): each duck's plays in its slots (quiz, game or duel), [race time, value 0–2, score 0–1000] each.
+    const plays = !rules.duel || lineup.plays === undefined ? null : lineup.plays;
+    if (plays !== null && (!Array.isArray(plays) || plays.length !== count || plays.some(list => list !== null && (!Array.isArray(list) || list.length > MAX_PLAYS
+      || list.some(a => !Array.isArray(a) || a.length !== 3 || typeof a[0] !== 'number' || !Number.isFinite(a[0]) || a[0] < 0 || ![0, 1, 2].includes(a[1])
+        || !Number.isInteger(a[2]) || a[2] < 0 || a[2] > 1000)))))
+      throw new RangeError('Kết quả trò chơi không hợp lệ.');
+    return { skills: read(lineup.skills, rules.skills, 'skill'), traits: read(lineup.traits, rules.traits, 'đặc tính'), luck, rule, casts, targets, pilots, dodges, answers, riddles, plays };
   }
   // Race room: the first moment from `earliest` that keeps `gap` from every busy moment. When the race is too full for
   // that before `limit`, the moment farthest from any of them (never before `earliest`, unless limit is earlier still).
@@ -581,10 +620,10 @@
     const deck = dealt ? dealt.skills : shuffled(Array.from({ length: Math.ceil(count / rules.skills.length) }, () => rules.skills).flat(), skillRng);
     racers.forEach((racer, index) => {
       racer.skill = deck[index];
-      if (dealt) { racer.trait = dealt.traits[index]; racer.luck = dealt.luck[index] * (R.luckScale || 1); }
+      if (dealt) { racer.trait = dealt.traits[index]; racer.luck = dealt.luck[index] * (R.luckScale ?? 1); }
       if (racer.trait?.id === 'gambler') racer.coins = Array.from({ length: Math.ceil(duration / tuning.trait.gambleEvery) }, () => gambleRng.unit() < 0.5);
-      if (racer.skill.id === 'mirror') racer.mirror = true;
-      if (racer.skill.id === 'buoy') racer.guard = 'buoy';
+      if (racer.skill.id === 'mirror' && !R.noSkills) racer.mirror = true;
+      if (racer.skill.id === 'buoy' && !R.noSkills) racer.guard = 'buoy';
     });
 
     // chaos-v5 race room: the lanes have their own rocks and runes, so the river throws in half as many hazards.
@@ -605,6 +644,9 @@
       for (const slot of schedule.filter(own)) { const t = freeSlot(autoFrom + AUTO_WINDUP, castWindow.gap, busy, limit); castWindow.auto[slot.actorId] ??= t; busy.push(t); }
       for (const slot of schedule.filter(own)) slot.tick = Math.max(1, tick(dealt.casts[slot.actorId] ?? castWindow.auto[slot.actorId]));
     }
+    // chaos-v12 kì ngộ "cấm skill": no skill fires, active or passive (the plan is drawn in full first, so every random
+    // stream stays the same).
+    if (R.noSkills) for (let i = schedule.length - 1; i >= 0; i--) if (schedule[i].kind === 'skill') schedule.splice(i, 1);
     // Race room (chaos-v4): lines of obstacles across the river, each lane its own kind. Each duck meets a line at its own
     // time and gets past by its owner's key (or on luck). Drawn from their own stream, so nothing else in the race shifts.
     const O = rules.lanes ? tuning.lane : tuning.obstacle, obstacleRng = rules.obstacles && dealt?.casts ? randomFor(seed, 0x4f425354) : null;
@@ -620,18 +662,40 @@
     // chaos-v11: as many obstacles as fit the race (one per `every` s of the lane stretch), `gapTime` s apart at least.
     const laneCount = !rules.lanes ? 0 : O.every ? Math.max(O.count - 1, Math.round((O.to - O.from) * duration / O.every)) : duration >= O.longRace ? O.count : O.count - 1;
     const laneGap = !rules.lanes ? 0 : O.gapTime ? Math.min(O.gap, O.gapTime / duration) : O.gap;
+    // chaos-v12 kì ngộ "sông dày vật cản": `laneScale` times as many, as many as still fit `laneGap` apart.
+    const laneThings = !R.laneScale || !rules.lanes ? laneCount
+      : Math.max(laneCount, Math.min(Math.round(laneCount * R.laneScale), Math.floor((O.to - O.from) / laneGap + 1e-9) + 1 - O.runes * (R.runeScale || 1)));
     if (obstacleRng && rules.lanes) for (const id of ids) {
-      const kinds = shuffled([...Array.from({ length: laneCount }, () => laneKinds[obstacleRng.integer(laneKinds.length)]),
+      const kinds = shuffled([...Array.from({ length: laneThings }, () => laneKinds[obstacleRng.integer(laneKinds.length)]),
         ...Array.from({ length: O.runes * (R.runeScale || 1) }, () => LANE_RUNES[obstacleRng.integer(LANE_RUNES.length)])], obstacleRng);
       // Uniformly random spots `gap` apart: random points in what is left once the gaps are taken out, sorted, gaps put back.
       const free = O.to - O.from - (kinds.length - 1) * laneGap, spots = kinds.map(() => obstacleRng.unit() * free).sort((a, b) => a - b);
-      kinds.forEach((kind, k) => items.push({ duck: id, kind, luck: obstacleRng.unit() < O.luck, met: false, at: (O.from + spots[k] + k * laneGap) * duration * MAP_COURSE }));
+      kinds.forEach((kind, k) => items.push({ duck: id, kind, luck: (obstacleRng.unit() < O.luck) !== !!R.reverse, met: false, at: (O.from + spots[k] + k * laneGap) * duration * MAP_COURSE }));
     }
     // Race room (chaos-v8): one quiz per duck at its own moment, spread out so they open one after another. `pick` chooses
     // the question (the app's bank), `right` where its right answer sits among the three. Its own stream: nothing shifts.
     // Every quiz settles before the calm finish (short races squeeze the window; none at all if nothing fits).
     const quizzes = [], riddles = [], QZ = tuning.quiz, quizTo = QZ ? Math.min(QZ.to, (calmFrom - QZ.time - .5) / duration) : 0;
-    if (lanes && rules.quiz && quizTo > QZ.from) {
+    if (lanes && rules.quiz && quizTo > QZ.from && rules.duel) {
+      // chaos-v12: the first round's units are each duck's own slot, a duel pair sharing one at a random place in the
+      // order. With `gamesEach` 2 a second round follows in the same order, so a duck's two slots lie about half the window
+      // apart. Each slot takes the next game of the shuffled full sets (a duel's two sides the same one). Own streams.
+      const quizRng = randomFor(seed, 0x5155495a), duelRng = randomFor(seed, 0x4455454c), gameRng = randomFor(seed, 0x47414d45);
+      const pilots = ids.filter(id => dealt.pilots?.[id]);
+      const fighters = shuffled(pilots, duelRng).slice(0, 2 * Math.min(R.duels || 1, Math.floor(pilots.length / 2)));
+      const pairs = Array.from({ length: fighters.length / 2 }, (_, k) => [fighters[2 * k], fighters[2 * k + 1]]);
+      const solo = shuffled(ids.filter(id => !fighters.includes(id)), quizRng).map(id => [id]), first = [...solo];
+      // A duel lands at a random place in the order (never first while there is a solo slot), a surprise mid-race.
+      pairs.forEach(pair => first.splice(first.length ? 1 + duelRng.integer(first.length) : 0, 0, pair));
+      const units = (R.gamesEach || 1) > 1 ? [...first, ...first.flatMap(unit => unit.map(id => [id]))] : first;
+      const deck = Array.from({ length: Math.ceil(units.length / rules.games.length) }, () => shuffled(rules.games, gameRng)).flat();
+      units.forEach((unit, k) => {
+        const at = tick(duration * (QZ.from + (quizTo - QZ.from) * (k + .2 + quizRng.unit() * .6) / units.length)) / HZ;
+        const pick = quizRng.integer(1 << 30), right = quizRng.integer(3), duel = pairs.indexOf(unit);
+        unit.forEach((id, side) => quizzes.push({ duck: id, at, pick, right, game: deck[k], luck: (quizRng.unit() < QZ.luck) !== !!R.reverse,
+          penalty: QUIZ_PENALTIES[quizRng.integer(3)], done: false, ...(duel >= 0 ? { vs: unit[1 - side], duel } : {}) }));
+      });
+    } else if (lanes && rules.quiz && quizTo > QZ.from) {
       const quizRng = randomFor(seed, 0x5155495a), order = shuffled(ids, quizRng);
       order.forEach((id, k) => { quizzes[id] = { duck: id, at: tick(duration * (QZ.from + (quizTo - QZ.from) * (k + .2 + quizRng.unit() * .6) / count)) / HZ,
         pick: quizRng.integer(1 << 30), right: quizRng.integer(3), luck: quizRng.unit() < QZ.luck, penalty: QUIZ_PENALTIES[quizRng.integer(3)], done: false }; });
@@ -642,7 +706,8 @@
         ids.forEach((id, k) => { quizzes[id].game = deck[k]; });
       }
     }
-    const quizzing = (id, after = .5) => quizzes.length > 0 && now >= quizzes[id].at - QZ.quiet - 1e-9 && now <= quizzes[id].at + QZ.time + after + 1e-9
+    // A duck's quiz slots (one each before chaos-v12; up to `gamesEach` from then on).
+    const quizzing = (id, after = .5) => quizzes.some(q => q.duck === id && now >= q.at - QZ.quiet - 1e-9 && now <= q.at + QZ.time + after + 1e-9)
       || riddles.some(q => q.duck === id && now >= q.at - 1e-9 && now <= q.at + tuning.riddle.time + .5 + 1e-9);
     // chaos-v11: a lane stays quiet a key window (O.window) after its duck's game, as the keys were the game's until it
     // ended (a riddle still only waits the usual .5 s).
@@ -1315,7 +1380,7 @@
       },
       riddle(actor) {
         // Never a duck answering already, or whose own quiz opens before this one would be over.
-        const RD = tuning.riddle, busy = r => quizzing(r.id) || !!quizzes[r.id] && now >= quizzes[r.id].at - RD.time - .5 - 1e-9 && now <= quizzes[r.id].at + QZ.time + .5;
+        const RD = tuning.riddle, busy = r => quizzing(r.id) || quizzes.some(q => q.duck === r.id && now >= q.at - RD.time - .5 - 1e-9 && now <= q.at + QZ.time + .5);
         const late = now + RD.time + .5 > calmFrom; // it would settle in the calm finish, where nothing knocks a duck back
         const target = late ? null : aimedFirst(actor, ranked().filter(r => r !== actor), count).find(r => !busy(r));
         if (!target) { const before = snapshot([actor]); surge(actor, pct(tuning.pickpocket.purse), 1); return { outcome: 'none', label: 'CẢ SÔNG ĐANG BẬN GIẢI ĐỐ!', before, after: snapshot([actor]) }; }
@@ -1560,10 +1625,13 @@
         icon: good ? '🔁' : QUIZ_ICON[q.penalty], label: good ? `${QUIZ_LABEL[outcome]} ĐÒN DỘI NGƯỢC!` : QUIZ_LABEL[q.penalty], ranksBefore: ranks, before, after: snapshot([victim]) });
       flush();
     }
+    // The play that counts in a slot: the answer given while it was open (chaos-v12: the earliest of the duck's plays then).
+    const playOf = q => (rules.duel ? (dealt.plays?.[q.duck] || []).filter(a => a[0] >= q.at - 1e-9 && a[0] <= q.at + QZ.time + 1e-9).sort((a, b) => a[0] - b[0])[0]
+      : (a => (a && a[0] >= q.at - 1e-9 && a[0] <= q.at + QZ.time + 1e-9 ? a : null))(dealt.answers?.[q.duck])) || null;
     // chaos-v11: a mini game (any but the quiz) counts the grade its player's page sent instead of a choice.
     function settleQuiz(q) {
-      const racer = racers[q.duck], ranks = ranksNow(), before = snapshot([racer]), a = dealt.answers?.[q.duck], game = q.game && q.game !== 'quiz';
-      const answer = a && a[0] >= q.at - 1e-9 && a[0] <= q.at + QZ.time + 1e-9 ? a : null;
+      if (q.vs !== undefined) { settleDuel(q, quizzes.find(x => x.duel === q.duel && x.duck === q.vs)); return; }
+      const racer = racers[q.duck], ranks = ranksNow(), before = snapshot([racer]), game = q.game && q.game !== 'quiz', answer = playOf(q);
       const outcome = answer ? (game ? GAME_GRADES[answer[1]] : answer[1] === q.right ? 'right' : 'wrong') : !dealt.pilots?.[q.duck] && q.luck ? (game ? 'pass' : 'lucky') : 'late';
       const good = ['right', 'lucky', 'pass', 'excellent'].includes(outcome), penalty = good ? null : q.penalty;
       let effect = null;
@@ -1571,6 +1639,23 @@
       else effect = skyPunish(racer, penalty);
       emit({ type: 'quiz', ...(q.game ? { game: q.game } : {}), actorId: q.duck, outcome, penalty, effect, choice: answer ? answer[1] : null, right: q.right, icon: QUIZ_ICON[penalty || outcome],
         label: QUIZ_LABEL[penalty || outcome], ranksBefore: ranks, before, after: snapshot([racer]) });
+      flush();
+    }
+    // chaos-v12: a duel settles both sides at once. A side's measure: grade (a right quiz answer 2, a wrong one 0; no play
+    // -1), then score, then the earlier play. The better side wins only with a pass or better; a dead heat goes to the duck
+    // behind. The winner steals ground from the loser; with no winner the sky punishes both.
+    function settleDuel(qa, qb) {
+      qb.done = true;
+      const ranks = ranksNow(), game = qa.game && qa.game !== 'quiz', D = tuning.duel, sides = [qa, qb].map(q => racers[q.duck]);
+      const measure = q => { const p = playOf(q); return p ? { play: p, grade: game ? p[1] : p[1] === q.right ? 2 : 0, score: game ? p[2] : 0, time: p[0] } : { play: null, grade: -1, score: 0, time: Infinity }; };
+      const [A, B] = [measure(qa), measure(qb)], cmp = A.grade - B.grade || A.score - B.score || B.time - A.time || ranks[qa.duck] - ranks[qb.duck];
+      const best = cmp > 0 ? 0 : 1, winner = [A, B][best].grade >= 1 ? sides[best] : null, loser = winner ? sides[1 - best] : null, before = snapshot(sides);
+      let effects = null;
+      if (winner) { jump(winner, winner.distance + pct(D.steal), true); jump(loser, loser.distance - pct(D.steal)); impair(loser, 'startled', D.stun); }
+      else effects = [skyPunish(sides[0], qa.penalty), skyPunish(sides[1], qb.penalty)];
+      emit({ type: 'duel', actorId: winner ? winner.id : qa.duck, targetId: winner ? loser.id : qb.duck, ids: [qa.duck, qb.duck], duel: qa.duel, game: qa.game, outcome: winner ? 'won' : 'missed',
+        grades: [A.grade, B.grade], choices: game ? null : [A.play?.[1] ?? null, B.play?.[1] ?? null], right: qa.right, ...(effects ? { penalties: [qa.penalty, qb.penalty], effects } : {}),
+        icon: winner ? '⚔️' : '💀', label: winner ? 'THẮNG ĐẤU TRƯỜNG, CƯỚP ĐÀ!' : 'ĐẤU TRƯỜNG: CẢ HAI CÙNG ĂN PHẠT!', ranksBefore: ranks, before, after: snapshot(sides) });
       flush();
     }
     function apply(item) {
@@ -1669,25 +1754,32 @@
       // ... and a riddle's answer when its riddle settles (chaos-v9).
       const settles = (id, a) => { const q = riddles.find(x => x.duck === id && a[0] >= x.at - 1e-9 && a[0] <= x.at + tuning.riddle.time + 1e-9); return q ? q.at + tuning.riddle.time : a[0]; };
       const riddled = (dealt.riddles || []).flatMap((list, id) => (list || []).map(a => ({ time: settles(id, a), id, riddle: a })));
+      // ... and a play when its slot settles (chaos-v12).
+      const slotEnd = (id, a) => { const q = quizzes.find(x => x.duck === id && a[0] >= x.at - 1e-9 && a[0] <= x.at + QZ.time + 1e-9); return q ? q.at + QZ.time : a[0]; };
+      const played = (dealt.plays || []).flatMap((list, id) => (list || []).map(a => ({ time: slotEnd(id, a), id, play: a })));
       const timed = [...dealt.casts.map((time, id) => ({ time, id })).filter(c => c.time !== null && c.time < duration && !PASSIVE.has(racers[c.id].skill.id)),
-        ...presses.filter(p => p.time < duration), ...answered.filter(a => a.time < duration), ...riddled.filter(a => a.time < duration)]
-        .sort((a, b) => a.time - b.time || a.id - b.id || !!a.press - !!b.press || !!a.answer - !!b.answer || !!a.riddle - !!b.riddle);
+        ...presses.filter(p => p.time < duration), ...answered.filter(a => a.time < duration), ...riddled.filter(a => a.time < duration), ...played.filter(a => a.time < duration)]
+        .sort((a, b) => a.time - b.time || a.id - b.id || !!a.press - !!b.press || !!a.answer - !!b.answer || !!a.riddle - !!b.riddle || !!a.play - !!b.play || (a.play && b.play ? a.play[0] - b.play[0] : 0));
+      const isCast = c => !c.press && !c.answer && !c.riddle && !c.play;
       const finishWith = k => {
         if (k === timed.length) return finishDistance;
-        const first = timed.slice(0, k), cast = new Set(first.filter(c => !c.press && !c.answer && !c.riddle).map(c => c.id)), pressed = new Set(first.filter(c => c.press).map(c => c.press));
-        const told = new Set(first.filter(c => c.answer).map(c => c.id)), solved = new Set(first.filter(c => c.riddle).map(c => c.riddle));
+        const first = timed.slice(0, k), cast = new Set(first.filter(isCast).map(c => c.id)), pressed = new Set(first.filter(c => c.press).map(c => c.press));
+        const told = new Set(first.filter(c => c.answer).map(c => c.id)), solved = new Set(first.filter(c => c.riddle).map(c => c.riddle)), playedNow = new Set(first.filter(c => c.play).map(c => c.play));
         const partial = { ...lineup, casts: lineup.casts.map((time, id) => (cast.has(id) ? time : null)),
           ...(lineup.dodges ? { dodges: lineup.dodges.map(list => list && list.filter(p => pressed.has(p))) } : {}),
           ...(lineup.answers ? { answers: lineup.answers.map((a, id) => (told.has(id) ? a : null)) } : {}),
-          ...(lineup.riddles ? { riddles: lineup.riddles.map(list => list && list.filter(a => solved.has(a))) } : {}) };
+          ...(lineup.riddles ? { riddles: lineup.riddles.map(list => list && list.filter(a => solved.has(a))) } : {}),
+          ...(dealt.plays ? { plays: lineup.plays.map(list => list && list.filter(a => playedNow.has(a))) } : {}) };
         return remember(JSON.stringify([version, names, duration, seed, partial]), () => createRaceFor(version, rules, names, duration, seed, partial, false).results[0].finalDistance);
       };
       // The race being built is the next build's newest prefix: cache its finish now (only when every input of it is a leg,
       // so that prefix is exactly this race).
-      if (dealt.casts.every((time, id) => time === null || timed.some(c => !c.press && !c.answer && !c.riddle && c.id === id)) && (dealt.dodges || []).every(list => !list || list.every(p => p[0] < duration))
-        && (dealt.answers || []).every(a => !a || a[0] < duration) && (dealt.riddles || []).every(list => !list || list.every(a => a[0] < duration)))
+      if (dealt.casts.every((time, id) => time === null || timed.some(c => isCast(c) && c.id === id)) && (dealt.dodges || []).every(list => !list || list.every(p => p[0] < duration))
+        && (dealt.answers || []).every(a => !a || a[0] < duration) && (dealt.riddles || []).every(list => !list || list.every(a => a[0] < duration))
+        && (dealt.plays || []).every(list => !list || list.every(a => a[0] < duration)))
         remember(JSON.stringify([version, names, duration, seed, { ...lineup, casts: [...lineup.casts], ...(lineup.dodges ? { dodges: lineup.dodges.map(list => list && [...list]) } : {}),
-          ...(lineup.answers ? { answers: lineup.answers.map(a => a && [...a]) } : {}), ...(lineup.riddles ? { riddles: lineup.riddles.map(list => list && list.map(a => [...a])) } : {}) }]), () => finishDistance);
+          ...(lineup.answers ? { answers: lineup.answers.map(a => a && [...a]) } : {}), ...(lineup.riddles ? { riddles: lineup.riddles.map(list => list && list.map(a => [...a])) } : {}),
+          ...(dealt.plays ? { plays: lineup.plays.map(list => list && list.map(a => [...a])) } : {}) }]), () => finishDistance);
       const legs = [];
       let from = finishWith(0);
       timed.forEach((c, k) => { const to = finishWith(k + 1), next = timed[k + 1]?.time ?? duration; legs.push({ at: c.time, from, to }); from += (to - from) * (next - c.time) / (duration - c.time); });
@@ -1714,7 +1806,8 @@
       ...(items.length ? { obstacles: freeze(items.map(it => freeze({ duck: it.duck, at: it.at / courseDistance, kind: it.kind.id, ...(it.trap !== undefined ? { trap: it.trap, from: it.from } : {}) }))), calmFrom } : {}),
       // chaos-v8 race rooms: each duck's quiz (when it opens, the question pick, where the right answer sits) and its time.
       // chaos-v11: and the game it is (`pick` also seeds the game's own layout on the player's page).
-      ...(quizzes.length ? { quizzes: freeze(quizzes.map(q => freeze({ duck: q.duck, at: q.at, pick: q.pick, right: q.right, ...(q.game ? { game: q.game } : {}) }))), quizTime: QZ.time } : {}),
+      // chaos-v12: a duck may have more than one; a duel's two sides share the time, pick and game, each naming the other (vs).
+      ...(quizzes.length ? { quizzes: freeze(quizzes.map(q => freeze({ duck: q.duck, at: q.at, pick: q.pick, right: q.right, ...(q.game ? { game: q.game } : {}), ...(q.vs !== undefined ? { vs: q.vs, duel: q.duel } : {}) }))), quizTime: QZ.time } : {}),
       // chaos-v9: each riddle thrown (who answers it, who threw it, when it opens, the question pick, where the right answer sits).
       ...(riddles.length ? { riddles: freeze(riddles.map(q => freeze({ duck: q.duck, by: q.by, at: q.at, pick: q.pick, right: q.right }))), riddleTime: tuning.riddle.time } : {}),
       sample(elapsedSeconds) {
@@ -1830,7 +1923,15 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V11_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11,
+  // chaos-v12: what new races use. chaos-v11 with four more games, the duel arena (lineup.plays carries every slot's play)
+  // and the kì ngộ (dayRules: KI_NGO, drawn by the app, big ones rarely).
+  const v12 = Object.freeze({ ...v11, version: 'chaos-v12', tuning: TUNING_V12, games: V12_GAMES, dayRules: KI_NGO, kiNgo: KI_NGO, retiredDayRules: freeze([]), duel: true,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v12', V12_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V12_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -1842,5 +1943,6 @@
   root.DuckChaosEngineV9 = v9;
   root.DuckChaosEngineV10 = v10;
   root.DuckChaosEngineV11 = v11;
+  root.DuckChaosEngineV12 = v12;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

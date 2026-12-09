@@ -143,7 +143,18 @@
   function html(name) {
     return (MARK[name] ? `<i class="thing-${MARK[name]}"></i>` : '') + ART[name] + (name === 'pearl' ? '<i class="thing-surface"></i>' : '');
   }
-  const api = Object.freeze({ look, html, defs: DEFS, looks: Object.freeze(Object.keys(ART)), pools: POOLS });
+  // Hà Bá, the river god who announces each race's kì ngộ (chaos-v12): crowned, white-bearded, trident raised, rising
+  // out of the waves in a glow. Self-contained (its own gradients), drawn once per race on the countdown card.
+  const GOD = `<svg class="god-svg" viewBox="0 0 120 130" width="120" height="130" aria-hidden="true"><defs><radialGradient id="hb-glow"><stop offset="0" stop-color="#fff6c4" stop-opacity=".95"/><stop offset=".6" stop-color="#ffe27a" stop-opacity=".35"/><stop offset="1" stop-color="#ffe27a" stop-opacity="0"/></radialGradient><linearGradient id="hb-robe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f9e8f"/><stop offset="1" stop-color="#16645e"/></linearGradient><linearGradient id="hb-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#d99a1e"/></linearGradient><linearGradient id="hb-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0e0"/><stop offset="1" stop-color="#2a8fb0"/></linearGradient></defs>`
+    + `<circle cx="60" cy="50" r="52" fill="url(#hb-glow)"/>`
+    + `<path d="M97 14V112" stroke="#8a5a1e" stroke-width="3.4" ${L}/><path d="M87 8V20Q87 26 97 26Q107 26 107 20V8M97 4V26" fill="none" stroke="url(#hb-gold)" stroke-width="3.2" ${L}/><path d="M85 9L87 3L89 9M95 5L97 -1L99 5M105 9L107 3L109 9" fill="url(#hb-gold)" stroke="#b37a12" stroke-width=".8" ${L}/>`
+    + `<path d="M30 112C30 84 40 64 60 62C80 64 90 84 90 112Z" fill="url(#hb-robe)" stroke="#0f4f4a" stroke-width="1.4" ${L}/><path d="M60 64L52 112M60 64L68 112" stroke="#e7c766" stroke-width="2" opacity=".85" ${L}/>`
+    + `<path d="M78 70C86 62 90 48 95 40" fill="none" stroke="#1f7d72" stroke-width="9" ${L}/><circle cx="96" cy="40" r="5.2" fill="#f2c9a0" stroke="#9c6b45" stroke-width="1"/>`
+    + `<circle cx="60" cy="40" r="16" fill="#f4cfa6" stroke="#9c6b45" stroke-width="1.2"/><path d="M44 42C42 60 50 84 60 90C70 84 78 60 76 42C72 50 66 52 60 52C54 52 48 50 44 42Z" fill="#fbfbf6" stroke="#c9c6b8" stroke-width="1.1" ${L}/><path d="M52 50Q60 56 68 50" fill="none" stroke="#c9c6b8" stroke-width="1.2" ${L}/><path d="M53 58Q60 66 67 58M55 68Q60 76 65 68" fill="none" stroke="#dcd9cc" stroke-width="1" ${L}/>`
+    + `<path d="M47 33Q52 29 57 33M63 33Q68 29 73 33" fill="none" stroke="#fbfbf6" stroke-width="3.2" ${L}/><path d="M50 38Q53 40.5 56 38M64 38Q67 40.5 70 38" fill="none" stroke="#3b2a1e" stroke-width="1.6" ${L}/><circle cx="51" cy="44" r="2.6" fill="#f2a08f" opacity=".6"/><circle cx="69" cy="44" r="2.6" fill="#f2a08f" opacity=".6"/><path d="M57 46Q60 48 63 46" fill="none" stroke="#9c6b45" stroke-width="1.2" ${L}/>`
+    + `<path d="M45 28L47 14L53 22L60 10L67 22L73 14L75 28Z" fill="url(#hb-gold)" stroke="#b37a12" stroke-width="1.2" ${L}/><circle cx="60" cy="21" r="2.4" fill="#4fd1c5" stroke="#1f7d72" stroke-width=".8"/><path d="M45 28H75" stroke="#b37a12" stroke-width="2" ${L}/>`
+    + `<path d="M0 108Q10 98 20 106T40 104T60 108T80 102T100 106T120 100V130H0Z" fill="url(#hb-sea)"/><path d="M0 116Q12 108 24 115T48 113T72 117T96 111T120 114V130H0Z" fill="#2a8fb0" opacity=".85"/><path d="M6 106Q14 101 20 106M44 104Q52 99 60 105M84 102Q92 97 100 104" fill="none" stroke="#f2ffff" stroke-width="2.4" ${L}/></svg>`;
+  const api = Object.freeze({ look, html, defs: DEFS, looks: Object.freeze(Object.keys(ART)), pools: POOLS, god: GOD });
   root.DuckLaneArt = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
