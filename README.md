@@ -144,6 +144,24 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v12`: đấu trường sinh tử, kì ngộ của Hà Bá, 4 trò mới
+
+Trận mới chạy `chaos-v12`: giữ nguyên skill, đặc tính và né 4 hướng của `chaos-v11`, thêm:
+
+- **4 mini game mới** (giờ có 9 trò, mỗi trò 6 giây, chia từ các bộ đủ 9 trò đã xáo):
+  - 🎣 **Câu cá giật cần:** phao giật nhẹ vài lần để nhử; chỉ khi phao chìm hẳn mới giật (SPACE hoặc nút Giật!). Giật sớm là hụt; trong 0,35 giây là xuất sắc, trong 0,7 giây là đạt.
+  - 🎈 **Bơm bóng bay:** bơm (SPACE hoặc nút Bơm) rồi chốt (Enter hoặc nút Chốt) trước khi bóng nổ. Không ai biết bóng nổ ở cỡ nào; chốt từ vạch 80% là xuất sắc, từ 50% là đạt, nổ là trượt.
+  - 🥥 **Hứng dừa:** dời rổ (← → hoặc chạm hai bên) hứng dừa ngon, né dừa thối (trừ 1). Hứng 6 trái là xuất sắc, 3 trái là đạt.
+  - 🔢 **Tìm số 1→9:** chạm số theo thứ tự trên lưới 3×3 (bàn phím: Q W E / A S D / Z X C theo ô). Xong trong 4 giây là xuất sắc, xong trước hết giờ là đạt.
+  - Mỗi trò còn chấm thêm một **điểm 0–1000** (nhanh, chuẩn, nhiều) để phân thắng thua ở đấu trường.
+- **Đấu trường sinh tử.** Mỗi trận một cặp (luật Đấu trường kép thì hai cặp) bốc từ những người tự lái trên máy mình. Hai người cùng chơi một câu đố hoặc một trò, cùng lúc, thay cho lượt riêng của họ. Hơn nhau ở mức điểm (xuất sắc > đạt > trượt; đố vui đúng > sai), rồi điểm 0–1000, rồi ai xong trước; hoà hết thì người đang đứng sau thắng. Người thắng phải từ đạt trở lên và **cướp đà**: vọt lên 2,5% đường đua, người thua lùi đúng chừng đó và giật mình một chút. Cả hai cùng trượt thì trời phạt cả hai. Màn hình chung gọi tên cặp đấu 3 giây trước khi mở, thẻ của hai người hiện tên đối thủ và đối thủ xong chưa, rồi giữ tới lúc phân xử thêm 1,2 giây.
+- **Kì ngộ của Hà Bá** (thay cho luật của ngày). Trước 3-2-1, Hà Bá trồi lên giữa sông trên mọi máy (6 giây), đọc luật của trận này và thời tiết. Cặp đấu trường không được báo trước: trận đấu bất ngờ mở ở một lượt ngẫu nhiên giữa trận, cả sông chỉ được biết trước 3 giây. Mỗi trận bốc một kì ngộ khác trận vừa đua. Luật lớn ⚡ ra khoảng 1/4 số trận, Vòng đảo ngược tối đa một lần mỗi ngày, lượt phân định chỉ bốc luật nhẹ.
+  - Luật nhẹ: 🌀 Vòng hỗn loạn, 💎 Mưa rune, ⛈️ Trời nổi giông, 🍀 Lội ngược dòng, 🪨 Sông dày vật cản (chướng ngại gấp rưỡi), 🎮 Hội trò chơi (mỗi người hai lượt chơi).
+  - Luật lớn ⚡: 🔄 Vòng đảo ngược (về chót được điểm nhất, hạng trên sông và bảng kết quả tính ngược), ⭐ Nhân đôi điểm, ⚔️ Đấu trường kép, 🚫 Cấm skill (chỉ còn né và mini game), 🎬 Về đích nghẹt thở.
+  - Vòng đảo ngược và Nhân đôi điểm được ghi vào lượt đua (`round.twist`), nên điểm lưu lại và tải lại vẫn khớp.
+  - Chủ phòng mở trang với `?kingo=<mã luật>` (ví dụ `?kingo=reverse`) để giữ một kì ngộ cho mọi trận, tiện khoe một luật.
+- Máy người chơi gửi mỗi lượt chơi lên máy chủ trong `lineup.plays` (`[giờ trên sông, đáp án hoặc mức điểm, điểm 0–1000]`, một danh sách mỗi vịt). Trận `chaos-v11` trở về trước vẫn dựng lại bằng engine của nó.
+
 ### `chaos-v11`: hộp mini game, né 4 hướng, đường đua dài hơn
 
 Trận mới chạy `chaos-v11`: giữ nguyên skill của `chaos-v10`, thêm:
@@ -277,6 +295,8 @@ Mỗi trận bốc một map theo hạt giống trận (xem lại vẫn ra đún
 Cảnh map vẽ ở lớp dưới vịt (cầu đá ở lớp trên, vịt bơi chui qua), vẫn hiện khi bật giảm chuyển động.
 
 ### Luật đặc biệt của từng vòng (`chaos-v3`)
+
+Từ `chaos-v12`, luật của vòng là **kì ngộ của Hà Bá** (xem phần `chaos-v12`); ngày đang dở mà còn luật cũ thì bốc một kì ngộ thay vào. Bảng dưới là luật của các trận trước đó.
 
 Mỗi vòng đua (kể cả đua phụ) bốc ngẫu nhiên một luật, luôn khác luật của vòng vừa đua, hiện ngay dưới tiêu đề ngày (**Luật vòng này**) trong lúc chọn vịt. Map cũng đổi theo từng trận. Luật đi kèm đội hình của từng trận nên phần xem lại dựng lại đúng trận. Ngày tạo trước khi có tính năng này giữ nguyên, không có luật. Luật **Skill kép** đã bỏ vì dễ rối: ngày lỡ bốc trúng thì bỏ luật, các trận đã đua vẫn xem lại đúng như cũ.
 

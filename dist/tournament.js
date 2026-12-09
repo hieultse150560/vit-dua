@@ -106,10 +106,13 @@
 
   // Hope star: version 5 doubles the round's points at any rank; version 4 (older days, kept so their
   // saved scores still validate) doubles only the top half. Never subtracts.
+  // Kì ngộ twist (a round's own rule, chaos-v12 on): 'reverse' scores the finish backwards (the last duck gets the top
+  // points, and the star's top-half test reads that place), 'points2' doubles every points, on top of a star.
   const STAR_VERSIONS = new Set([4, 5]);
-  function roundPoints(count, rank, star, version) {
-    const base = count - rank + 1;
-    return star && (version >= 5 || rank <= Math.floor(count / 2)) ? base * 2 : base;
+  const TWISTS = new Set(['reverse', 'points2']);
+  function roundPoints(count, rank, star, version, twist = null) {
+    const place = twist === 'reverse' ? count - rank + 1 : rank, base = (count - place + 1) * (twist === 'points2' ? 2 : 1);
+    return star && (version >= 5 || place <= Math.floor(count / 2)) ? base * 2 : base;
   }
 
   function starAvailable(session, playerId) {
@@ -131,7 +134,7 @@
     return new Set(stars);
   }
 
-  function resultEntries(players, picks, order, awardPoints, stars = new Set(), version = 5) {
+  function resultEntries(players, picks, order, awardPoints, stars = new Set(), version = 5, twist = null) {
     validatePicks(players, picks);
     validateOrder(order, players.length);
     const owners = new Map(players.map(player => [picks[player.id], player.id]));
@@ -141,19 +144,20 @@
         playerId,
         duckId,
         rank: index + 1,
-        ...(awardPoints ? { points: roundPoints(players.length, index + 1, star, version) } : {}),
+        ...(awardPoints ? { points: roundPoints(players.length, index + 1, star, version, twist) } : {}),
         ...(star ? { star: true } : {})
       };
     });
   }
 
-  function recordRound(session, { id, picks, order, completedAt, stars = [] } = {}) {
+  function recordRound(session, { id, picks, order, completedAt, stars = [], twist = null } = {}) {
     identifier(id, 'Mã lượt đua');
+    if (twist !== null && !TWISTS.has(twist)) fail('Kì ngộ của lượt đua không hợp lệ.');
     if (session.rounds.some(round => round.id === id)) return session;
     if (session.tiebreaks.some(round => round.id === id)) fail('Mã lượt đua đã được sử dụng.');
     if (session.rounds.length >= session.roundLimit) fail('Đã hoàn tất số lượt của giải đua.');
-    const entries = resultEntries(session.players, picks, order, true, validateStars(session, stars), session.version);
-    const round = { id, number: session.rounds.length + 1, entries, completedAt: timestamp(completedAt) };
+    const entries = resultEntries(session.players, picks, order, true, validateStars(session, stars), session.version, twist);
+    const round = { id, number: session.rounds.length + 1, entries, completedAt: timestamp(completedAt), ...(twist ? { twist } : {}) };
     return { ...session, rounds: [...session.rounds, round] };
   }
 
@@ -207,7 +211,7 @@
     if (!['regular', 'tie'].includes(type)) fail('Loại lượt chọn vịt không hợp lệ.');
     const previous = session.rounds[session.rounds.length - 1];
     const order = previous
-      ? [...previous.entries].sort((a, b) => b.rank - a.rank).map(row => row.playerId)
+      ? [...previous.entries].sort((a, b) => (previous.twist === 'reverse' ? a.rank - b.rank : b.rank - a.rank)).map(row => row.playerId)
       : session.players.map(player => player.id);
     if (type === 'regular') return order;
     const status = coffeeStatus(session);
@@ -250,6 +254,8 @@
     if (!object(record) || record.number !== expectedNumber || !Array.isArray(record.entries) || record.entries.length !== players.length) {
       fail('Dữ liệu lượt đua đã lưu không hợp lệ.');
     }
+    const twist = has(record, 'twist') ? record.twist : null;
+    if (twist !== null && (!awardPoints || !TWISTS.has(twist))) fail('Dữ liệu kì ngộ đã lưu không hợp lệ.');
     const playerIds = new Set(players.map(player => player.id));
     const seen = new Set();
     const picks = Object.create(null), order = new Array(players.length);
@@ -258,13 +264,13 @@
         fail('Dữ liệu thứ hạng đã lưu không hợp lệ.');
       }
       if (has(entry, 'star') && (entry.star !== true || !awardPoints || !STAR_VERSIONS.has(version))) fail('Dữ liệu ngôi sao hy vọng đã lưu không hợp lệ.');
-      if (awardPoints ? entry.points !== roundPoints(players.length, entry.rank, entry.star === true, version) : has(entry, 'points')) fail('Dữ liệu điểm đã lưu không khớp thứ hạng.');
+      if (awardPoints ? entry.points !== roundPoints(players.length, entry.rank, entry.star === true, version, twist) : has(entry, 'points')) fail('Dữ liệu điểm đã lưu không khớp thứ hạng.');
       seen.add(entry.playerId);
       picks[entry.playerId] = entry.duckId;
       order[entry.rank - 1] = entry.duckId;
     }
     const stars = record.entries.filter(entry => entry.star === true).map(entry => entry.playerId);
-    return { id: identifier(record.id, 'Mã lượt đua'), picks, order, completedAt: timestamp(record.completedAt), stars };
+    return { id: identifier(record.id, 'Mã lượt đua'), picks, order, completedAt: timestamp(record.completedAt), stars, ...(twist ? { twist } : {}) };
   }
 
   function validateSession(data) {
@@ -287,7 +293,7 @@
       const status = coffeeStatus(rebuilt);
       if (status.status !== 'tie') fail('Dữ liệu phân định đã lưu không hợp lệ.');
       const players = rebuilt.players.filter(player => status.tiedIds.includes(player.id));
-      const { stars, ...input } = decodeRecord(data.tiebreaks[index], players, false, index + 1, data.version);
+      const { stars, twist, ...input } = decodeRecord(data.tiebreaks[index], players, false, index + 1, data.version);
       if (ids.has(input.id)) fail('Dữ liệu đã lưu bị trùng lượt đua.');
       ids.add(input.id);
       rebuilt = recordTiebreak(rebuilt, input);
@@ -295,7 +301,7 @@
     return rebuilt;
   }
 
-  const api = Object.freeze({ createSession, validatePicks, standings, recordRound, coffeeStatus, recordTiebreak, validateSession, selectionOrder, selectionState, starAvailable, starForced, luckLevels });
+  const api = Object.freeze({ createSession, validatePicks, standings, recordRound, coffeeStatus, recordTiebreak, validateSession, selectionOrder, selectionState, starAvailable, starForced, luckLevels, roundPoints });
   root.DuckTournament = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -292,3 +292,22 @@ test('comeback luck: from round 2, the bottom half gets luck 1 and the bottom qu
   tied = T.recordRound(tied, { id: 'b', picks: picksFor(tied.players), order: [3, 2, 1, 0], completedAt });
   assert.deepEqual(Object.values(T.luckLevels(tied)), [0, 0, 0, 0], 'everyone tied: nobody trails');
 });
+
+test('kì ngộ twist: a reverse round scores the finish backwards, points2 doubles, both survive a save', () => {
+  let session = make(4, { version: 5 });
+  const twisted = (s, order, twist, stars = []) => T.recordRound(s, { id: `r${s.rounds.length + 1}`, picks: picksFor(s.players), order, completedAt, stars, twist });
+  session = twisted(session, [0, 1, 2, 3], 'reverse');
+  assert.equal(session.rounds[0].twist, 'reverse');
+  assert.deepEqual(session.rounds[0].entries.map(e => [e.rank, e.points]), [[1, 1], [2, 2], [3, 3], [4, 4]], 'the last duck gets the top points');
+  assert.deepEqual(T.selectionOrder(session), ['p0', 'p1', 'p2', 'p3'], 'the fewest points pick first: the duck that came first');
+  session = twisted(session, [3, 2, 1, 0], 'points2', ['p0']);
+  assert.deepEqual(session.rounds[1].entries.map(e => e.points), [8, 6, 4, 2 * 2], 'every points doubled; the star doubles again');
+  assert.equal(T.roundPoints(4, 1, false, 5, 'reverse'), 1);
+  assert.equal(T.roundPoints(4, 4, true, 4, 'reverse'), 8, 'a version-4 star reads the reversed place');
+  const saved = JSON.parse(JSON.stringify(session));
+  assert.deepEqual(T.validateSession(saved).rounds.map(r => r.twist), ['reverse', 'points2']);
+  assert.throws(() => T.validateSession({ ...saved, rounds: [{ ...saved.rounds[0], twist: 'points2' }, saved.rounds[1]] }), /điểm/);
+  assert.throws(() => T.validateSession({ ...saved, rounds: [{ ...saved.rounds[0], twist: 'chaos' }, saved.rounds[1]] }), /kì ngộ/i);
+  assert.throws(() => twisted(session, [0, 1, 2, 3], 'chaos'), /kì ngộ/i);
+  assert.equal(add(make(4, { version: 5 }), [0, 1, 2, 3]).rounds[0].twist, undefined, 'a plain round has none');
+});

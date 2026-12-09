@@ -13,7 +13,7 @@ const submit = (game, id) => game.$(id).dispatchEvent(new game.window.Event('sub
 const current = game => { const store = JSON.parse(game.storage()[KEY]); return store.sessions.find(entry => entry.session.id === store.currentId); };
 const key = (game, code) => game.window.document.body.dispatchEvent(new game.window.KeyboardEvent('keydown', { code, key: code, bubbles: true }));
 const tableOf = game => [...game.window.document.querySelectorAll('#result-content tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim());
-const sigOf = l => JSON.stringify([l?.casts, l?.targets, l?.dodges, l?.answers, l?.riddles]);
+const sigOf = l => JSON.stringify([l?.casts, l?.targets, l?.dodges, l?.answers, l?.riddles, l?.plays]);
 
 async function playDay({ host: hostOptions = {}, hiddenHost = false, rounds = 2 } = {}) {
   let seed = Number(process.env.QA_SEED) || 7; const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 2 ** 32; };
@@ -78,7 +78,7 @@ test("the day's last round (⭐ forced) scores the same on every page, with the 
 // The players' pages (today's build) must still take every key, cast and answer of that race.
 test("a host still on the build before chaos-v10 (its races chaos-v9, a speed camera dealt): the players' pages keep its race", () => {
   const app = readFileSync(new URL('../dist/app.js', import.meta.url), 'utf8'), engine = readFileSync(new URL('../dist/chaos-engine-v2.js', import.meta.url), 'utf8');
-  const oldApp = app.replace('C3=DuckChaosEngineV11', 'C3=DuckChaosEngineV9').replace(/const BUILD='[\w-]+'/, "const BUILD='20261123-02'");
+  const oldApp = app.replace('C3=DuckChaosEngineV12', 'C3=DuckChaosEngineV9').replace(/const BUILD='[\w-]+'/, "const BUILD='20261123-02'");
   const deal = 'return dealLineup(V9_RULES, count, seed);', cameras = engine.replace(deal, "{ const l = dealLineup(V9_RULES, count, seed); return { ...l, skills: l.skills.map((s, i) => (i ? s : 'camera')) }; }");
   assert.ok(oldApp !== app && cameras !== engine, 'the files changed: update this test');
   return playDay({ host: { scripts: { 'app.js': oldApp, 'chaos-engine-v2.js': cameras } }, rounds: 1 });
@@ -87,7 +87,7 @@ test("a host still on the build before chaos-v10 (its races chaos-v9, a speed ca
 // The build before chaos-v11 (its races chaos-v10: quizzes only, two dodge keys) on the host while players load today's.
 test("a host still on the build before chaos-v11 (its races chaos-v10): the players' pages keep its race, with two keys and quizzes", () => {
   const app = readFileSync(new URL('../dist/app.js', import.meta.url), 'utf8');
-  const oldApp = app.replace('C3=DuckChaosEngineV11', 'C3=DuckChaosEngineV10').replace(/const BUILD='[\w-]+'/, "const BUILD='20261126-01'");
+  const oldApp = app.replace('C3=DuckChaosEngineV12', 'C3=DuckChaosEngineV10').replace(/const BUILD='[\w-]+'/, "const BUILD='20261126-01'");
   assert.ok(oldApp !== app, 'the files changed: update this test');
   return playDay({ host: { scripts: { 'app.js': oldApp } }, rounds: 1 });
 });

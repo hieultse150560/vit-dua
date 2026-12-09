@@ -806,6 +806,89 @@ body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px re
 .mg-fill{position:absolute;left:0;top:5px;bottom:5px;width:0;border-radius:999px;background:#e5582b}
 .mg-key.hold{justify-self:center;min-width:180px;font-size:15px}
 @keyframes mg-shake{25%{translate:-4px 0}75%{translate:4px 0}}
+/* Fishing: the float on a calm pond, its line up out of sight; rings spread when the fish bites. */
+.mg-water{position:relative;height:96px;border-radius:12px;background:linear-gradient(180deg,#eef8ff 0 42%,#a8dcea 42%,#78c3d8);overflow:hidden}
+.mg-water::before{content:'';position:absolute;left:16%;top:calc(42% + 16px);z-index:3;width:38px;height:13px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#a8dc84,#6fb257);clip-path:polygon(0 0,100% 0,100% 100%,55% 100%,50% 45%,45% 100%,0 100%)}
+.mg-water::after{content:'🌿';position:absolute;right:10px;top:calc(42% - 26px);font-size:26px;line-height:1}
+.mg-bobber{position:absolute;left:50%;top:calc(42% - 13px);z-index:1;width:22px;height:26px;margin-left:-11px;border-radius:50% 50% 46% 46%;background:linear-gradient(180deg,#ff7b7b 0 50%,#fffdf7 50%);box-shadow:0 1px 2px rgba(0,0,0,.18);transition:translate .08s linear;animation:mg-bob 1.8s ease-in-out infinite alternate}
+.mg-bobber::before{content:'';position:absolute;left:50%;bottom:100%;width:1.5px;height:70px;margin-left:-.75px;background:#6d6a80}
+.mg-surface{position:absolute;left:0;right:0;top:42%;bottom:0;z-index:2;background:rgba(120,195,216,.62);pointer-events:none}
+.mg-ripple{position:absolute;left:50%;top:42%;z-index:3;width:44px;height:12px;margin:-6px 0 0 -22px;border:2px solid #fff;border-radius:50%;opacity:0}
+.mg-fish.bite .mg-ripple{opacity:.9;animation:mg-ripple .7s ease-out infinite}
+.mg-fishy{position:absolute;left:50%;top:calc(42% - 1px);z-index:3;font-size:30px;font-style:normal;line-height:1;translate:-50% 12px;rotate:-20deg;opacity:0;transition:opacity .2s,translate .3s ease-out}
+.mg-fish.caught .mg-fishy{opacity:1;translate:-50% 0}
+.mg-key.pull{justify-self:center;min-width:180px;min-height:48px;font-size:20px}
+@keyframes mg-bob{to{transform:translateY(2px)}}
+@keyframes mg-ripple{from{scale:.6;opacity:.9}to{scale:2.2;opacity:0}}
+/* Balloon: it grows on its string; the gauge shows the 50% and 80% marks, the pop size only once it popped. */
+.mg-sky{position:relative;height:118px;border-radius:12px;background:linear-gradient(180deg,#eaf3ff,#fdf0f6);overflow:hidden}
+.mg-sky::after{content:'';position:absolute;left:50%;bottom:0;width:2px;height:24px;margin-left:-1px;background:#a99cc0}
+.mg-ball{position:absolute;left:50%;bottom:24px;width:68px;height:82px;margin-left:-34px;border-radius:50% 50% 47% 47%/58% 58% 42% 42%;background:radial-gradient(circle at 34% 28%,#fff 0 6%,#ffc2d6 14%,#f47ba3 66%,#de5a88);transform-origin:50% 100%;transition:scale .12s ease-out,opacity .15s}
+.mg-ball::after{content:'';position:absolute;left:50%;top:calc(100% - 2px);width:12px;height:8px;margin-left:-6px;background:#de5a88;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.mg-boom{position:absolute;left:50%;bottom:34px;font-size:46px;font-style:normal;line-height:1;translate:-50% 0;opacity:0;scale:.6;transition:opacity .15s,scale .2s ease-out}
+.mg-balloon.popped .mg-ball{opacity:0}
+.mg-balloon.popped .mg-boom{opacity:1;scale:1}
+.mg-balloon .mg-fill{top:4px;bottom:4px;background:#f47ba3;transition:width .12s ease-out}
+.mg-popmark{display:none;position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#b3261e}
+.mg-balloon.popped .mg-popmark{display:block}
+.mg-marks{position:relative;height:13px;margin-top:-6px;font-size:11px;font-weight:800;line-height:13px;color:#7a6fa0}
+.mg-marks span{position:absolute;translate:-50% 0}
+.mg-key.pump{min-width:130px;border-color:#f7b6cc;background:#ffe3ee;color:#a8325f}
+.mg-key.pump:hover:not(:disabled){background:#ffd3e3}
+.mg-key.keep{min-width:110px}
+/* Coconuts: three lanes on the beach under a fringe of leaves, the basket on the sand; rotten ones dark, with flies. */
+.mg-beach{position:relative;height:136px;border-radius:12px;overflow:hidden;cursor:pointer;touch-action:manipulation;background:linear-gradient(90deg,transparent 33.1%,rgba(255,255,255,.6) 33.1% 33.6%,transparent 33.6% 66.4%,rgba(255,255,255,.6) 66.4% 66.9%,transparent 66.9%),linear-gradient(180deg,#dff4ff,#cdeef6 74%,#f5e2b2 74%,#ecd197)}
+.mg-beach::before{content:'';position:absolute;left:0;right:0;top:0;height:12px;background:radial-gradient(circle at 50% 0,#79c46a 0 10px,transparent 11px) 0 0/22px 12px repeat-x}
+.mg-nut{position:absolute;top:0;width:26px;height:24px;margin-left:-13px;border-radius:50% 50% 46% 46%;background:radial-gradient(circle at 35% 30%,#b4e68c,#62b348 60%,#3f8a2e);box-shadow:inset 0 -3px 0 rgba(0,0,0,.14);opacity:0;pointer-events:none}
+.mg-nut::before{content:'';position:absolute;left:50%;top:-3px;width:8px;height:5px;margin-left:-4px;border-radius:3px 3px 0 0;background:#9b7a45}
+.mg-nut.on{opacity:1}
+.mg-nut.on.missed{opacity:.45;rotate:30deg}
+.mg-nut.rotten{background:radial-gradient(circle at 35% 30%,#9a8566,#5e4b37 60%,#40332a)}
+.mg-nut.rotten::before{background:#4a3b2c}
+.mg-nut.rotten::after{content:'';position:absolute;right:-3px;top:-7px;width:4px;height:4px;border-radius:50%;background:#2f2f2f;box-shadow:-18px -1px 0 #2f2f2f,-8px -8px 0 #2f2f2f;animation:mg-buzz .4s ease-in-out infinite alternate}
+.mg-basket{position:absolute;bottom:4px;width:44px;margin-left:-22px;font-size:34px;font-style:normal;line-height:1;text-align:center;transition:left .09s ease-out,scale .1s;pointer-events:none}
+.mg-basket.got{scale:1.15}
+.mg-basket.yuck{animation:mg-shake .3s}
+.mg-catch .mg-pad .mg-key{min-width:84px;min-height:46px;font-size:22px}
+@keyframes mg-buzz{to{translate:2px -2px}}
+/* Numbers: a 3×3 grid of soft tiles; a found one turns mint, a wrong tap blushes red; each tile's key in its corner. */
+.mg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;max-width:264px;margin:0 auto}
+.mg-num{position:relative;min-height:52px;padding:0;border:2px solid #f0dcae;border-radius:14px;background:#fff7e3;color:#5a3e12;font:inherit;font-size:26px;font-weight:900;cursor:pointer;touch-action:manipulation;box-shadow:0 3px 0 #f0dcae;transition:background .12s,color .12s,translate .08s}
+.mg-num:active:not(:disabled){translate:0 2px;box-shadow:0 1px 0 #f0dcae}
+.mg-num:focus-visible{outline:3px solid #1f3d33;outline-offset:2px}
+.mg-num:disabled{cursor:default}
+.mg-num.done{border-color:#a8dcbc;background:#dff5e7;color:#8cc6a2;box-shadow:none}
+.mg-num.wrong{border-color:#e46a6a;background:#fdeaea;color:#b3261e;animation:mg-shake .3s}
+.mg-hint{position:absolute;left:7px;top:4px;font-size:10px;font-weight:800;line-height:1;color:#c9a974}
+.mg-num.done .mg-hint{opacity:0}
+@media (hover:none){.mg-hint{display:none}}
 @media (prefers-reduced-motion:reduce){.mini-game *{animation:none!important;transition:none!important}}
 /* A game card never runs off a short screen (a phone held sideways). */
 .quiz-card:has(.mini-game){max-height:calc(100dvh - 96px);overflow-y:auto}
+/* chaos-v12 kì ngộ: Hà Bá rises over the river before the 3-2-1 and announces the race's rule. */
+.race-overlay.god{background:radial-gradient(ellipse at 50% 60%,#0e5c6acc,#0b3d4ae6);backdrop-filter:blur(2px)}
+.god-card{display:flex;align-items:center;gap:14px;max-width:min(560px,100%);text-align:left;animation:god-rise .9s cubic-bezier(.2,1.3,.4,1) both}
+.god-card[hidden]{display:none}
+.god-art{flex:0 0 auto;width:120px;filter:drop-shadow(0 6px 18px #ffe27a66);animation:god-float 2.4s ease-in-out .9s infinite alternate}
+.god-art svg{display:block;width:120px;height:130px}
+.god-bubble{position:relative;display:grid;gap:5px;padding:12px 15px;border:2px solid #f3d27a;border-radius:16px;background:#fffaf0;box-shadow:0 10px 26px #0006;animation:god-say .35s ease-out .55s both}
+.god-bubble:before{content:'';position:absolute;left:-10px;top:42%;border:9px solid transparent;border-right-color:#f3d27a;border-left:0}
+.race-overlay .god-bubble small.god-eyebrow{font-size:9px;letter-spacing:1.2px;font-weight:800;color:#2a8f88}
+.race-overlay .god-bubble strong.god-rule{font-size:22px;line-height:1.2;font-weight:900;color:#1f3d33;text-shadow:none}
+.god-card.big .god-bubble{border-color:#e8a317;background:linear-gradient(180deg,#fff4cf,#fffaf0)}
+.god-card.big .god-rule:after{content:' · LUẬT LỚN';font-size:10px;letter-spacing:1px;color:#c46a12;vertical-align:middle}
+.race-overlay .god-bubble p{margin:0;padding:0;border:0;background:none;box-shadow:none;font-size:13px;line-height:1.5;color:#3c4a3f;border-radius:0}
+.race-overlay .god-bubble p.god-says{font-style:italic;font-weight:700}
+
+.race-overlay .god-bubble span.god-weather{font-size:11px;font-weight:700;color:#4f7f74}
+@keyframes god-rise{from{opacity:0;transform:translateY(60px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes god-float{to{transform:translateY(-5px)}}
+@keyframes god-say{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+@media(max-width:650px){.god-card{flex-direction:column;gap:6px;text-align:center}.god-art,.god-art svg{width:84px;height:91px}.god-bubble:before{display:none}.race-overlay .god-bubble strong.god-rule{font-size:18px}.race-overlay .god-bubble p{font-size:12px}}
+@media (prefers-reduced-motion:reduce){.god-card,.god-art,.god-bubble{animation:none}}
+/* chaos-v12 duel arena: the duelists' cards and the host's row burn red and gold. */
+.quiz-card.duel{border-color:#d4372c;background:linear-gradient(180deg,#fff1e6,#fffdf7);box-shadow:0 12px 30px rgba(140,30,20,.32)}
+.quiz-card.duel .quiz-head{color:#b3261e;font-weight:800}
+.quiz-row.duel{border:2px solid #e0a020;background:linear-gradient(90deg,#fff1d6,#ffe9e2);font-size:13px}
+.quiz-row.duel strong{color:#a3261b}
+.quiz-row.duel.bad strong{color:#5b4b48}
