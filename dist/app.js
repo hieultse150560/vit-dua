@@ -7,7 +7,8 @@
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
-  const BUILD='20261209-03',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
+  const BUILD='20261209-04',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -105,7 +106,7 @@
     &&(l.casts===undefined||Array.isArray(l.casts)&&l.casts.length===count&&l.casts.every(t=>t===null||Number.isFinite(t)&&t>=0))
     &&(l.targets===undefined||Array.isArray(l.targets)&&l.targets.length===count&&l.targets.every(t=>t===null||duckNo(t,count)||Array.isArray(t)&&t.length>0&&t.every(x=>duckNo(x,count))&&new Set(t).size===t.length))
     &&(l.pilots===undefined||Array.isArray(l.pilots)&&l.pilots.length===count&&l.pilots.every(p=>typeof p==='boolean'))&&(l.plays===undefined||Array.isArray(l.plays)&&l.plays.length===count)
-    &&(l.dodges===undefined||Array.isArray(l.dodges)&&l.dodges.length===count&&l.dodges.every(d=>d===null||Array.isArray(d)&&d.length<=60&&d.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&p[0]>=0&&DODGE_KEYS.includes(p[1]))));
+    &&(l.dodges===undefined||Array.isArray(l.dodges)&&l.dodges.length===count&&l.dodges.every(d=>d===null||Array.isArray(d)&&d.length<=MAX_KEYS&&d.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&p[0]>=0&&DODGE_KEYS.includes(p[1]))));
   const plainLineup=l=>({skills:[...l.skills],traits:[...l.traits],...(l.luck?{luck:[...l.luck]}:{}),...(l.rule?{rule:l.rule}:{}),...(l.casts?{casts:[...l.casts]}:{}),...(l.targets?{targets:l.targets.map(t=>Array.isArray(t)?[...t]:t)}:{}),...(l.pilots?{pilots:[...l.pilots]}:{}),...(l.dodges?{dodges:l.dodges.map(d=>d&&d.map(p=>[...p]))}:{}),...(l.answers?{answers:l.answers.map(x=>x&&[...x])}:{}),...(l.riddles?{riddles:l.riddles.map(x=>x&&x.map(a=>[...a]))}:{}),...(l.plays?{plays:l.plays.map(x=>x&&x.map(a=>[...a]))}:{})});
   // Special rule: a new one each round (days made before rules existed have none).
   // chaos-v12: the kì ngộ (C3.dayRules) replaces the day rules; the older ones still rebuild races already played.
@@ -786,9 +787,11 @@
     return {pilots:Array.from({length:n},(_,duck)=>(current.pilots||[]).includes(owner(duck))),dodges:Array(n).fill(null),...(C3.duel?{plays:Array(n).fill(null)}:{answers:Array(n).fill(null)}),riddles:Array(n).fill(null)};
   }
   // Host: a key a player pressed, at their own race time. Like a cast, it only changes the race from then on.
+  // Keys count until the calm finish (nothing is met after it), so a key still on its way has those last seconds to land.
+  const keysUntil=()=>race.calmFrom??race.duration;
   function dodgeFor(duck,t,key){
     const a=current?.active,list=a?.lineup?.dodges?.[duck]||[];
-    if(viewer||!a?.lineup?.dodges||!race?.racers[duck]||!raceKeys().includes(key)||!Number.isFinite(t)||t<0||t>race.duration||list.length>=60||list.some(p=>p[0]===t&&p[1]===key))return false;
+    if(viewer||!a?.lineup?.dodges||!race?.racers[duck]||!raceKeys().includes(key)||!Number.isFinite(t)||t<0||t>keysUntil()||list.length>=MAX_KEYS||list.some(p=>p[0]===t&&p[1]===key))return false;
     const base=plainLineup(a.lineup),lineup={...base,dodges:base.dodges.map((d,i)=>i===duck?[...(d||[]),[t,key]]:d)};
     let next;try{next=engineFor(a.engine).createRace(participants().map((_,i)=>A.name(i)),current.session.duration,a.seed,lineup);}catch(e){toast(e.message);return false;}
     a.lineup=lineup;swapRace(next);save();publishRoom(true);return true;
@@ -802,7 +805,8 @@
     const now=performance.now(),has=p=>(lineup.dodges[p.duck]||[]).some(q=>samePress(q,p.press));
     pendingDodges=pendingDodges.filter(p=>p.race===a.id&&now-p.at<PENDING_MS&&!(fromHost&&has(p)));
     const mine=i=>pendingDodges.filter(p=>p.duck===i&&!has(p)).map(p=>p.press);
-    let out=pendingDodges.length?{...lineup,dodges:lineup.dodges.map((d,i)=>mine(i).length?[...(d||[]),...mine(i)]:d)}:lineup;
+    // Never past the host's cap: the host keeps its first MAX_KEYS, so a key past them is one it refused.
+    let out=pendingDodges.length?{...lineup,dodges:lineup.dodges.map((d,i)=>mine(i).length?[...(d||[]),...mine(i)].slice(0,MAX_KEYS):d)}:lineup;
     // A quiz answer waits the same way (the host keeps only the first answer, so its own counts once it has one).
     const played=l=>(l.plays?.[quizAnswer.duck]||[]).some(p=>samePress(p,quizAnswer.answer));
     if(quizAnswer&&(quizAnswer.race!==a.id||now-quizAnswer.at>=PENDING_MS||fromHost&&(quizAnswer.play?played(lineup):lineup.answers?.[quizAnswer.duck])))quizAnswer=null;
@@ -823,8 +827,8 @@
   }
   function viewerDodge(key){
     const duck=myDuck(),a=current?.active;
-    if(!viewer||!room||phase!=='running'||!a?.lineup?.dodges||!Number.isInteger(duck)||!race?.racers[duck]||!raceKeys().includes(key)||(a.lineup.dodges[duck]||[]).length>=60)return;
-    const t=Math.round(a.elapsed*100)/100;if((a.lineup.dodges[duck]||[]).some(p=>p[0]===t&&p[1]===key))return; // the host keeps one of the same
+    if(!viewer||!room||phase!=='running'||!a?.lineup?.dodges||!Number.isInteger(duck)||!race?.racers[duck]||!raceKeys().includes(key)||(a.lineup.dodges[duck]||[]).length>=MAX_KEYS)return;
+    const t=Math.round(a.elapsed*100)/100;if(t>keysUntil()||(a.lineup.dodges[duck]||[]).some(p=>p[0]===t&&p[1]===key))return; // the host keeps one of the same
     pendingDodges=[...pendingDodges,{race:a.id,duck,press:[t,key],at:performance.now()}];applyLineup(withPending(hostLineup?.id===a.id?hostLineup.lineup:a.lineup,false));renderDodge();
     Promise.resolve(room.send({kind:'dodge',player:meId,race:a.id,time:t,key})).catch(e=>toast(e.message));
   }
@@ -1124,11 +1128,15 @@
     race=next;eventCursor=race.events.filter(e=>e.time<=current.active.elapsed+1e-8).length;
     photoFinish=closeFinish(race);runeSpawns=race.events.filter(e=>e.type==='rune-spawn');runeMarkerKey='';bombEnds=race.events.filter(e=>e.outcome==='armed'&&e.fuse).map(e=>e.time+e.fuse);
   }
-  function viewerCasts(lineup){hostLineup={id:current.active.id,lineup};applyLineup(withPending(lineup,true));}
+  // The host's race always gets through: if this page's own keys on their way make it one the page cannot run, the
+  // host's race runs as it is (a page that refused it would drift on its own to the end, another result on its river).
+  function viewerCasts(lineup){hostLineup={id:current.active.id,lineup};const merged=withPending(lineup,true);if(!applyLineup(merged)&&merged!==lineup)applyLineup(lineup);}
+  // False when the page cannot run that lineup (it keeps its race).
   function applyLineup(lineup){
-    const a=current.active;if(!lineupOk(lineup,participants().length,deckOf(a.engine))||a.lineup&&lineupSig(lineup)===lineupSig(a.lineup))return;
-    let next;try{next=engineFor(a.engine).createRace(participants().map((_,i)=>A.name(i)),current.session.duration,a.seed,lineup);}catch{return;}
+    const a=current.active;if(a.lineup&&lineupSig(lineup)===lineupSig(a.lineup))return true;if(!lineupOk(lineup,participants().length,deckOf(a.engine)))return false;
+    let next;try{next=engineFor(a.engine).createRace(participants().map((_,i)=>A.name(i)),current.session.duration,a.seed,lineup);}catch{return false;}
     a.lineup=lineup;swapRace(next);$('river').dataset.lineup=lineupSig(lineup); // what this page's race holds (QA checks it against the host's)
+    return true;
   }
   const myDuck=()=>viewer&&meId?current?.picks[meId]:undefined;
   // The rivals to aim at, live leaders first. The top ones (as many as the skill strikes) are suggested until the player
@@ -1262,14 +1270,15 @@
     render();
     // This page recorded the round from its own race; the host's record decides (a key that reached the host late).
     const hostRound=shownRound&&[...session.rounds,...session.tiebreaks].find(r=>r.id===shownRound.id);
-    if(hostRound&&state.stage==='result'&&orderOf(hostRound)!==shownRound.order){shownRound={...shownRound,order:orderOf(hostRound)};showRound(hostRound,shownRound.type,false);toast('Kết quả đã cập nhật theo máy chủ phòng.');}
+    if(hostRound&&state.stage==='result'&&recordKey(hostRound)!==shownRound.key){shownRound={...shownRound,key:recordKey(hostRound)};showRound(hostRound,shownRound.type,false);toast('Kết quả đã cập nhật theo máy chủ phòng.');}
     if(state.stage==='complete'&&was!=='complete')showFinal();
   }
   function startViewerRace(a,lead){
     try{race=engineFor(a.engine).createRace(participants().map((_,i)=>A.name(i)),current.session.duration,a.seed,a.lineup);}catch(e){toast(e.message);render();return;}
     delete $('river').dataset.ended;stop();current.active={id:a.id,seed:a.seed,elapsed:0,countdownLeft:Math.max(.05,Math.min(COUNTDOWN+introOf(race),lead)),engine:a.engine,lineup:a.lineup,startAt:a.startAt,pausedMs:Number(a.pausedMs)||0};beginRace();
   }
-  let shownRound=null;const orderOf=record=>record.entries.map(e=>e.duckId).join();
+  // The whole record (order, points, stars, twist), not just the order: any difference means the host's table is shown.
+  let shownRound=null;const recordKey=record=>JSON.stringify([record.twist||null,record.entries]);
   function viewerFinish(){
     stop();const type=current.type,a=current.active;$('river').dataset.ended=lineupSig(a.lineup); // what this page's race held at its end (QA checks it against the host's)
     const input={id:a.id,picks:{...current.picks},order:race.results.map(r=>r.id),completedAt:new Date().toISOString(),...(type==='regular'?{stars:starsOf()}:{}),...(twistOf(a,type)?{twist:twistOf(a,type)}:{})};
@@ -1278,7 +1287,7 @@
     endAmbience();
     finishTalk(race.results);
     current.active=null;current.stage='result';clearRace();sfx('cheer');
-    if(record){shownRound={id:record.id,type,order:orderOf(record)};showRound(record,type,false);}
+    if(record){shownRound={id:record.id,type,key:recordKey(record)};showRound(record,type,false);}
     // Then the host's word: a snapshot that came in during the last moments may already hold its record of this round,
     // which replaces this page's own. One from during the race (a pause) is older: wait for the host's next one.
     const s=latestState;latestState=null;if(s&&s.active?.id!==a.id)viewerState(s);else render();

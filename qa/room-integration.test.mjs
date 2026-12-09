@@ -354,7 +354,7 @@ test('lane obstacles and runes: in sight from the start; a player steers their o
     assert.ok(mine, "the player's own next thing is in sight");
     assert.ok(mine.querySelector('svg.thing-art') && mine.textContent.trim() === '', 'drawn as the real thing, not an icon');
     assert.equal(pad.dataset.keys, '4', 'chaos-v11: four keys on the pad');
-    const KEYS = ['up', 'down', 'left', 'right'], WORD = { up: 'nhảy', down: 'lặn', left: 'phanh', right: 'lướt' }, ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+    const KEYS = ['up', 'down', 'left', 'right'], WORD = { up: 'nhảy ⬆️', down: 'lặn ⬇️', left: 'phanh ⬅️', right: 'lướt ➡️' } /* with the arrow: a thing's name may hold a key word (Cá nhảy vọt is a brake thing) */, ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
     const wanted = KEYS.find(k => viewer.$('dodge-status').textContent.includes(WORD[k])), name = ARROW[wanted];
     const TIERS = { up: ['low', 'spark'], down: ['high', 'pearl'], left: ['ahead'], right: ['behind'] };
     assert.ok(TIERS[wanted].some(tier => mine.classList.contains(tier)), `its look matches the key (${wanted}: ${mine.className})`);
@@ -440,8 +440,8 @@ test("a player answers their own quiz from their page; the host gets the answer 
     assert.ok(Array.isArray(sent) && sent[1] === 1, `the host has the answer (${JSON.stringify(sent)})`);
     assert.ok(card().querySelectorAll('.quiz-answer:disabled').length === 3 && card().querySelector('.quiz-verdict').textContent.length > 0, 'answered: right or wrong at once');
     const answeredAt = current(host).active.elapsed;
-    for (let i = 0; i < 30 && card().hidden === false; i++) await sync(host, viewer, 100);
-    assert.equal(card().hidden, true, 'the card closes soon after the answer');
+    for (let i = 0; i < 80 && card().hidden === false; i++) await sync(host, viewer, 100); // a twist's slow motion may stretch it
+    assert.equal(card().hidden, true, `the card closes soon after the answer (answered at ${answeredAt.toFixed(2)} s, now ${current(host).active?.elapsed?.toFixed(2)} s)`);
     assert.ok(current(host).active.elapsed - answeredAt < 2, `well before the slot ends (${(current(host).active.elapsed - answeredAt).toFixed(2)} s)`);
     for (let i = 0; i < 60 && !/An:/.test(board()?.textContent || ''); i++) { await sync(host, viewer, 150); if (/An đang giải đố/.test(board()?.textContent || '')) sawBoard = true; }
     assert.ok(sawBoard, 'the host showed An\'s open question');
@@ -507,8 +507,9 @@ for (const [game, play] of Object.entries(PLAYS)) {
       assert.equal(current(host).active.engine, 'chaos-v12');
       const card = () => viewer.$('quiz-card'), board = () => host.$('quiz-board'), name = host.window.DuckMiniGames.games[game].name;
       let sawBoard = false;
-      for (let i = 0; i < 300 && card()?.hidden !== false; i++) { await sync(host, viewer, 150); if (/An đang/.test(board()?.textContent || '')) sawBoard = true; }
-      assert.equal(card()?.hidden, false, 'the game opens on the player page');
+      for (let i = 0; i < 500 && card()?.hidden !== false; i++) { await sync(host, viewer, 150); if (/An đang/.test(board()?.textContent || '')) sawBoard = true; } // slow motion stretches the race: a late slot needs the longer wait
+      const slotOf = () => { const a = current(host).active; return a && host.window.DuckChaosEngineV12.createRace(['a', 'b', 'c'], 65, a.seed, a.lineup).quizzes.filter(q => q.duck === 1).map(q => q.at); };
+      assert.equal(card()?.hidden, false, `the game opens on the player page (race at ${current(host).active?.elapsed?.toFixed(1)} s, An's slots ${JSON.stringify(slotOf())})`);
       assert.ok(card().querySelector(`.mini-game.mg-${game}`), `the card holds ${game}`);
       assert.match(viewer.$('dodge-status').textContent, new RegExp(`Đang chơi ${name}`), 'the pad says so');
       await play(viewer, ms => sync(host, viewer, ms));
@@ -633,6 +634,47 @@ test("a player's page keeps the host's race: a key the host echoed stays, a key 
   } finally { await host.close(); await viewer.close(); }
 });
 
+test("a player who mashes past the 60 keys a race keeps, while the host's echo is late, still follows the host's race to the end", async () => {
+  // The host keeps 60 keys a duck. An echo later than a key's wait (a busy host, a slow line) let the page forget keys the
+  // host had, so it let more through; the host refused those, and the page merged them into every host race after that
+  // (61 keys), refused them all and drifted on its own to the end: other dodges, other verdicts on its river.
+  const { host, viewer } = await roomRace(lossy, missiles);
+  try {
+    const hostSig = () => sigOf(current(host).active.lineup), keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+    for (let i = 0; i < 45; i++) await sync(host, viewer, 200); // past Hà Bá and the 3-2-1
+    key(viewer, 'ArrowUp'); await sync(host, viewer); // a first key, echoed
+    viewer.window.lost = { states: true }; // then the host's echoes are late: the page hears nothing for a while
+    for (let i = 0; i < 90; i++) { key(viewer, keys[i % 4]); await sync(host, viewer, 100); }
+    assert.equal(current(host).active.lineup.dodges[1].length, 60, "the host's list is full");
+    viewer.window.lost = null;
+    for (let i = 0; i < 40 && host.window.document.querySelector('#skill-reveal [data-duck-id="0"]')?.dataset.cast !== 'ready'; i++) { key(viewer, keys[i % 4]); await sync(host, viewer, 250); } // still mashing
+    host.click('#skill-reveal [data-duck-id="0"]'); await sync(host, viewer); // the host casts for Phú
+    assert.ok(Number.isFinite(current(host).active.lineup.casts[0]), 'the host cast for Phú');
+    for (let i = 0; i < 4; i++) { key(viewer, 'ArrowLeft'); await sync(host, viewer, 250); }
+    assert.equal(viewer.$('river').dataset.lineup, hostSig(), "the player's page runs exactly the host's race (Phú's cast included)");
+    for (let i = 0; i < 80 && !viewer.$('result-dialog').open; i++) await sync(host, viewer, 1000);
+    assert.equal(viewer.$('river').dataset.ended, sigOf(current(host).raceReplays.at(-1).lineup), "the page's race ended on the host's race");
+    assert.deepEqual([...host.errors, ...viewer.errors].map(String), []);
+  } finally { await host.close(); await viewer.close(); }
+});
+
+test('no key counts in the calm finish (nothing is met there): a press then is not sent, so none is still on its way when the race ends', async () => {
+  const { host, viewer } = await roomRace(withChannel);
+  try {
+    const race = () => viewer.window.DuckChaosEngineV12.createRace(['a', 'b', 'c'], 55, current(host).active.seed, current(host).active.lineup);
+    const calm = race().calmFrom, keys = () => current(host).active.lineup.dodges[1]?.length || 0;
+    assert.ok(calm > 40 && calm < 55, `the calm finish starts at ${calm}`);
+    for (let i = 0; i < 400 && !(current(host).active.elapsed > calm - 3); i++) await sync(host, viewer, 250);
+    key(viewer, 'ArrowUp'); await sync(host, viewer);
+    assert.equal(keys(), 1, 'a key before the calm finish counts');
+    for (let i = 0; i < 40 && !(current(host).active.elapsed > calm + .5); i++) await sync(host, viewer, 250);
+    key(viewer, 'ArrowDown'); await sync(host, viewer);
+    assert.equal(keys(), 1, 'a key in the calm finish does not');
+    assert.equal(viewer.$('river').dataset.lineup, sigOf(current(host).active.lineup), "the page's race is the host's");
+    assert.deepEqual([...host.errors, ...viewer.errors].map(String), []);
+  } finally { await host.close(); await viewer.close(); }
+});
+
 test("the host's result decides: a player page that missed the host's casts shows the host's order, even when the host's record came first", async () => {
   // Rooms until one where the casts the page missed change the order (blackholes: a leader drops to the back).
   let decisive = false;
@@ -658,6 +700,36 @@ test("the host's result decides: a player page that missed the host's casts show
     } finally { await host.close(); await viewer.close(); }
   }
   assert.ok(decisive, 'found a room where the missed casts change the order');
+});
+
+test("the host's result decides the points too: a player page that never heard of a ⭐ still shows the host's points, not just its order", async () => {
+  // The page never hears of any star (stripped from every snapshot), so its own record of the round has the same order
+  // as the host's but other points. The host's record must replace it all the same.
+  const starless = { beforeScripts(window) {
+    window.BroadcastChannel = class extends Channel {
+      set onmessage(fn) { super.onmessage = fn && (event => fn(event.data?.kind === 'state' && event.data.state ? { data: { ...event.data, state: { ...event.data.state, stars: [] } } } : event)); }
+      get onmessage() { return super.onmessage; }
+    };
+  } };
+  const host = loadGame({}, withChannel);
+  host.fill('setup-season-name', 'Mùa sao'); host.fill('setup-names', 'Phú\nAn\nBình'); host.fill('setup-date', '2026-11-23'); host.fill('setup-rounds', '2'); host.fill('setup-duration', '55');
+  submit(host, 'setup-form'); await settle();
+  const code = host.storage()['vit-dua-room'];
+  host.click('room-close'); host.click('skills-close');
+  const viewer = loadGame({}, { ...starless, url: `http://localhost/?phong=${code}&ten=An` });
+  try {
+    await sync(host, viewer);
+    duck(host, 0).click(); await sync(host, viewer);
+    viewer.click('star-toggle'); duck(viewer, 1).click(); await sync(host, viewer); // An spends the star from their page
+    host.click('random-picks'); await sync(host, viewer);
+    assert.equal(current(host).stars.length, 1, "the host has An's star");
+    host.click('start'); await sync(host, viewer);
+    for (let i = 0; i < 120 && !(host.$('result-dialog').open && viewer.$('result-dialog').open); i++) await sync(host, viewer, 1000);
+    for (let i = 0; i < 5; i++) await sync(host, viewer);
+    assert.ok(tableOf(host).some(r => r.includes('An') && r.includes('⭐')), `the host doubled An's points: ${tableOf(host).join(' / ')}`);
+    assert.deepEqual(tableOf(viewer), tableOf(host), "the player sees the host's points");
+    assert.deepEqual([...host.errors, ...viewer.errors].map(String), []);
+  } finally { await host.close(); await viewer.close(); }
 });
 
 test('every page of a room runs one build: index.html stamps it on each file; a player page on an older build reloads once', async () => {
@@ -762,17 +834,24 @@ test('chaos-v10: a toll gate stands across every lane while it is open, and the 
 // Each message hops with 40–260 ms of real delay, in order per page (like Firebase): with pages stepping 100 ms of race
 // time per 25 ms of real time, that is about 0.2–1 s of race time on the way. The players press keys, answer their
 // quizzes and riddles and cast their skills; the host casts for its own duck.
+const LAG = Number(process.env.QA_LAG) || 220; // QA_LAG=<ms>: up to that much more delay on each message
 const slowNet = rnd => ({ beforeScripts(window) {
   let last = 0;
   window.BroadcastChannel = class extends Channel {
     postMessage(data) {
-      const due = Math.max(last, Date.now() + 40 + Math.floor(rnd() * 220)); last = due;
+      const due = Math.max(last, Date.now() + 40 + Math.floor(rnd() * LAG)); last = due;
       setTimeout(() => { try { super.postMessage(data); } catch {} }, due - Date.now());
     }
   };
 } });
 const tableOf = game => [...game.window.document.querySelectorAll('#result-content tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim());
 const sigOf = l => JSON.stringify([l?.casts, l?.targets, l?.dodges, l?.answers, l?.riddles, l?.plays]);
+// Where two race sigs differ, in short: per part, per duck, what only the page has and what only the host has.
+const sigDiff = (page, host) => { const P = JSON.parse(page || 'null') || [], H = JSON.parse(host), parts = ['casts', 'targets', 'dodges', 'answers', 'riddles', 'plays'];
+  return parts.flatMap((name, i) => { if (JSON.stringify(P[i]) === JSON.stringify(H[i])) return [];
+    if (!Array.isArray(P[i]) || !Array.isArray(H[i]) || !Array.isArray(H[i][0] ?? [])) return [`${name}: page ${JSON.stringify(P[i])} host ${JSON.stringify(H[i])}`];
+    return H[i].flatMap((h, d) => { const p = P[i][d] || [], hs = (h || []).map(x => JSON.stringify(x)), ps = p.map(x => JSON.stringify(x));
+      return JSON.stringify(ps) === JSON.stringify(hs) ? [] : [`${name}[${d}] (${ps.length}/${hs.length}): only page ${ps.filter(x => !hs.includes(x)).join(',')} only host ${hs.filter(x => !ps.includes(x)).join(',')}`]; }); }).join(' | '); };
 
 test('over a slow network, with players pressing (and mashing), answering and casting, every page ends every round on the host\'s race and result', async () => {
   // QA_SEED=<number> replays the test with other presses and delays.
@@ -790,7 +869,8 @@ test('over a slow network, with players pressing (and mashing), answering and ca
     for (let round = 0; round < 3; round++) {
       // picks in turn: An and Bình on their own pages, Phú (and anyone left) on the host
       for (let i = 0; i < 40 && host.$('start').disabled; i++) {
-        const next = current(host).session.players.find(p => current(host).picks?.[p.id] === undefined);
+        // whose turn it is: the host's highlighted player (the queue goes by standings after the first round)
+        const turn = host.window.document.querySelector('#players .player.selected')?.dataset.playerId, next = current(host).session.players.find(p => p.id === turn);
         const page = pages.find((g, k) => next?.name === ['An', 'Bình'][k]);
         const free = g => [...g.window.document.querySelectorAll('#duck-grid [data-duck-id]')].find(b => !b.disabled);
         if (page) free(page)?.click(); else if (next) free(host)?.click();
@@ -802,7 +882,7 @@ test('over a slow network, with players pressing (and mashing), answering and ca
       for (let i = 0; i < 1400 && !all.every(g => g.$('result-dialog').open); i++) {
         for (const g of pages) {
           const doc = g.window.document, pad = doc.getElementById('dodge-pad');
-          const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], WORDS = ['nhảy', 'lặn', 'phanh', 'lướt'];
+          const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], WORDS = ['nhảy ⬆️', 'lặn ⬇️', 'phanh ⬅️', 'lướt ➡️'];
           if (rnd() < .3) key(g, ARROWS[Math.floor(rnd() * 4)]); // some players mash the keys (past the 60 a race the host keeps)
           if (pad?.dataset.state === 'reveal' && rnd() < .5) { const w = WORDS.findIndex(x => doc.getElementById('dodge-status').textContent.includes(x)); key(g, rnd() < .8 && w >= 0 ? ARROWS[w] : 'ArrowUp'); }
           if (playMiniGame(g, rnd)) {} // chaos-v11: their game, played well or not, its grade sent over the slow line
@@ -820,7 +900,7 @@ test('over a slow network, with players pressing (and mashing), answering and ca
       assert.ok(table.length === 3, table.join(' / '));
       pages.forEach((g, k) => {
         assert.deepEqual(tableOf(g), table, `round ${round + 1}: ${['An', 'Bình'][k]} sees the host's ranks and points`);
-        assert.equal(g.$('river').dataset.ended, sigOf(replay.lineup), `round ${round + 1}: ${['An', 'Bình'][k]}'s race ended on the host's inputs`);
+        assert.equal(g.$('river').dataset.ended, sigOf(replay.lineup), `round ${round + 1}: ${['An', 'Bình'][k]}'s race ended on the host's inputs (${sigDiff(g.$('river').dataset.ended, sigOf(replay.lineup))})`);
       });
       const plays = replay.lineup.plays.flatMap((list, duck) => (list || []).map(p => ({ duck, p })));
       const inputs = replay.lineup.dodges.filter(Boolean).flat().length + plays.length + replay.lineup.casts.filter(c => c !== null).length;

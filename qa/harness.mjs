@@ -7,7 +7,7 @@ const site = resolve(import.meta.dirname, '../dist');
 export function loadGame(saved = {}, options = {}) {
   const errors = [];
   const window = new Window({
-    url: options.url || 'http://localhost/?kingo=comeback', width: 1440, height: 1000, // ?kingo: a calm kì ngộ (chaos-v12) every race, so no test meets a random big rule
+    url: options.url || `http://localhost/?kingo=${process.env.QA_KINGO || 'comeback'}`, width: 1440, height: 1000, // ?kingo: a calm kì ngộ (chaos-v12) every race, so no test meets a random big rule (QA_KINGO=<id> runs another)
     settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true, enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true }
   });
   window.addEventListener('error', event => { errors.push(event.error || event.message); event.preventDefault(); });
@@ -97,5 +97,13 @@ export function playMiniGame(game, rnd) {
   } else if (el.classList.contains('mg-frogs')) {
     for (const pad of el.querySelectorAll('.mg-lily.up')) if (rnd() < .6) pad.dispatchEvent(new game.window.Event('pointerdown', { bubbles: true, cancelable: true }));
   } else if (el.classList.contains('mg-throw') && rnd() < .3) press('Space', ' ', rnd() < .5 ? 'keydown' : 'keyup');
+  // chaos-v12's games: yank on a bite, pump and stop, walk the basket, tap the numbers in turn
+  else if (el.classList.contains('mg-fish')) { if (el.classList.contains('bite') && rnd() < .5) press('Space', ' '); }
+  else if (el.classList.contains('mg-balloon') && rnd() < .3) press('Space', ' ', rnd() < .5 ? 'keydown' : 'keyup');
+  else if (el.classList.contains('mg-catch') && rnd() < .3) { const k = rnd() < .5 ? 'ArrowLeft' : 'ArrowRight'; press(k, k); }
+  else if (el.classList.contains('mg-numbers') && rnd() < .5) {
+    const found = el.querySelectorAll('.mg-num.done').length, b = [...el.querySelectorAll('.mg-num')].find(x => x.firstChild?.textContent === String(found + 1));
+    b?.dispatchEvent(new game.window.Event('pointerdown', { bubbles: true, cancelable: true }));
+  }
   return true;
 }
