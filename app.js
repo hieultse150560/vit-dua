@@ -1,14 +1,14 @@
 (() => {
   'use strict';
-  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
+  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
   // Saved races replay with the engine version they were started on. New races run chaos-v4 (C3: it keeps every chaos-v3 skill).
-  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
+  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
   // Every page of a room must run the same code. BUILD matches the ?v= on index.html's scripts and styles (a test keeps
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261210-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261210-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -109,9 +109,9 @@
     &&(l.luck===undefined||Array.isArray(l.luck)&&l.luck.length===count&&l.luck.every(v=>Number.isInteger(v)&&v>=0&&v<=3))&&(l.rule===undefined||knownRule(l.rule))
     &&(l.casts===undefined||Array.isArray(l.casts)&&l.casts.length===count&&l.casts.every(t=>t===null||Number.isFinite(t)&&t>=0))
     &&(l.targets===undefined||Array.isArray(l.targets)&&l.targets.length===count&&l.targets.every(t=>t===null||duckNo(t,count)||Array.isArray(t)&&t.length>0&&t.every(x=>duckNo(x,count))&&new Set(t).size===t.length))
-    &&(l.pilots===undefined||Array.isArray(l.pilots)&&l.pilots.length===count&&l.pilots.every(p=>typeof p==='boolean'))&&(l.plays===undefined||Array.isArray(l.plays)&&l.plays.length===count)
+    &&(l.pilots===undefined||Array.isArray(l.pilots)&&l.pilots.length===count&&l.pilots.every(p=>typeof p==='boolean'))&&(l.fast===undefined||Array.isArray(l.fast)&&l.fast.length<=count&&l.fast.every(x=>duckNo(x,count))&&new Set(l.fast).size===l.fast.length)&&(l.plays===undefined||Array.isArray(l.plays)&&l.plays.length===count)
     &&(l.dodges===undefined||Array.isArray(l.dodges)&&l.dodges.length===count&&l.dodges.every(d=>d===null||Array.isArray(d)&&d.length<=MAX_KEYS&&d.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&p[0]>=0&&DODGE_KEYS.includes(p[1]))));
-  const plainLineup=l=>({skills:[...l.skills],traits:[...l.traits],...(l.luck?{luck:[...l.luck]}:{}),...(l.rule?{rule:l.rule}:{}),...(l.casts?{casts:[...l.casts]}:{}),...(l.targets?{targets:l.targets.map(t=>Array.isArray(t)?[...t]:t)}:{}),...(l.pilots?{pilots:[...l.pilots]}:{}),...(l.dodges?{dodges:l.dodges.map(d=>d&&d.map(p=>[...p]))}:{}),...(l.answers?{answers:l.answers.map(x=>x&&[...x])}:{}),...(l.riddles?{riddles:l.riddles.map(x=>x&&x.map(a=>[...a]))}:{}),...(l.plays?{plays:l.plays.map(x=>x&&x.map(a=>[...a]))}:{})});
+  const plainLineup=l=>({skills:[...l.skills],traits:[...l.traits],...(l.luck?{luck:[...l.luck]}:{}),...(l.rule?{rule:l.rule}:{}),...(l.casts?{casts:[...l.casts]}:{}),...(l.targets?{targets:l.targets.map(t=>Array.isArray(t)?[...t]:t)}:{}),...(l.pilots?{pilots:[...l.pilots]}:{}),...(l.dodges?{dodges:l.dodges.map(d=>d&&d.map(p=>[...p]))}:{}),...(l.answers?{answers:l.answers.map(x=>x&&[...x])}:{}),...(l.riddles?{riddles:l.riddles.map(x=>x&&x.map(a=>[...a]))}:{}),...(l.plays?{plays:l.plays.map(x=>x&&x.map(a=>[...a]))}:{}),...(l.fast?{fast:[...l.fast]}:{})});
   // Special rule: a new one each round (days made before rules existed have none).
   // chaos-v12: the kì ngộ (C3.dayRules) replaces the day rules; the older ones still rebuild races already played.
   const RULE_BOOK=[...C3.dayRules,...C3v11.dayRules,...C3v11.retiredDayRules];
@@ -153,7 +153,8 @@
   }
   function ensureLineup(){
     if(viewer||!current||current.active||current.stage!=='picking'||isLegacy())return;
-    if(!lineupOk(current.lineup,participants().length)){current.lineup=plainLineup(C3.deal(participants().length));save();}
+    // A lineup dealt before chaos-v14 has no fast lanes: deal again for cá chép while nobody has picked yet.
+    if(!lineupOk(current.lineup,participants().length)||current.rule==='carp'&&!current.lineup.fast&&!Object.keys(current.picks).length){current.lineup=plainLineup(C3.deal(participants().length));save();}
   }
   function validateEnvelope(raw){
     if(!raw||!['regular','tie'].includes(raw.type)||!['picking','result','complete'].includes(raw.stage))throw Error('Trạng thái giải không hợp lệ.');
@@ -235,6 +236,7 @@
       const art=node('span');art.innerHTML=A.svg(id);b.append(node('span','duck-number',`#${String(id+1).padStart(2,'0')}`),art,node('strong','',A.name(id)),node('small','',owner?`${owner.name} ✓`:'Chọn vịt này'));
       const sk=!isLegacy()&&current.lineup&&skillOf(current.lineup.skills[id]),tr=sk&&traitOf(current.lineup.traits[id]);
       if(sk){const tag=node('small','skill-tag',`${sk.icon} ${sk.name} `);tag.append(tierBadge(sk.tier));b.append(tag,node('small','skill-detail',sk.description),node('small','talent-tag',`${tr.icon} ${tr.name}`),node('small','talent-detail',tr.description));b.setAttribute('aria-label',`${b.getAttribute('aria-label')} · Skill ${sk.name} hạng ${sk.tier}: ${sk.description} · Đặc tính ${tr.name}: ${tr.description}`);}
+      if(current.rule==='carp'&&current.lineup?.fast?.includes(id)){b.classList.add('fast');b.append(node('small','current-tag','🌊 Nước xiết: bơi nhanh hơn cả trận'));b.setAttribute('aria-label',`${b.getAttribute('aria-label')} · Làn nước xiết: bơi nhanh hơn cả trận`);}
       b.onclick=()=>pick(id);return b;
     }));
     $('random-picks').disabled=!picking||chosen===players.length;
@@ -287,12 +289,12 @@
     let x;const cap=4294967296-(4294967296%pool.length);do{x=crypto.getRandomValues(new Uint32Array(1))[0];}while(x>=cap);pick(pool[x%pool.length]);
   }
   function makeTrack(){
-    photoActive=false;document.querySelector('.race-water').classList.remove('photo-finish');endSlowmo();planSlowmo();glides={};gains=[];hitStop=0;cancelSfx();
+    photoActive=false;document.querySelector('.race-water').classList.remove('photo-finish');document.querySelector('.race-water').classList.toggle('windy',race.rule?.id==='wind');endSlowmo();planSlowmo();glides={};gains=[];hitStop=0;cancelSfx();
     bombHolder=-1;bombTickAt=0;bombEnds=(race.events||[]).filter(e=>e.outcome==='armed'&&e.fuse).map(e=>e.time+e.fuse);const players=participants();nodes=[];eventCursor=0;hideBanner();photoFinish=closeFinish(race);if($('commentary'))$('commentary').hidden=true;runeMarkerKey='';finaleKey='';skillNodes=[];obstacleNodes.clear();Object.assign(narration,{until:0,rank:0,pending:null});racerViews=[];currentSample=[];lastTimerText='';lastSprintState=false;
     owners=race.racers.map(r=>players.find(p=>current.picks[p.id]===r.id)?.name||A.name(r.id));
     runeSpawns=(race.events||[]).filter(e=>e.type==='rune-spawn');
     $('lanes').replaceChildren(...race.racers.map(r=>{
-      const lane=node('div','lane'),runway=node('div','runway'),racer=node('div','racer'),art=node('span','duck-body');art.innerHTML=A.svg(r.id);
+      const lane=node('div',race.fast?.includes(r.id)?'lane fast-lane':'lane'),runway=node('div','runway'),racer=node('div','racer'),art=node('span','duck-body');art.innerHTML=A.svg(r.id);
       racer.style.setProperty('--duck-color',A.colors[r.id%A.colors.length]);racer.style.setProperty('--bob-delay',`${-(r.id*.31).toFixed(2)}s`);
       const rankBadge=node('span','racer-rank'),stateBadge=node('span','racer-state'),emote=node('span','racer-emote');
       racer.append(node('span','wake'),art,node('span','racer-label',owners[r.id]),rankBadge,emote,node('span','racer-bomb','💣'));
@@ -497,12 +499,12 @@
   function drawEvents(elapsed){
     if(!race.events)return;
     let changed=false;const fresh=[];
-    while(eventCursor<race.events.length&&race.events[eventCursor].time<=elapsed+1e-8){const event=race.events[eventCursor];if(LANE_FX[event.type]){if(phase==='running'&&elapsed-event.time<.3)LANE_FX[event.type](event,elapsed);eventCursor++;continue;}$('event-history').append(eventItem(event));if(phase==='running'&&elapsed-event.time<.3){const pre=race.sample(Math.max(0,event.time-.051));startGlides(event,pre);scheduleGain(event);visuals?.event(event,currentSample,elapsed,pre);if(event.type==='skill'||event.type==='hazard'||event.type==='duel')fresh.push(event);if(event.type==='duel')duelFx(event,elapsed);}eventCursor++;changed=true;}
+    while(eventCursor<race.events.length&&race.events[eventCursor].time<=elapsed+1e-8){const event=race.events[eventCursor];if(LANE_FX[event.type]){if(phase==='running'&&elapsed-event.time<.3)LANE_FX[event.type](event,elapsed);eventCursor++;continue;}$('event-history').append(eventItem(event));if(phase==='running'&&elapsed-event.time<.3){const pre=race.sample(Math.max(0,event.time-.051));startGlides(event,pre);scheduleGain(event);visuals?.event(event,currentSample,elapsed,pre);if(event.type==='skill'||event.type==='hazard'||event.type==='duel'||event.type==='toad')fresh.push(event);if(event.type==='duel')duelFx(event,elapsed);}eventCursor++;changed=true;}
     if(fresh.length)showBanner(fresh);else if(bannerUntil&&elapsed>=bannerUntil)hideBanner();
     if(changed){const recent=race.events.slice(0,eventCursor).filter(e=>!LANE_FX[e.type]).slice(-3);$('event-feed').replaceChildren(...recent.map(e=>node('p','live-event',eventText(e))));}
     const visible=runeSpawns.filter(e=>e.time<=elapsed&&elapsed<e.pickupTime),key=visible.map(e=>e.id).join('|');
     if(key!==runeMarkerKey){runeMarkerKey=key;document.querySelectorAll('.rune-marker').forEach(e=>e.remove());for(const rune of visible){const runway=nodes[rune.actorId]?.parentElement;if(!runway)continue;const marker=node('span','rune-marker',rune.icon);marker.title=rune.label;marker.style.left=`${Math.max(0,Math.min(1,rune.progress))*100}%`;marker.style.translate=`0 ${bendAt(rune.progress).toFixed(1)}px`;runway.append(marker);}}
-    renderObstacles(elapsed);renderQuiz(elapsed);renderSpecials(elapsed);renderFinaleRock(elapsed);flushNarration();
+    renderObstacles(elapsed);renderQuiz(elapsed);toadCall(elapsed);renderSpecials(elapsed);renderFinaleRock(elapsed);flushNarration();
   }
   function measure(){runwayWidth=$('lanes').querySelector('.runway')?.getBoundingClientRect().width||0;visuals?.resize();if(race&&current?.active)draw(race.sample(current.active.elapsed));}
   function start(){
@@ -534,7 +536,8 @@
   // Each kì ngộ has its own mascot who comes to announce it (art: DuckLaneArt.gods): [name, how they arrive, icon].
   const MASCOTS={chaos:['Hà Bá','giáng thế','🌊'],runes:['Rùa Thần Kim Quy','nổi lên','🐢'],storm:['Thiên Lôi','giáng thế','⚡'],comeback:['Ông Bụt','hiện lên','✨'],
     dense:['Thủy Tinh','dâng nước','🌊'],games:['Chú Cuội','xuống trần','🌕'],reverse:['Tề Thiên Đại Thánh','giáng thế','🐒'],points2:['Thần Tài','gõ cửa','💰'],
-    duel2:['Thánh Gióng','xuất trận','🔥'],noskill:['Ngọc Hoàng','ban chiếu','📜'],thriller:['Sơn Tinh','dời núi','⛰️']};
+    duel2:['Thánh Gióng','xuất trận','🔥'],noskill:['Ngọc Hoàng','ban chiếu','📜'],thriller:['Sơn Tinh','dời núi','⛰️'],
+    wind:['Thần Gió','nổi gió','🌬️'],carp:['Cá Chép','vượt Vũ Môn','🐟'],trial:['Trạng Quỳnh','ra đề','🎯'],toad:['Cậu Cóc','kiện trời','🐸']};
   const mascotOf=id=>{const [name,arrives,icon]=MASCOTS[id]||MASCOTS.chaos;return {name,arrives,icon};};
   const duelPairs=r=>(r?.quizzes||[]).filter(q=>q.vs!==undefined&&q.duck<q.vs);
   function showIntro(on){
@@ -914,6 +917,12 @@
     if(phase!=='running')return;const q=duelPairs(race).find(x=>elapsed>=x.at-DUEL_WARN&&elapsed<x.at),key=q?`${race.seed}|${q.duel}`:'';if(!q||key===duelCalled)return;duelCalled=key;
     const name=id=>owners[id]||A.name(id),me=myDuck(),rival=me===q.duck?q.vs:me===q.vs?q.duck:null;
     narrate(rival!==null?`⚔️ Đấu trường sinh tử sắp mở: bạn đấu với ${name(rival)}! Đúng và nhanh hơn thì cướp đà!`:`⚔️ Đấu trường sinh tử sắp mở: ${name(q.duck)} đấu ${name(q.vs)}!`,3);sfx('ding');
+  }
+  // chaos-v14 kì ngộ "cóc kiện trời": DUEL_WARN s before the swap, every page hears it coming.
+  let toadCalled='';
+  function toadCall(elapsed){
+    const at=race?.toadAt,key=`${race?.seed}|${at}`;if(phase!=='running'||at===undefined||elapsed<at-DUEL_WARN||elapsed>=at||key===toadCalled)return;toadCalled=key;
+    const text='🐸 Cậu Cóc sắp kiện trời: 3 giây nữa con về chót đổi chỗ con dẫn đầu!';toast(text,DUEL_WARN*1000);narrate(text,3);sfx('ding'); // on screen too: a line being read would hold the call back
   }
   // How a duel went, for one side: won, robbed, or both punished.
   const duelVerdict=(e,duck)=>e.outcome==='won'?(e.actorId===duck?'⚔️ Bạn thắng đấu trường, cướp đà!':`😵 ${owners[e.actorId]||A.name(e.actorId)} thắng, bạn bị cướp đà!`):'💀 Cả hai cùng trượt, cùng ăn phạt!';

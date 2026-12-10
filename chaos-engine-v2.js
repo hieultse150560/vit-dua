@@ -346,7 +346,11 @@
   const retiredRules = freeze([{ id: 'double', name: 'Skill kép', icon: '⚡', description: 'Mỗi vịt tung skill chủ động 2 lần (đã bỏ).' }]);
   const RULE_TWEAKS = { chaos: { hazardScale: 2 }, double: { doubleSkill: true }, runes: { runeScale: 2 }, storm: { noSun: true }, thriller: { finaleChance: 1 }, comeback: { luckScale: 2 },
     // chaos-v12 kì ngộ (the ids below are new; 'double' above is the retired skill rule, so points x2 is 'points2').
-    dense: { laneScale: 1.5 }, games: { gamesEach: 2 }, duel2: { duels: 2 }, noskill: { noSkills: true }, reverse: { reverse: true, luckScale: 0 }, points2: {} };
+    dense: { laneScale: 1.5 }, games: { gamesEach: 2 }, duel2: { duels: 2 }, noskill: { noSkills: true }, reverse: { reverse: true, luckScale: 0 }, points2: {},
+    // chaos-v14 kì ngộ: `wind` = extra speed for a duck within `gap`% of the course behind another; `carp` = extra speed of
+    // the lineup's fast lanes; `quizScale` = how many times a game's reward and punishment; `toad` = when (share of the race)
+    // the last duck may swap places with the leader.
+    wind: { wind: { boost: 0.1, gap: 3 } }, carp: { carp: 0.1 }, trial: { quizScale: 2 }, toad: { toad: { from: 0.4, to: 0.6 } } };
   // chaos-v12: the day rule becomes the race's "kì ngộ", which a god announces at the start. Mild ones come up often; big
   // ones (`big`) rarely (the app draws them). `says` is what the god proclaims. Reversed scoring and double points are
   // counted by the day's scoring (tournament.js), not by the river.
@@ -516,10 +520,19 @@
     description: 'Về chót được điểm nhất, về nhất bị điểm chót. Chướng ngại hóa cục tăng tốc: dính là bị đẩy lên trước, né cho kỹ!',
     says: 'Ta đảo ngược trời đất: ai về chót được tính điểm nhất, chướng ngại hóa cục tăng tốc, dính là bị đẩy lên!' }));
   const V13_RULES = freeze({ ...V12_RULES, tuning: TUNING_V13, kiNgo: KI_NGO_V13, speedPads: true });
+  // chaos-v14: chaos-v13 with four more kì ngộ (their numbers in RULE_TWEAKS). The deal also names `fastLanes` ducks
+  // (lineup.fast, shown before the picks) whose lane runs fast in the kì ngộ "carp"; every other kì ngộ ignores them.
+  const KI_NGO_V14 = freeze([...KI_NGO_V13,
+    { id: 'wind', name: 'Gió lùa', icon: '🌬️', description: 'Vịt bám sát đuôi con phía trước được gió đẩy nhanh hơn.', says: 'Ta thổi gió lùa: con nào bám sát đuôi con phía trước được gió đẩy!' },
+    { id: 'carp', name: 'Cá chép vượt Vũ Môn', icon: '🐟', description: 'Có làn nước xiết (hiện trên thẻ vịt lúc chọn): vịt ở đó bơi nhanh hơn cả trận.', says: 'Ta khơi làn nước xiết: vịt nào ở đó bơi nhanh như cá chép vượt Vũ Môn!' },
+    { id: 'trial', name: 'Đố hiểm', icon: '🎯', description: 'Mini game thưởng gấp đôi, phạt cũng gấp đôi.', says: 'Ta ra đề hiểm: chơi giỏi thưởng gấp đôi, chơi hỏng phạt gấp đôi!' },
+    { id: 'toad', name: 'Cóc kiện trời', icon: '🐸', big: true, description: 'Giữa trận, con về chót đổi chỗ với con dẫn đầu (báo trước 3 giây).', says: 'Ta kiện trời cho kẻ đứng chót: giữa trận, con chót đổi chỗ con đầu!' }]);
+  const V14_RULES = freeze({ ...V13_RULES, kiNgo: KI_NGO_V14, fastLanes: 2 });
   // Skills and traits for each duck, dealt before the picks (chaos-v3); the same seed always deals the same lineup.
   function dealLineup(rules, count, seed) {
     const deckOf = (list, salt) => shuffled(Array.from({ length: Math.ceil(count / list.length) }, () => list).flat(), randomFor(seed, salt)).slice(0, count);
-    return { skills: deckOf(rules.skills, 0x534b4932).map(s => s.id), traits: deckOf(rules.traits, 0x54524954).map(t => t.id) };
+    const fast = rules.fastLanes ? { fast: shuffled(Array.from({ length: count }, (_, id) => id), randomFor(seed, 0x46415354)).slice(0, Math.min(rules.fastLanes, Math.floor(count / 2))).sort((a, b) => a - b) } : {};
+    return { skills: deckOf(rules.skills, 0x534b4932).map(s => s.id), traits: deckOf(rules.traits, 0x54524954).map(t => t.id), ...fast };
   }
   function cleanLineup(rules, count, lineup) {
     const read = (ids, list, what) => {
@@ -565,7 +578,10 @@
       || list.some(a => !Array.isArray(a) || a.length !== 3 || typeof a[0] !== 'number' || !Number.isFinite(a[0]) || a[0] < 0 || ![0, 1, 2].includes(a[1])
         || !Number.isInteger(a[2]) || a[2] < 0 || a[2] > 1000)))))
       throw new RangeError('Kết quả trò chơi không hợp lệ.');
-    return { skills: read(lineup.skills, rules.skills, 'skill'), traits: read(lineup.traits, rules.traits, 'đặc tính'), luck, rule, casts, targets, pilots, dodges, answers, riddles, plays };
+    // chaos-v14: the fast lanes (distinct ducks).
+    const fast = lineup.fast === undefined ? null : lineup.fast;
+    if (fast !== null && (!Array.isArray(fast) || fast.length > count || !fast.every(duck) || new Set(fast).size !== fast.length)) throw new RangeError('Làn nước xiết không hợp lệ.');
+    return { skills: read(lineup.skills, rules.skills, 'skill'), traits: read(lineup.traits, rules.traits, 'đặc tính'), luck, rule, casts, targets, pilots, dodges, answers, riddles, plays, fast };
   }
   // Race room: the first moment from `earliest` that keeps `gap` from every busy moment. When the race is too full for
   // that before `limit`, the moment farthest from any of them (never before `earliest`, unless limit is earlier still).
@@ -684,7 +700,7 @@
     // Race room (chaos-v8): one quiz per duck at its own moment, spread out so they open one after another. `pick` chooses
     // the question (the app's bank), `right` where its right answer sits among the three. Its own stream: nothing shifts.
     // Every quiz settles before the calm finish (short races squeeze the window; none at all if nothing fits).
-    const quizzes = [], riddles = [], QZ = tuning.quiz, quizTo = QZ ? Math.min(QZ.to, (calmFrom - QZ.time - .5) / duration) : 0;
+    const quizzes = [], riddles = [], QZ = tuning.quiz, QK = R.quizScale || 1, quizTo = QZ ? Math.min(QZ.to, (calmFrom - QZ.time - .5) / duration) : 0;
     if (lanes && rules.quiz && quizTo > QZ.from && rules.duel) {
       // chaos-v12: the first round's units are each duck's own slot, a duel pair sharing one at a random place in the
       // order. With `gamesEach` 2 a second round follows in the same order, so a duck's two slots lie about half the window
@@ -743,6 +759,14 @@
     // 4096 netted, 8192 startled.
     const marks = rules.traits ? new (rules.obstacles ? Uint16Array : Uint8Array)((steps + 1) * count) : null;
     const timers = [];
+    // chaos-v14 kì ngộ "cóc kiện trời": once, at a moment drawn from its own stream, the last duck and the leader swap
+    // places. Nothing blocks it; the app warns every page a few seconds ahead (race.toadAt).
+    const toadAt = R.toad ? tick(duration * (R.toad.from + (R.toad.to - R.toad.from) * randomFor(seed, 0x544f4144).unit())) / HZ : null;
+    if (toadAt !== null) timers.push({ at: toadAt, run: () => {
+      const order = ranked(), first = order[0], last = order.at(-1), ranks = ranksNow(), before = snapshot([first, last]), lead = first.distance;
+      jump(first, last.distance, true); jump(last, lead, true);
+      emit({ type: 'toad', actorId: last.id, targetId: first.id, outcome: 'swapped', icon: '🐸', label: 'CÓC KIỆN TRỜI: CON CHÓT ĐỔI CHỖ CON ĐẦU!', ranksBefore: ranks, before, after: snapshot([first, last]) });
+    } });
     const bombs = [];
     const jumps = new Map();
     const ranked = () => [...racers].sort(compare);
@@ -1618,10 +1642,11 @@
     }
     // chaos-v8: when its time is up, a quiz counts the answer given in time (else luck, for a duck nobody steers).
     // A quiz's (or riddle's) punishment from the sky: lightning, a rain cloud or a wave.
-    function skyPunish(racer, penalty) {
-      if (penalty === 'lightning') return impair(racer, 'capsized', QZ.stun);
-      if (penalty === 'cloud') { const effect = now < racer.awakeUntil ? 'immune' : 'hit'; if (effect === 'hit') racer.slowMods.push({ from: now, until: tick(now + QZ.slowTime) / HZ, factor: 1 - QZ.slow }); return effect; }
-      jump(racer, racer.distance - pct(QZ.knock)); return impair(racer, 'spinning', QZ.spin);
+    // chaos-v14 kì ngộ "đố hiểm": a game's punishment (and reward) counts `quizScale` times (k).
+    function skyPunish(racer, penalty, k = 1) {
+      if (penalty === 'lightning') return impair(racer, 'capsized', QZ.stun * k);
+      if (penalty === 'cloud') { const effect = now < racer.awakeUntil ? 'immune' : 'hit'; if (effect === 'hit') racer.slowMods.push({ from: now, until: tick(now + QZ.slowTime * k) / HZ, factor: 1 - QZ.slow }); return effect; }
+      jump(racer, racer.distance - pct(QZ.knock * k)); return impair(racer, 'spinning', QZ.spin);
     }
     // chaos-v9: a riddle counts the earliest answer given while it was open. Right (or lucky, for a duck nobody steers): it
     // backfires on whoever threw it. Wrong or too late: the sky punishes the duck that had to answer.
@@ -1645,8 +1670,8 @@
       const outcome = answer ? (game ? GAME_GRADES[answer[1]] : answer[1] === q.right ? 'right' : 'wrong') : !dealt.pilots?.[q.duck] && q.luck ? (game ? 'pass' : 'lucky') : 'late';
       const good = ['right', 'lucky', 'pass', 'excellent'].includes(outcome), penalty = good ? null : q.penalty;
       let effect = null;
-      if (good) racer.runeUntil = Math.max(racer.runeUntil, tick(now + tuning.rune.time * (outcome === 'excellent' ? QZ.excellent : 1)) / HZ);
-      else effect = skyPunish(racer, penalty);
+      if (good) racer.runeUntil = Math.max(racer.runeUntil, tick(now + tuning.rune.time * (outcome === 'excellent' ? QZ.excellent : 1) * QK) / HZ);
+      else effect = skyPunish(racer, penalty, QK);
       emit({ type: 'quiz', ...(q.game ? { game: q.game } : {}), actorId: q.duck, outcome, penalty, effect, choice: answer ? answer[1] : null, right: q.right, icon: QUIZ_ICON[penalty || outcome],
         label: QUIZ_LABEL[penalty || outcome], ranksBefore: ranks, before, after: snapshot([racer]) });
       flush();
@@ -1661,8 +1686,8 @@
       const [A, B] = [measure(qa), measure(qb)], cmp = A.grade - B.grade || A.score - B.score || B.time - A.time || ranks[qa.duck] - ranks[qb.duck];
       const best = cmp > 0 ? 0 : 1, winner = [A, B][best].grade >= 1 ? sides[best] : null, loser = winner ? sides[1 - best] : null, before = snapshot(sides);
       let effects = null;
-      if (winner) { jump(winner, winner.distance + pct(D.steal), true); jump(loser, loser.distance - pct(D.steal)); impair(loser, 'startled', D.stun); }
-      else effects = [skyPunish(sides[0], qa.penalty), skyPunish(sides[1], qb.penalty)];
+      if (winner) { jump(winner, winner.distance + pct(D.steal * QK), true); jump(loser, loser.distance - pct(D.steal * QK)); impair(loser, 'startled', D.stun); }
+      else effects = [skyPunish(sides[0], qa.penalty, QK), skyPunish(sides[1], qb.penalty, QK)];
       emit({ type: 'duel', actorId: winner ? winner.id : qa.duck, targetId: winner ? loser.id : qb.duck, ids: [qa.duck, qb.duck], duel: qa.duel, game: qa.game, outcome: winner ? 'won' : 'missed',
         grades: [A.grade, B.grade], choices: game ? null : [A.play?.[1] ?? null, B.play?.[1] ?? null], right: qa.right, ...(effects ? { penalties: [qa.penalty, qb.penalty], effects } : {}),
         icon: winner ? '⚔️' : '💀', label: winner ? 'THẮNG ĐẤU TRƯỜNG, CƯỚP ĐÀ!' : 'ĐẤU TRƯỜNG: CẢ HAI CÙNG ĂN PHẠT!', ranksBefore: ranks, before, after: snapshot(sides) });
@@ -1697,6 +1722,9 @@
     // Trait speed bonus (chaos-v3); `behind` holds the ids in the back half this tick.
     let behind = null, leaderId = -1, drafting = null;
     const needOrder = racers.some(r => r.trait?.id === 'catchup' || r.trait?.id === 'leader'), drafters = racers.filter(r => r.trait?.id === 'draft');
+    // chaos-v14 kì ngộ: "carp" speeds up the lineup's fast lanes; "gió lùa" any duck close behind another (`windy`, this tick).
+    const fastLanes = R.carp ? new Set(dealt.fast || []) : null;
+    let windy = null;
     function traitBoost(racer, start) {
       const T = tuning.trait;
       switch (racer.trait?.id) {
@@ -1717,6 +1745,8 @@
       let extra = (start < racer.rocketUntil ? tuning.rocket.boost : 0) + (start < racer.runeUntil ? tuning.rune.boost : 0)
         + (racer.trait ? traitBoost(racer, start) + (start < racer.giantUntil ? tuning.giant.boost : 0) + racer.luck * tuning.luck.speed : 0);
       for (const b of racer.speedUps) if (start >= b.from && start < b.until) extra += b.extra;
+      if (fastLanes?.has(racer.id)) extra += R.carp;
+      if (windy?.has(racer.id)) extra += R.wind.boost;
       const pulse = pulseIntegral(racer.boost, end) - pulseIntegral(racer.boost, start);
       let movement = base / HZ * (1 + extra) + pulse;
       for (const s of racer.surges) if (start >= (s.from || 0) && start < s.until) movement += s.rate / HZ;
@@ -1734,6 +1764,8 @@
       const segment = Math.min(segmentCount - 1, Math.floor((start + end) / 2 / segmentLength));
       if (needOrder) { const order = ranked(); behind = new Set(order.slice(Math.ceil(count / 2)).map(r => r.id)); leaderId = order[0].id; }
       if (drafters.length) { const gap = pct(tuning.trait.draftGap); drafting = new Set(drafters.filter(d => racers.some(o => o !== d && o.distance > d.distance && o.distance - d.distance <= gap)).map(d => d.id)); }
+      // ponytail: O(n²) per tick, fine for a room's handful of ducks; sort by distance if 100-duck races ever matter.
+      if (R.wind) { const gap = pct(R.wind.gap); windy = new Set(racers.filter(d => racers.some(o => o !== d && o.distance > d.distance && o.distance - d.distance <= gap)).map(d => d.id)); }
       for (const racer of racers) move(racer, start, end, segment);
       currentStep = step; now = end;
       for (const trap of [...traps]) if (trap.victim.distance >= trap.at) { traps.splice(traps.indexOf(trap), 1); slip(trap); }
@@ -1806,6 +1838,7 @@
     const results = freeze(finalOrder.map(racer => ({ ...publicRacer(racer), rank: finalRanks[racer.id], baseDistance: racer.baseDistance, finalDistance: racer.distance })));
     return Object.freeze({
       version, seed, duration, sprintStart, ...(weather ? { weather } : {}), ...(dealt?.rule ? { rule: dealt.rule } : {}), ...(castWindow ? { castWindow } : {}),
+      ...(toadAt !== null ? { toadAt } : {}), ...(fastLanes ? { fast: [...fastLanes] } : {}),
       ...(map ? { map: { id: map.id, name: map.name, icon: map.icon, description: map.description, bend: map.bend, zones: zones.map(z => ({ kind: z.kind, from: z.fromD / courseDistance, to: z.toD / courseDistance })) } } : {}),
       racers: publicRacers, results, boosts: freeze(boosts.map(b => ({ ...b }))), events: freeze(events),
       // chaos-v4 race rooms: where each obstacle line lies (share of the course) and what each lane meets there.
@@ -1941,14 +1974,21 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V12_RULES, count, seed);
     } });
-  // chaos-v13: what new races use. chaos-v12 with speed pads for lane things in the reversed round.
+  // chaos-v13: chaos-v12 with speed pads for lane things in the reversed round.
   const v13 = Object.freeze({ ...v12, version: 'chaos-v13', tuning: TUNING_V13, dayRules: KI_NGO_V13, kiNgo: KI_NGO_V13,
     createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v13', V13_RULES, names, duration, seed, lineup),
     deal: (count, seed = newSeed()) => {
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V13_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13,
+  // chaos-v14: what new races use. chaos-v13 with four more kì ngộ and the fast lanes in the deal.
+  const v14 = Object.freeze({ ...v13, version: 'chaos-v14', dayRules: KI_NGO_V14, kiNgo: KI_NGO_V14,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v14', V14_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V14_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -1962,5 +2002,6 @@
   root.DuckChaosEngineV11 = v11;
   root.DuckChaosEngineV12 = v12;
   root.DuckChaosEngineV13 = v13;
+  root.DuckChaosEngineV14 = v14;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
