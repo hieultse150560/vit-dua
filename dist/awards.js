@@ -24,7 +24,7 @@
     // chaos-v4 river obstacles: a dodge made by the owner's key counts, a trip is a hit taken.
     if (e.type === 'obstacle') {
       if (e.outcome === 'dodged') out.dodgers.push(e.actorId);
-      if (e.outcome === 'hit') out.victims.push(e.actorId);
+      if (e.outcome === 'hit' || e.outcome === 'boosted') out.victims.push(e.actorId); // chaos-v13: a speed pad in the reversed round
       return out;
     }
     if (e.type !== 'skill') return out;

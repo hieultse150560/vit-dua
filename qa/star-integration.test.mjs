@@ -104,7 +104,7 @@ test('v3 day in progress: new-engine races, no star toggle', async () => {
   try {
     pickRest(game, () => assert.equal(toggle(game).hidden, true));
     game.click('start');
-    assert.equal(current(game).active.engine, 'chaos-v12');
+    assert.equal(current(game).active.engine, 'chaos-v13');
     noErrors(game);
   } finally { await game.close(); }
 });
@@ -143,4 +143,79 @@ test('a v4 day must belong to a known season, like v3 days', async () => {
       noErrors(game);
     } finally { await game.close(); }
   }
+});
+
+// The last player has no choice: once the others picked, the duck left is theirs at once (nobody waits on a click).
+test('the last player is dealt the duck left at once; their star stays open until the start; undo takes back the pick before it too', async () => {
+  const game = loadGame({ [KEY]: JSON.stringify(fixture({ roundLimit: 3 })) });
+  try {
+    for (let i = 0; i < 6; i++) freeCard(game).click();
+    const picks = current(game).picks;
+    assert.equal(Object.keys(picks).length, 7, 'Lan was dealt the last duck');
+    assert.deepEqual(Object.values(picks).sort(), [0, 1, 2, 3, 4, 5, 6]);
+    assert.equal(freeCard(game), undefined);
+    assert.equal(game.$('start').disabled, false, 'the race can start');
+    assert.match(game.window.document.querySelector('#players [data-player-id="p6"]').textContent, /vịt còn lại/);
+    assert.equal(toggle(game).hidden, false, 'Lan may still play her star');
+    assert.match(toggle(game).textContent, /Lan dùng sao/);
+    game.click('star-toggle');
+    assert.deepEqual(current(game).stars, ['p6']);
+    assert.match(toggle(game).textContent, /Sao đang bật cho Lan/);
+    game.click('star-toggle');
+    assert.deepEqual(current(game).stars, []);
+    game.click('star-toggle');
+    game.click('undo-last-pick');
+    assert.equal(Object.keys(current(game).picks).length, 5, 'the dealt duck goes back with the pick before it');
+    assert.deepEqual(current(game).stars, []);
+    assert.equal(selectedId(game), 'p5');
+    freeCard(game).click();
+    assert.equal(Object.keys(current(game).picks).length, 7, 'and is dealt again');
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
+test('the last round deals the last duck with its forced star', async () => {
+  const game = loadGame({ [KEY]: JSON.stringify(fixture({ roundLimit: 2, rounds: [[0, 1, 2, 3, 4, 5, 6]] })) });
+  try {
+    for (let i = 0; i < 6; i++) freeCard(game).click();
+    const last = T.selectionOrder(current(game).session).at(-1);
+    assert.ok(current(game).stars.includes(last));
+    assert.equal(toggle(game).disabled, true);
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
+// Double points take no hope star (they would stack to x4); so they never come in the last round, where stars are spent.
+test('a double-points round (kì ngộ points2) takes no hope star', async () => {
+  const source = fixture({ roundLimit: 3 });
+  source.sessions[0].rule = 'points2';
+  const game = loadGame({ [KEY]: JSON.stringify(source) });
+  try {
+    assert.match(game.$('day-rule').textContent, /Không dùng ngôi sao hy vọng/);
+    assert.equal(toggle(game).hidden, false);
+    assert.equal(toggle(game).disabled, true);
+    assert.match(toggle(game).textContent, /nhân đôi điểm: không dùng sao/);
+    pickRest(game);
+    assert.equal((current(game).stars || []).length, 0);
+    game.click('start');
+    game.advance(120000, 50);
+    const round = current(game).session.rounds[0];
+    assert.equal(round.twist, 'points2');
+    assert.ok(round.entries.every(e => !e.star));
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
+test('double points never come in the last round, even when forced (?kingo=points2)', async () => {
+  const source = fixture({ roundLimit: 3 });
+  source.sessions[0].rule = 'chaos';
+  const game = loadGame({ [KEY]: JSON.stringify(source) }, { url: 'http://localhost/?kingo=points2' });
+  try {
+    for (const round of [2, 3]) {
+      pickRest(game); game.click('start'); game.advance(120000, 50); game.click('result-next');
+      if (round === 2) assert.equal(current(game).rule, 'points2', 'forced in round 2');
+      else assert.notEqual(current(game).rule, 'points2', 'but not in round 3, the last: stars are spent there');
+    }
+    noErrors(game);
+  } finally { await game.close(); }
 });

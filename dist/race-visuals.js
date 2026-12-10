@@ -449,6 +449,7 @@
       if (b.rune) { particles({ x: s.x + 10, y: s.y - (b.key === 'up' ? 40 : 4) }, p, b.rune === 'speed' ? '#ffe27a' : '#bfeaff', 12, 44, b.id); return; }
       if (o === 'hit') { particles({ x: s.x + 24, y: s.y - 10 }, p, b.chips || (b.key === 'down' ? '#f4f8fa' : '#8e948c'), 10, 46, b.id); ring(s.x, s.y + 6, 16 + p * 36, 5 + p * 10, '#ffffff', a * .8, 2); return; }
       if (o === 'immune') { ring(s.x, s.y - 20, 30, 30, '#c2fbff', a, 3); return; }
+      if (o === 'boosted') { particles({ x: s.x - 18, y: s.y - 12 }, p, '#ffe27a', 14, 56, b.id); ring(s.x, s.y - 8, 14 + p * 40, 6 + p * 12, '#9dff8a', a * .8, 2); return; } // chaos-v13: a speed pad
       if (o === 'smashed') { particles({ x: s.x + 30, y: s.y - 6 }, p, '#8a6a4a', 14, 60, b.id); return; }
       if (o === 'over') { particles({ x: s.x, y: s.y - 40 }, p, '#fff6c8', 10, 40, b.id); return; }
       if (b.key === 'down') {

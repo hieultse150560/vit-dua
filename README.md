@@ -144,6 +144,16 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v13`: vòng đảo ngược có cục tăng tốc
+
+Trận mới chạy `chaos-v13`: giống hệt `chaos-v12`, chỉ khác ở **🔄 Vòng đảo ngược**. Vòng này mọi chướng ngại trong làn (kể cả bẫy) là **cục tăng tốc**: dính phải (không né) thì vịt bị đẩy vọt lên 1,3% đường đua trong 1,2 giây (cỡ một lần vấp ở vòng thường). Vì về chót mới được điểm nhất nên ai cũng phải né: vẫn bốn phím như cũ, cục tăng tốc nằm đúng độ cao, chuyển động đúng kiểu như chướng ngại thường và có ánh ⚡ xanh. Vịt không ai lái lại né theo đúng bùa may của nó (75%). Các kì ngộ khác và trận không có kì ngộ chạy y như `chaos-v12`; trận `chaos-v12` vẫn dựng lại bằng engine của nó.
+
+Cùng bản này (phần app, không đổi luật trên sông):
+
+- **Mỗi kì ngộ một linh vật:** 🌀 Hà Bá, 💎 Rùa Thần Kim Quy, ⛈️ Thiên Lôi, 🍀 Ông Bụt, 🪨 Thủy Tinh, 🎮 Chú Cuội, 🔄 Tề Thiên Đại Thánh, ⭐ Thần Tài, ⚔️ Thánh Gióng, 🚫 Ngọc Hoàng, 🎬 Sơn Tinh. Hình vẽ ở `lane-art.js` (`DuckLaneArt.gods`).
+- **Nhân đôi điểm không dùng ngôi sao hy vọng** (hai cái không cộng dồn). Vì vòng cuối bắt buộc dùng sao còn lại, Nhân đôi điểm không bao giờ ra ở vòng cuối của ngày, kể cả khi mở bằng `?kingo=points2`.
+- **Người chọn cuối khỏi phải chọn:** khi những người khác đã chọn xong, vịt còn lại về tay người cuối ngay. Họ vẫn bật hoặc tắt được ngôi sao của mình tới lúc xuất phát. Trong phòng, mỗi máy người chơi báo có mặt ngay khi lượt chọn mở (`kind: 'here'`, vài giây trước khi chia vịt, nên mạng chậm vẫn kịp), nên người được chia vẫn được tính là tự lái (đấu trường, bùa may). Bấm hoàn tác sẽ trả lại cả vịt được chia lẫn lượt chọn trước đó.
+
 ### `chaos-v12`: đấu trường sinh tử, kì ngộ của Hà Bá, 4 trò mới
 
 Trận mới chạy `chaos-v12`: giữ nguyên skill, đặc tính và né 4 hướng của `chaos-v11`, thêm:
@@ -296,7 +306,7 @@ Cảnh map vẽ ở lớp dưới vịt (cầu đá ở lớp trên, vịt bơi 
 
 ### Luật đặc biệt của từng vòng (`chaos-v3`)
 
-Từ `chaos-v12`, luật của vòng là **kì ngộ của Hà Bá** (xem phần `chaos-v12`); ngày đang dở mà còn luật cũ thì bốc một kì ngộ thay vào. Bảng dưới là luật của các trận trước đó.
+Từ `chaos-v12`, luật của vòng là **kì ngộ** (xem phần `chaos-v12` và `chaos-v13`); ngày đang dở mà còn luật cũ thì bốc một kì ngộ thay vào. Bảng dưới là luật của các trận trước đó.
 
 Mỗi vòng đua (kể cả đua phụ) bốc ngẫu nhiên một luật, luôn khác luật của vòng vừa đua, hiện ngay dưới tiêu đề ngày (**Luật vòng này**) trong lúc chọn vịt. Map cũng đổi theo từng trận. Luật đi kèm đội hình của từng trận nên phần xem lại dựng lại đúng trận. Ngày tạo trước khi có tính năng này giữ nguyên, không có luật. Luật **Skill kép** đã bỏ vì dễ rối: ngày lỡ bốc trúng thì bỏ luật, các trận đã đua vẫn xem lại đúng như cũ.
 

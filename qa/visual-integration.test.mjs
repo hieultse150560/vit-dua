@@ -61,7 +61,7 @@ test('fast checkpoints preserve prior days and quoted names while updating only 
     assert.equal(current(game).active, null);
     assert.equal(current(game).session.rounds.length, 1);
     game.click('result-next');
-    for (let i = 0; i < names.length; i++) {
+    for (let i = 0; i < names.length - 1; i++) { // the last duck is dealt
       const nextCard = [...game.$('duck-grid').querySelectorAll('button')].find(b => !b.disabled);
       assert.ok(nextCard); nextCard.click();
     }

@@ -153,7 +153,7 @@
   // chaos-v5 lanes: runes lying in a lane too, jump (up) for one floating above the water, dive (down) for one down below.
   const LANE_RUNES = freeze([{ id: 'spark', name: 'Rune tốc độ', icon: '⚡', key: 'up', rune: 'speed' }, { id: 'pearl', name: 'Rune bong bóng', icon: '🫧', key: 'down', rune: 'bubble' }]);
   const OBSTACLE_LABEL = { dodged: 'NÉ ĐẸP!', lucky: 'MAY MẮN NÉ ĐƯỢC!', over: 'BAY QUA CHƯỚNG NGẠI!', smashed: 'GIẪM NÁT CHƯỚNG NGẠI!', hit: 'VẤP CHƯỚNG NGẠI!', immune: 'KHÔNG HỀ HẤN!',
-    grabbed: 'ĂN RUNE!', luckyRune: 'MAY MẮN ĂN RUNE!', missed: 'HỤT RUNE!' };
+    grabbed: 'ĂN RUNE!', luckyRune: 'MAY MẮN ĂN RUNE!', missed: 'HỤT RUNE!', boosted: 'DÍNH CỤC TĂNG TỐC!' };
   const MAX_DODGES = 60, MAX_PLAYS = 6;
   // Finish distance of a partial race (the display scale of a race room), keyed by its exact input: a new key press
   // only adds the newest prefix, so rebuilding stays cheap however many keys were pressed.
@@ -506,7 +506,16 @@
   //   on the opposite of its luck, so its absent owner is not hurt by a fast duck, and the day's luck boost is off).
   const TUNING_V12 = freeze(merged(TUNING_V11, { duel: { steal: 2.5, stun: 0.6 } }));
   const V12_GAMES = freeze(['quiz', 'code', 'cups', 'frogs', 'throw', 'fish', 'balloon', 'catch', 'numbers']);
-  const V12_RULES = freeze({ ...V11_RULES, tuning: TUNING_V12, games: V12_GAMES, duel: true, kiNgo: true });
+  const V12_RULES = freeze({ ...V11_RULES, tuning: TUNING_V12, games: V12_GAMES, duel: true, kiNgo: KI_NGO });
+  // chaos-v13: chaos-v12 where, under the reversed scoring (kì ngộ "reverse"), every lane thing is a speed pad: one met
+  // undodged pushes its duck `boost`% of the course ahead over `boostTime` s (about what a trip costs elsewhere). The last
+  // duck scores most, so nobody wants one: the keys dodge as usual, and a duck nobody steers gets past on its own luck
+  // again (in chaos-v12 it got past on the opposite of its luck, as a trip helped it). Its kì ngộ text says so.
+  const TUNING_V13 = freeze(merged(TUNING_V12, { lane: { boost: 1.3, boostTime: 1.2 } }));
+  const KI_NGO_V13 = freeze(KI_NGO.map(r => r.id !== 'reverse' ? r : { ...r,
+    description: 'Về chót được điểm nhất, về nhất bị điểm chót. Chướng ngại hóa cục tăng tốc: dính là bị đẩy lên trước, né cho kỹ!',
+    says: 'Ta đảo ngược trời đất: ai về chót được tính điểm nhất, chướng ngại hóa cục tăng tốc, dính là bị đẩy lên!' }));
+  const V13_RULES = freeze({ ...V12_RULES, tuning: TUNING_V13, kiNgo: KI_NGO_V13, speedPads: true });
   // Skills and traits for each duck, dealt before the picks (chaos-v3); the same seed always deals the same lineup.
   function dealLineup(rules, count, seed) {
     const deckOf = (list, salt) => shuffled(Array.from({ length: Math.ceil(count / list.length) }, () => list).flat(), randomFor(seed, salt)).slice(0, count);
@@ -520,7 +529,7 @@
     if (!lineup || typeof lineup !== 'object') throw new TypeError('Đội hình skill không hợp lệ.');
     const luck = lineup.luck === undefined ? Array(count).fill(0) : lineup.luck;
     if (!Array.isArray(luck) || luck.length !== count || luck.some(l => !Number.isInteger(l) || l < 0 || l > 3)) throw new RangeError('Mức may mắn phải là số nguyên 0–3 cho từng vịt.');
-    const rule = lineup.rule === undefined ? null : (rules.kiNgo ? KI_NGO : [...dayRules, ...retiredRules]).find(r => r.id === lineup.rule);
+    const rule = lineup.rule === undefined ? null : (rules.kiNgo || [...dayRules, ...retiredRules]).find(r => r.id === lineup.rule);
     if (rule === undefined) throw new RangeError(`Luật của ngày không hợp lệ: ${lineup.rule}`);
     // Race room: the race time each duck's owner cast its active skill (null = not yet). Absent = skills fire on their own.
     const casts = lineup.casts === undefined ? null : lineup.casts;
@@ -658,7 +667,7 @@
     // Race room (chaos-v5): instead, each lane has its own obstacles and runes at random spots, all in sight from the start.
     // Each duck meets its own at its own time; its owner's key (or luck) gets it past or grabs the rune. They replace the
     // runes that pick themselves up. Same stream as the lines, so nothing else in the race shifts.
-    const items = [], calmFrom = R.calmEnd ? duration * R.calmEnd : duration, laneKinds = rules.laneKinds || OBSTACLES;
+    const items = [], calmFrom = R.calmEnd ? duration * R.calmEnd : duration, laneKinds = rules.laneKinds || OBSTACLES, pads = !!(rules.speedPads && R.reverse);
     // chaos-v11: as many obstacles as fit the race (one per `every` s of the lane stretch), `gapTime` s apart at least.
     const laneCount = !rules.lanes ? 0 : O.every ? Math.max(O.count - 1, Math.round((O.to - O.from) * duration / O.every)) : duration >= O.longRace ? O.count : O.count - 1;
     const laneGap = !rules.lanes ? 0 : O.gapTime ? Math.min(O.gap, O.gapTime / duration) : O.gap;
@@ -670,7 +679,7 @@
         ...Array.from({ length: O.runes * (R.runeScale || 1) }, () => LANE_RUNES[obstacleRng.integer(LANE_RUNES.length)])], obstacleRng);
       // Uniformly random spots `gap` apart: random points in what is left once the gaps are taken out, sorted, gaps put back.
       const free = O.to - O.from - (kinds.length - 1) * laneGap, spots = kinds.map(() => obstacleRng.unit() * free).sort((a, b) => a - b);
-      kinds.forEach((kind, k) => items.push({ duck: id, kind, luck: (obstacleRng.unit() < O.luck) !== !!R.reverse, met: false, at: (O.from + spots[k] + k * laneGap) * duration * MAP_COURSE }));
+      kinds.forEach((kind, k) => items.push({ duck: id, kind, luck: (obstacleRng.unit() < O.luck) !== (!!R.reverse && !pads), met: false, at: (O.from + spots[k] + k * laneGap) * duration * MAP_COURSE }));
     }
     // Race room (chaos-v8): one quiz per duck at its own moment, spread out so they open one after another. `pick` chooses
     // the question (the app's bank), `right` where its right answer sits among the three. Its own stream: nothing shifts.
@@ -1600,6 +1609,7 @@
       } else {
         outcome = now < racer.flyUntil || now < racer.ghostUntil ? 'over' : now < racer.giantUntil ? 'smashed' : press?.[1] === kind.key ? 'dodged' : lucky ? 'lucky' : null;
         if (outcome) { if (outcome === 'dodged' || outcome === 'lucky') { racer.dodgeUntil = tick(now + O.hop) / HZ; racer.dodgeKey = kind.key; } }
+        else if (pads) { surge(racer, pct(O.boost), O.boostTime); outcome = 'boosted'; } // chaos-v13: a trap too
         else if (item.trap !== undefined) { jump(racer, racer.distance - pct(tuning.traps.knock)); impair(racer, 'spinning', tuning.traps.spin); outcome = 'hit'; }
         else outcome = impair(racer, hitBy(kind.key), O.stun) === 'hit' ? 'hit' : 'immune';
       }
@@ -1923,7 +1933,7 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V11_RULES, count, seed);
     } });
-  // chaos-v12: what new races use. chaos-v11 with four more games, the duel arena (lineup.plays carries every slot's play)
+  // chaos-v12: chaos-v11 with four more games, the duel arena (lineup.plays carries every slot's play)
   // and the kì ngộ (dayRules: KI_NGO, drawn by the app, big ones rarely).
   const v12 = Object.freeze({ ...v11, version: 'chaos-v12', tuning: TUNING_V12, games: V12_GAMES, dayRules: KI_NGO, kiNgo: KI_NGO, retiredDayRules: freeze([]), duel: true,
     createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v12', V12_RULES, names, duration, seed, lineup),
@@ -1931,7 +1941,14 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V12_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12,
+  // chaos-v13: what new races use. chaos-v12 with speed pads for lane things in the reversed round.
+  const v13 = Object.freeze({ ...v12, version: 'chaos-v13', tuning: TUNING_V13, dayRules: KI_NGO_V13, kiNgo: KI_NGO_V13,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v13', V13_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V13_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -1944,5 +1961,6 @@
   root.DuckChaosEngineV10 = v10;
   root.DuckChaosEngineV11 = v11;
   root.DuckChaosEngineV12 = v12;
+  root.DuckChaosEngineV13 = v13;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

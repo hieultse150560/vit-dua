@@ -15,12 +15,14 @@ const submit = (game, id) => game.$(id).dispatchEvent(new game.window.Event('sub
 const duck = (game, id) => game.window.document.querySelector(`#duck-grid [data-duck-id="${id}"]`);
 // Every duck deals the heat-seeking missile: an active skill that aims, so the cast tests never depend on the deal.
 const engine = readFileSync(new URL('../dist/chaos-engine-v2.js', import.meta.url), 'utf8');
-const missileDeal = 'return dealLineup(V12_RULES, count, seed);';
+const missileDeal = 'return dealLineup(V13_RULES, count, seed);';
 if (!engine.includes(missileDeal)) throw Error('the engine changed: update missileDeal');
-const dealing = skill => ({ ...withChannel, scripts: { 'chaos-engine-v2.js': engine.replace(missileDeal, `return { ...dealLineup(V12_RULES, count, seed), skills: Array(count).fill('${skill}') };`) } });
+const dealing = skill => ({ ...withChannel, scripts: { 'chaos-engine-v2.js': engine.replace(missileDeal, `return { ...dealLineup(V13_RULES, count, seed), skills: Array(count).fill('${skill}') };`) } });
 const missiles = dealing('missile');
 const key = (game, code, name = code) => game.window.document.body.dispatchEvent(new game.window.KeyboardEvent('keydown', { code, key: name, bubbles: true }));
 const order = game => [...game.window.document.querySelectorAll('#result-content tbody tr')].map(r => r.children[1].textContent);
+// A random duck for whoever's turn it is (none once all are in: the last duck is dealt on its own).
+const pickRandom = game => { if (!game.$('random-picks').disabled) game.click('random-picks'); };
 async function sync(host, viewer, ms = 200) { host.advance(ms, 50); viewer?.advance(ms, 50); await settle(); host.advance(50, 50); viewer?.advance(50, 50); await settle(); }
 
 test('a race room: each player picks on their own turn from their own page and watches the race there', async () => {
@@ -51,7 +53,7 @@ test('a race room: each player picks on their own turn from their own page and w
     assert.equal(duck(viewer, 1).disabled, false);
     assert.equal(viewer.$('star-toggle').hidden, false, 'on their turn a player can use their own hope star');
     viewer.click('star-toggle'); duck(viewer, 1).click(); await sync(host, viewer);
-    assert.deepEqual(current(host).picks, { p0: 0, p1: 1 }, "An's pick reached the host through the queue");
+    assert.deepEqual(current(host).picks, { p0: 0, p1: 1, p2: 2 }, "An's pick reached the host through the queue (and Bình was dealt the last duck)");
     assert.deepEqual(current(host).stars, ['p1'], 'with their star');
     duck(host, 2).click(); await sync(host, viewer);
 
@@ -85,14 +87,15 @@ test('with a room open, a player who does not pick within 10 s gets a random duc
     assert.equal(Object.keys(current(host).picks).length, 1, "Phú's turn ran out: a random duck");
     assert.ok(current(host).picks.p0 !== undefined);
     host.advance(10200, 100); await settle();
-    assert.equal(Object.keys(current(host).picks).length, 2, "then An's");
+    assert.equal(Object.keys(current(host).picks).length, 3, "then An's, and Bình is dealt the last duck");
+    assert.equal(host.$('pick-clock').hidden, true, 'no clock for a duck dealt');
     assert.deepEqual(host.errors.map(String), []); assert.deepEqual(viewer.errors.map(String), []);
   } finally { await host.close(); await viewer?.close(); }
 });
 
 test("a player's page follows the host: a paused race's totals, the next pick round, the day summary", async () => {
   const host = loadGame({}, withChannel); let viewer;
-  const pickAll = async () => { for (let i = 0; i < 5 && host.$('start').disabled; i++) host.click('random-picks'); await sync(host, viewer); };
+  const pickAll = async () => { for (let i = 0; i < 5 && host.$('start').disabled; i++) pickRandom(host); await sync(host, viewer); };
   const race = async () => { for (let i = 0; i < 30 && !host.$('result-dialog').open; i++) { host.advance(4000, 50); viewer.advance(4000, 50); await settle(); } await sync(host, viewer); };
   try {
     host.fill('setup-season-name', 'Mùa phòng'); host.fill('setup-names', 'Phú\nAn\nBình'); host.fill('setup-date', '2026-11-04'); host.fill('setup-rounds', '2'); host.fill('setup-duration', '55');
@@ -143,7 +146,7 @@ test('in a room each player casts their own skill from their page, aimed at any 
     const [phuDuck, anDuck] = [0, 1];
     duck(host, phuDuck).click(); await sync(host, viewer);
     duck(viewer, anDuck).click(); await sync(host, viewer);
-    host.click('random-picks'); await sync(host, viewer);
+    pickRandom(host); await sync(host, viewer);
     const binhDuck = current(host).picks.p2;
     assert.equal(binhDuck, 2);
 
@@ -187,7 +190,7 @@ test('in a room each player casts their own skill from their page, aimed at any 
 
     const replay = current(host).raceReplays.at(-1), skills = replay.lineup.skills;
     assert.equal(replay.lineup.casts[binhDuck], null, "Bình's skill was never cast by hand");
-    const race = host.window.DuckChaosEngineV12.createRace(skills.map((_, i) => host.window.DuckArt.name(i)), 55, replay.seed, replay.lineup);
+    const race = host.window.DuckChaosEngineV13.createRace(skills.map((_, i) => host.window.DuckArt.name(i)), 55, replay.seed, replay.lineup);
     const fired = id => race.events.filter(e => e.type === 'skill' && e.activation && e.actorId === id);
     assert.ok(Math.abs(fired(anDuck)[0].time - cast) < 0.06, "the replay fires An's skill when An cast it");
     assert.equal(fired(anDuck)[0].targetId, other, 'at the rival An aimed at');
@@ -205,12 +208,12 @@ test('when nobody casts, every skill casts itself after the deadline, spread out
     host.fill('setup-season-name', 'Mùa phòng'); host.fill('setup-names', 'A\nB\nC\nD\nE\nF\nG\nH'); host.fill('setup-date', '2026-11-04'); host.fill('setup-rounds', '2'); host.fill('setup-duration', '55');
     submit(host, 'setup-form'); await settle();
     host.click('room-close'); host.click('skills-close');
-    for (let i = 0; i < 8; i++) host.click('random-picks');
+    for (let i = 0; i < 8; i++) pickRandom(host);
     host.click('start');
     for (let i = 0; i < 40 && !host.$('result-dialog').open; i++) host.advance(4000, 50);
     const replay = current(host).raceReplays.at(-1), skills = replay.lineup.skills;
     assert.ok(replay.lineup.casts.every(c => c === null), 'nobody cast by hand');
-    const race = host.window.DuckChaosEngineV12.createRace(skills.map((_, i) => host.window.DuckArt.name(i)), 55, replay.seed, replay.lineup);
+    const race = host.window.DuckChaosEngineV13.createRace(skills.map((_, i) => host.window.DuckArt.name(i)), 55, replay.seed, replay.lineup);
     const active = skills.map((s, i) => i).filter(i => !['mirror', 'buoy'].includes(skills[i]));
     const fired = race.events.filter(e => e.type === 'skill' && e.activation && e.scheduled && active.includes(e.actorId));
     const robbed = race.events.filter(e => e.stolen).map(e => e.victimId); // chaos-v9: a pickpocket's victim casts nothing
@@ -240,7 +243,7 @@ test('every page reads its race clock off the room: a tab back from the backgrou
     await sync(host, viewer);
     duck(host, 0).click(); await sync(host, viewer);
     duck(viewer, 1).click(); await sync(host, viewer);
-    host.click('random-picks'); await sync(host, viewer);
+    pickRandom(host); await sync(host, viewer);
     host.click('start'); await sync(host, viewer);
     for (let i = 0; i < 20; i++) { host.advance(500, 50); viewer.advance(500, 50); await settle(); }
     same('on screen');
@@ -270,7 +273,7 @@ test("with the host's tab in the background (its race clock stopped), a player's
     await sync(host, viewer);
     duck(host, 0).click(); await sync(host, viewer);
     duck(viewer, 1).click(); await sync(host, viewer);
-    host.click('random-picks'); await sync(host, viewer);
+    pickRandom(host); await sync(host, viewer);
     host.click('start'); await sync(host, viewer);
     // From here only the player's page runs frames: the browser runs none in a background tab.
     for (let i = 0; i < 40 && viewer.$('cast').disabled; i++) { viewer.advance(500, 50); await settle(); }
@@ -303,7 +306,7 @@ test('a multi-target skill lets its owner pick that many rivals: the top ones ar
     await sync(host, viewer);
     duck(host, 0).click(); await sync(host, viewer);
     duck(viewer, 1).click(); await sync(host, viewer);
-    host.click('random-picks'); await sync(host, viewer); host.click('random-picks'); await sync(host, viewer);
+    pickRandom(host); await sync(host, viewer); pickRandom(host); await sync(host, viewer);
     host.click('start'); await sync(host, viewer);
     for (let i = 0; i < 40 && viewer.$('cast').disabled; i++) await sync(host, viewer, 500);
     const targets = () => [...viewer.window.document.querySelectorAll('#cast-targets .cast-target')];
@@ -337,10 +340,10 @@ test('lane obstacles and runes: in sight from the start; a player steers their o
     await sync(host, viewer);
     duck(host, 0).click(); await sync(host, viewer);
     duck(viewer, 1).click(); await sync(host, viewer);
-    host.click('random-picks'); await sync(host, viewer);
+    pickRandom(host); await sync(host, viewer);
     host.click('start'); await sync(host, viewer);
     const lineup = () => current(host).active.lineup, pad = viewer.$('dodge-pad');
-    assert.equal(current(host).active.engine, 'chaos-v12');
+    assert.equal(current(host).active.engine, 'chaos-v13');
     assert.deepEqual(lineup().pilots, [false, true, false], 'only the player who picked on their own page steers');
     assert.equal(pad.hidden, false, 'the player gets the pad');
     assert.equal(host.$('dodge-pad').hidden, true, 'the host does not');
@@ -386,13 +389,13 @@ test("commentator lines take turns, and each player hears their own duck's lane 
     await sync(host, viewer);
     duck(host, 0).click(); await sync(host, viewer);
     duck(viewer, 1).click(); await sync(host, viewer);
-    host.click('random-picks'); await sync(host, viewer);
+    pickRandom(host); await sync(host, viewer);
     host.click('start'); await sync(host, viewer);
     const heard = { host: [], viewer: [] }, clock = { t: 0 };
     const listen = (game, list) => { const text = game.$('commentary').textContent.replace(/^🎙️\s*/, ''); if (text && text !== list.at(-1)?.text) list.push({ t: clock.t, text }); };
     for (; clock.t < 150000 && !viewer.$('result-dialog').open; clock.t += 250) { await sync(host, viewer, 200); listen(host, heard.host); listen(viewer, heard.viewer); }
     for (const [page, said] of Object.entries(heard)) {
-      const inRace = said.slice(said[0]?.text.startsWith('Hà Bá') ? 2 : 1, -2); // past Hà Bá (chaos-v12) and the opening line, short of the photo-finish call and the winner's line
+      const inRace = said.slice(said[0]?.text.includes('! Ta ') ? 2 : 1, -2); // past the kì ngộ's mascot (chaos-v12) and the opening line, short of the photo-finish call and the winner's line
       assert.ok(inRace.length >= 3, `${page}: the commentator talks through the race (${said.map(s => s.text).join(' | ')})`);
       for (let i = 1; i < inRace.length; i++) {
         const prev = inRace[i - 1], need = (1 + prev.text.length * 0.065) * 1000 + 1200;
@@ -426,9 +429,9 @@ test("a player answers their own quiz from their page; the host gets the answer 
     await sync(host, viewer);
     duck(host, 0).click(); await sync(host, viewer);
     duck(viewer, 1).click(); await sync(host, viewer);
-    host.click('random-picks'); await sync(host, viewer);
+    pickRandom(host); await sync(host, viewer);
     host.click('start'); await sync(host, viewer);
-    assert.equal(current(host).active.engine, 'chaos-v12');
+    assert.equal(current(host).active.engine, 'chaos-v13');
     const card = () => viewer.$('quiz-card'), board = () => host.$('quiz-board');
     let sawBoard = false;
     for (let i = 0; i < 320 && card()?.hidden !== false; i++) { await sync(host, viewer, 150); if (board()?.hidden === false && /An đang giải đố/.test(board().textContent)) sawBoard = true; }
@@ -502,13 +505,13 @@ for (const [game, play] of Object.entries(PLAYS)) {
       await sync(host, viewer);
       duck(host, 0).click(); await sync(host, viewer);
       duck(viewer, 1).click(); await sync(host, viewer);
-      host.click('random-picks'); await sync(host, viewer);
+      pickRandom(host); await sync(host, viewer);
       host.click('start'); await sync(host, viewer);
-      assert.equal(current(host).active.engine, 'chaos-v12');
+      assert.equal(current(host).active.engine, 'chaos-v13');
       const card = () => viewer.$('quiz-card'), board = () => host.$('quiz-board'), name = host.window.DuckMiniGames.games[game].name;
       let sawBoard = false;
       for (let i = 0; i < 500 && card()?.hidden !== false; i++) { await sync(host, viewer, 150); if (/An đang/.test(board()?.textContent || '')) sawBoard = true; } // slow motion stretches the race: a late slot needs the longer wait
-      const slotOf = () => { const a = current(host).active; return a && host.window.DuckChaosEngineV12.createRace(['a', 'b', 'c'], 65, a.seed, a.lineup).quizzes.filter(q => q.duck === 1).map(q => q.at); };
+      const slotOf = () => { const a = current(host).active; return a && host.window.DuckChaosEngineV13.createRace(['a', 'b', 'c'], 65, a.seed, a.lineup).quizzes.filter(q => q.duck === 1).map(q => q.at); };
       assert.equal(card()?.hidden, false, `the game opens on the player page (race at ${current(host).active?.elapsed?.toFixed(1)} s, An's slots ${JSON.stringify(slotOf())})`);
       assert.ok(card().querySelector(`.mini-game.mg-${game}`), `the card holds ${game}`);
       assert.match(viewer.$('dodge-status').textContent, new RegExp(`Đang chơi ${name}`), 'the pad says so');
@@ -526,10 +529,10 @@ for (const [game, play] of Object.entries(PLAYS)) {
   });
 }
 
-// chaos-v12: before the 3-2-1, Hà Bá rises on every page and announces the race's kì ngộ and its duel. The two players who
+// chaos-v12: before the 3-2-1, the kì ngộ's mascot (Ông Bụt for "lội ngược dòng") rises on every page and announces the race's kì ngộ and its duel. The two players who
 // steer meet in the arena: the same question opens on both pages, the faster right answer steals ground from the other,
 // and every page agrees who won, then ends on the host's race and result.
-test('chaos-v12: Hà Bá announces the rule on every page (never the duel), then two players duel in the arena mid-race and every page agrees who won', async () => {
+test('chaos-v12: the mascot of the kì ngộ announces the rule on every page (never the duel), then two players duel in the arena mid-race and every page agrees who won', async () => {
   const host = loadGame({}, playing('quiz')), pages = [];
   try {
     host.fill('setup-season-name', 'Mùa đấu trường'); host.fill('setup-names', 'Phú\nAn\nBình'); host.fill('setup-date', '2026-12-09'); host.fill('setup-rounds', '2'); host.fill('setup-duration', '55');
@@ -545,16 +548,17 @@ test('chaos-v12: Hà Bá announces the rule on every page (never the duel), then
     host.click('start'); await steps(3); // the players' pages pick the race up
     for (const g of all) {
       const god = g.$('god-card');
-      assert.ok(god && !god.hidden, 'Hà Bá rises over the river');
+      assert.ok(god && !god.hidden, 'the mascot rises over the river');
+      assert.match(god.textContent, /ÔNG BỤT HIỆN LÊN/, 'each kì ngộ has its own mascot');
       assert.match(god.textContent, /Lội ngược dòng/, 'naming the kì ngộ');
       assert.doesNotMatch(god.textContent, /Đấu trường/, 'but not the duel: that is a surprise');
       assert.equal(g.$('overlay-number').hidden, true, 'no number yet');
     }
-    assert.match(host.$('commentary').textContent, /Hà Bá giáng thế!/);
+    assert.match(host.$('commentary').textContent, /Ông Bụt hiện lên!/);
     assert.doesNotMatch(host.$('commentary').textContent, /Đấu trường/);
     for (let i = 0; i < 32; i++) await step(); // 7 s in: past the 6 s of the god, into the 3-2-1
     for (const g of all) assert.ok(g.$('god-card').hidden && !g.$('overlay-number').hidden, 'then the 3-2-1');
-    const a = current(host).active, duel = host.window.DuckChaosEngineV12.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).quizzes.filter(q => q.vs !== undefined);
+    const a = current(host).active, duel = host.window.DuckChaosEngineV13.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).quizzes.filter(q => q.vs !== undefined);
     assert.deepEqual([...duel].map(q => q.duck).sort(), [1, 2], 'An and Bình are the ones who steer');
     const card = g => g.$('quiz-card'), board = () => host.$('quiz-board');
     let called = false;
@@ -611,7 +615,7 @@ async function roomRace(viewerOptions, deal = withChannel) {
   await sync(host, viewer);
   duck(host, 0).click(); await sync(host, viewer);
   duck(viewer, 1).click(); await sync(host, viewer);
-  host.click('random-picks'); await sync(host, viewer);
+  pickRandom(host); await sync(host, viewer);
   host.click('start'); await sync(host, viewer);
   return { host, viewer };
 }
@@ -620,7 +624,7 @@ test("a player's page keeps the host's race: a key the host echoed stays, a key 
   const { host, viewer } = await roomRace(lossy);
   try {
     const shown = () => JSON.parse(viewer.$('river').dataset.lineup)[2][1], hostKeys = () => current(host).active.lineup.dodges[1];
-    for (let i = 0; i < 45; i++) await sync(host, viewer, 200); // past Hà Bá and the 3-2-1
+    for (let i = 0; i < 45; i++) await sync(host, viewer, 200); // past the mascot and the 3-2-1
     key(viewer, 'ArrowUp'); await sync(host, viewer, 100);
     assert.equal(hostKeys()?.length, 1, 'the host has the first key');
     for (let i = 0; i < 30; i++) await sync(host, viewer, 200); // longer than a key waits for the host
@@ -641,7 +645,7 @@ test("a player who mashes past the 60 keys a race keeps, while the host's echo i
   const { host, viewer } = await roomRace(lossy, missiles);
   try {
     const hostSig = () => sigOf(current(host).active.lineup), keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-    for (let i = 0; i < 45; i++) await sync(host, viewer, 200); // past Hà Bá and the 3-2-1
+    for (let i = 0; i < 45; i++) await sync(host, viewer, 200); // past the mascot and the 3-2-1
     key(viewer, 'ArrowUp'); await sync(host, viewer); // a first key, echoed
     viewer.window.lost = { states: true }; // then the host's echoes are late: the page hears nothing for a while
     for (let i = 0; i < 90; i++) { key(viewer, keys[i % 4]); await sync(host, viewer, 100); }
@@ -661,7 +665,7 @@ test("a player who mashes past the 60 keys a race keeps, while the host's echo i
 test('no key counts in the calm finish (nothing is met there): a press then is not sent, so none is still on its way when the race ends', async () => {
   const { host, viewer } = await roomRace(withChannel);
   try {
-    const race = () => viewer.window.DuckChaosEngineV12.createRace(['a', 'b', 'c'], 55, current(host).active.seed, current(host).active.lineup);
+    const race = () => viewer.window.DuckChaosEngineV13.createRace(['a', 'b', 'c'], 55, current(host).active.seed, current(host).active.lineup);
     const calm = race().calmFrom, keys = () => current(host).active.lineup.dodges[1]?.length || 0;
     assert.ok(calm > 40 && calm < 55, `the calm finish starts at ${calm}`);
     for (let i = 0; i < 400 && !(current(host).active.elapsed > calm - 3); i++) await sync(host, viewer, 250);
@@ -684,7 +688,7 @@ test("the host's result decides: a player page that missed the host's casts show
       viewer.window.lost = { states: true }; // from here the page hears nothing from the host until the end
       for (let i = 0; i < 40 && host.window.document.querySelector('#skill-reveal [data-duck-id="0"]')?.dataset.cast !== 'ready'; i++) await sync(host, viewer, 500);
       host.click('#skill-reveal [data-duck-id="0"]'); host.click('#skill-reveal [data-duck-id="2"]'); await sync(host, viewer);
-      const a = current(host).active, E = host.window.DuckChaosEngineV12, run = lineup => E.createRace(['a', 'b', 'c'], 55, a.seed, lineup).results.map(r => r.id).join();
+      const a = current(host).active, E = host.window.DuckChaosEngineV13, run = lineup => E.createRace(['a', 'b', 'c'], 55, a.seed, lineup).results.map(r => r.id).join();
       assert.ok([0, 2].every(d => Number.isFinite(a.lineup.casts[d])), 'the host cast for Phú and Bình');
       decisive = run(a.lineup) !== run({ ...a.lineup, casts: a.lineup.casts.map(() => null) });
       if (!decisive) continue;
@@ -721,7 +725,7 @@ test("the host's result decides the points too: a player page that never heard o
     await sync(host, viewer);
     duck(host, 0).click(); await sync(host, viewer);
     viewer.click('star-toggle'); duck(viewer, 1).click(); await sync(host, viewer); // An spends the star from their page
-    host.click('random-picks'); await sync(host, viewer);
+    pickRandom(host); await sync(host, viewer);
     assert.equal(current(host).stars.length, 1, "the host has An's star");
     host.click('start'); await sync(host, viewer);
     for (let i = 0; i < 120 && !(host.$('result-dialog').open && viewer.$('result-dialog').open); i++) await sync(host, viewer, 1000);
@@ -751,7 +755,7 @@ test('every page of a room runs one build: index.html stamps it on each file; a 
 
 // ---- chaos-v9/v10 skills in a room: Phú (the host's duck 0) uses them on An (the player's duck 1) ----
 // `traits` (optional) fixes the traits too, so no dealt trait (a dodgy duck slipping the skill) decides the test.
-const dealingList = (skills, traits) => ({ ...withChannel, scripts: { 'chaos-engine-v2.js': engine.replace(missileDeal, `return { ...dealLineup(V12_RULES, count, seed), skills: ${JSON.stringify(skills)}.slice(0, count)${traits ? `, traits: ${JSON.stringify(traits)}.slice(0, count)` : ''} };`) } });
+const dealingList = (skills, traits) => ({ ...withChannel, scripts: { 'chaos-engine-v2.js': engine.replace(missileDeal, `return { ...dealLineup(V13_RULES, count, seed), skills: ${JSON.stringify(skills)}.slice(0, count)${traits ? `, traits: ${JSON.stringify(traits)}.slice(0, count)` : ''} };`) } });
 const chipOf = (game, id) => game.window.document.querySelector(`#skill-reveal [data-duck-id="${id}"]`);
 const raceTime = host => current(host).active?.elapsed ?? 0;
 
@@ -771,18 +775,19 @@ test('chaos-v10: a riddle one player aims at another opens on that page; the ans
       if (next?.name === 'An') duck(an, 1).click(); else if (next?.name === 'Bình') duck(binh, 2).click(); else duck(host, 0).click();
       await sync3();
     }
+    await sync3(); // Bình was dealt the last duck: her page's "here" reaches the host (she steers it)
     host.click('start'); await sync3();
-    assert.equal(current(host).active.engine, 'chaos-v12');
+    assert.equal(current(host).active.engine, 'chaos-v13');
     assert.deepEqual(current(host).active.lineup.pilots, [false, true, true]);
     for (let i = 0; i < 40 && binh.$('cast').disabled; i++) await sync3(500);
     // Bình throws it while An is clear of their own quiz (a duck about to answer one is skipped).
-    const a = current(host).active, quizAt = host.window.DuckChaosEngineV12.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).quizzes[1].at;
+    const a = current(host).active, quizAt = host.window.DuckChaosEngineV13.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).quizzes[1].at;
     if (quizAt <= 20) for (let i = 0; i < 80 && raceTime(host) < quizAt + 7.5; i++) await sync3(250); // the slot lasts 6 s (chaos-v11), clear .5 s after
     [...binh.window.document.querySelectorAll('#cast-targets .cast-target')].find(b => Number(b.dataset.duckId) === 1).click();
     binh.click('cast'); await sync3();
     const card = () => an.$('quiz-card');
     for (let i = 0; i < 60 && !card()?.classList.contains('riddle'); i++) await sync3(150);
-    const dbg = () => { const A2 = current(host).active, R2 = host.window.DuckChaosEngineV12.createRace(['a', 'b', 'c'], 55, A2.seed, A2.lineup); return JSON.stringify({ quizAt, slot: R2.quizzes[1], cast: A2.lineup.casts, now: raceTime(host), riddles: R2.riddles, skill: R2.events.filter(e => e.type === 'skill' && e.actorId === 2).map(e => ({ t: e.time, o: e.outcome, s: e.skill, tg: e.targetId, g: e.guard })), trait: R2.racers[1].trait?.id, seed: A2.seed, card: card()?.className, hidden: card()?.hidden, key: card()?.dataset.key }); };
+    const dbg = () => { const A2 = current(host).active, R2 = host.window.DuckChaosEngineV13.createRace(['a', 'b', 'c'], 55, A2.seed, A2.lineup); return JSON.stringify({ quizAt, slot: R2.quizzes[1], cast: A2.lineup.casts, now: raceTime(host), riddles: R2.riddles, skill: R2.events.filter(e => e.type === 'skill' && e.actorId === 2).map(e => ({ t: e.time, o: e.outcome, s: e.skill, tg: e.targetId, g: e.guard })), trait: R2.racers[1].trait?.id, seed: A2.seed, card: card()?.className, hidden: card()?.hidden, key: card()?.dataset.key }); };
     assert.ok(card().classList.contains('riddle') && card().hidden === false, `the riddle opens on An's page ${dbg()}`);
     assert.match(card().textContent, /Đố mẹo của Bình/);
     assert.match(an.$('dodge-status').textContent, /giải đố/);
@@ -878,7 +883,7 @@ test('over a slow network, with players pressing (and mashing), answering and ca
       }
       host.click('start');
       const id = current(host).active.id;
-      assert.equal(current(host).active.engine, 'chaos-v12');
+      assert.equal(current(host).active.engine, 'chaos-v13');
       for (let i = 0; i < 1400 && !all.every(g => g.$('result-dialog').open); i++) {
         for (const g of pages) {
           const doc = g.window.document, pad = doc.getElementById('dodge-pad');
@@ -905,7 +910,7 @@ test('over a slow network, with players pressing (and mashing), answering and ca
       const plays = replay.lineup.plays.flatMap((list, duck) => (list || []).map(p => ({ duck, p })));
       const inputs = replay.lineup.dodges.filter(Boolean).flat().length + plays.length + replay.lineup.casts.filter(c => c !== null).length;
       assert.ok(inputs > 0, `round ${round + 1}: the players did something (${inputs} inputs)`);
-      const raced = host.window.DuckChaosEngineV12.createRace(['a', 'b', 'c'], 55, replay.seed, replay.lineup), slots = raced.quizzes;
+      const raced = host.window.DuckChaosEngineV13.createRace(['a', 'b', 'c'], 55, replay.seed, replay.lineup), slots = raced.quizzes;
       grades += plays.filter(({ duck, p }) => slots.find(q => q.duck === duck && p[0] >= q.at - 1e-6 && p[0] <= q.at + raced.quizTime + 1e-6)?.game !== 'quiz').length;
       duels += raced.events.filter(e => e.type === 'duel').length; // chaos-v12: when An and Bình both picked on their pages, they meet in the arena
       sideKeys += replay.lineup.dodges.filter(Boolean).flat().filter(p => p[1] === 'left' || p[1] === 'right').length;
@@ -916,4 +921,61 @@ test('over a slow network, with players pressing (and mashing), answering and ca
     assert.ok(sideKeys > 0, `brake and dash keys went through too (${sideKeys})`);
     assert.deepEqual([...host.errors, ...pages.flatMap(g => g.errors)].map(String), []);
   } finally { await host.close(); for (const g of pages) await g.close(); }
+});
+
+// The last player has no choice left: their duck is dealt at once. Their page tells the host they are there (so they steer
+// it: duels and keys count for them), and they can still switch their own star on from it until the start.
+test('a room deals the last player the duck left: their page says they are here to steer it, and their star stays theirs to switch', async () => {
+  const host = loadGame({}, withChannel), pages = [];
+  try {
+    host.fill('setup-season-name', 'Mùa vịt cuối'); host.fill('setup-names', 'Phú\nAn\nBình'); host.fill('setup-date', '2026-12-10'); host.fill('setup-rounds', '3'); host.fill('setup-duration', '55');
+    submit(host, 'setup-form'); await settle();
+    const code = host.storage()['vit-dua-room'];
+    host.click('room-close'); host.click('skills-close');
+    for (const name of ['An', 'Bình']) pages.push(loadGame({}, { ...withChannel, url: `http://localhost/?phong=${code}&ten=${name}` }));
+    const [an, binh] = pages, all = [host, an, binh];
+    const step = async (ms = 200) => { for (const g of all) g.advance(ms, 50); await settle(); };
+    for (let i = 0; i < 4; i++) await step();
+    duck(host, 0).click(); for (let i = 0; i < 3; i++) await step();
+    assert.equal(binh.$('star-toggle').hidden, true, 'not her turn yet');
+    duck(an, 1).click(); for (let i = 0; i < 4; i++) await step();
+    assert.deepEqual(current(host).picks, { p0: 0, p1: 1, p2: 2 }, 'Bình got the last duck without a click');
+    assert.ok(current(host).pilots.includes('p2'), "her page told the host she is here: she steers it");
+    assert.match(binh.window.document.querySelector('#players [data-player-id="p2"]').textContent, /vịt còn lại/);
+    assert.equal(binh.$('star-toggle').hidden, false, 'her star is still hers to play');
+    assert.equal(an.$('star-toggle').hidden, true, "nobody else's");
+    binh.click('star-toggle'); for (let i = 0; i < 3; i++) await step();
+    assert.deepEqual(current(host).stars, ['p2'], 'switched on from her page');
+    assert.equal(binh.$('star-toggle').getAttribute('aria-pressed'), 'true');
+    host.click('start'); for (let i = 0; i < 3; i++) await step();
+    assert.equal(current(host).active.lineup.pilots[2], true, 'the race counts her as steering');
+    for (const g of all) assert.deepEqual(g.errors.map(String), []);
+  } finally { await host.close(); for (const p of pages) await p.close(); }
+});
+
+// chaos-v13: in the reversed round every lane thing is a speed pad (the last duck scores most, so nobody wants one):
+// drawn with a ⚡ glow, and met undodged it pushes the duck ahead instead of tripping it.
+test('chaos-v13 reversed round: lane things are speed pads on every page, and a duck that meets one surges ahead', async () => {
+  const host = loadGame({}, { ...withChannel, url: 'http://localhost/?kingo=reverse' }); let viewer;
+  try {
+    host.fill('setup-season-name', 'Mùa đảo ngược'); host.fill('setup-names', 'Phú\nAn\nBình'); host.fill('setup-date', '2026-12-10'); host.fill('setup-rounds', '3'); host.fill('setup-duration', '55');
+    submit(host, 'setup-form'); await settle();
+    const code = host.storage()['vit-dua-room'];
+    host.click('room-close'); host.click('skills-close');
+    viewer = loadGame({}, { ...withChannel, url: `http://localhost/?phong=${code}&ten=An` });
+    await sync(host, viewer);
+    duck(host, 0).click(); await sync(host, viewer); duck(viewer, 1).click(); await sync(host, viewer);
+    host.click('start'); await sync(host, viewer);
+    assert.equal(current(host).active.engine, 'chaos-v13');
+    assert.match(host.$('god-card').textContent, /TỀ THIÊN ĐẠI THÁNH/);
+    assert.match(host.$('god-card').textContent, /tăng tốc/);
+    let pads = 0;
+    for (let i = 0; i < 160 && !viewer.$('result-dialog').open; i++) { await sync(host, viewer, 250); pads = Math.max(pads, viewer.window.document.querySelectorAll('.obstacle-marker.pad').length); }
+    assert.ok(pads > 0, 'the player sees speed pads in the lanes');
+    const a = current(host).raceReplays?.at(-1) || current(host).active, r = host.window.DuckChaosEngineV13.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup);
+    const met = r.events.filter(e => e.type === 'obstacle' && !e.rune);
+    assert.ok(met.some(e => e.outcome === 'boosted'), 'nobody pressed a key: pads were met');
+    assert.ok(!met.some(e => e.outcome === 'hit'), 'and nothing trips in the reversed round');
+    assert.deepEqual(host.errors.map(String), []); assert.deepEqual(viewer.errors.map(String), []);
+  } finally { await host.close(); await viewer?.close(); }
 });

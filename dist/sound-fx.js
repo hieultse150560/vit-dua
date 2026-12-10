@@ -33,7 +33,7 @@
     hourglass: e => (e.outcome === 'frozen' ? [['gong', .3]] : []), portal: () => [['blip', .5]]
   };
   // River obstacles (chaos-v4 race rooms) come by the dozen, so theirs are short and soft.
-  const OBSTACLE = { hit: 'bonk', smashed: 'bonk', immune: 'pop' };
+  const OBSTACLE = { hit: 'bonk', smashed: 'bonk', immune: 'pop', boosted: 'whoosh' };
   function cues(event) {
     if (event.type === 'hazard') return BY_HAZARD[event.hazard] ? [BY_HAZARD[event.hazard]] : [];
     if (event.type === 'obstacle') return event.rune ? (event.outcome === 'missed' ? [] : [['sparkle', 0]]) : [[OBSTACLE[event.outcome] || (event.key === 'down' ? 'dive' : 'hop'), 0]];

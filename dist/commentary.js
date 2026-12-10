@@ -99,6 +99,7 @@
     'obstacle:over': ['{a} bay vèo qua {o}!'],
     'obstacle:smashed': ['{a} khổng lồ, {o} chẳng cản nổi!'],
     'obstacle:immune': ['{a} va phải {o} mà chẳng hề hấn gì!'],
+    'obstacle:boosted': ['{a} dính {o}, bị đẩy vọt lên trước!', 'Ối! {a} chạm {o}, tăng tốc ngoài ý muốn!', '{a} lỡ dính {o}, vèo lên mất rồi!'], // chaos-v13 reversed round
     'rune:up:grabbed': ['{a} nhảy lên đớp gọn {o}!', 'Ngon! {a} bật cao ăn trúng {o}!'],
     'rune:down:grabbed': ['{a} lặn xuống nhặt được {o}!', '{a} ngụp sâu, vớt gọn {o}!'],
     'rune:lucky': ['Hên quá! {a} vớ được {o}!'],

@@ -737,6 +737,11 @@ body.viewer.race-active .race-talk .commentary[hidden]{display:-webkit-box!impor
 #river .duck-body>*{transition:scale .35s ease}
 #river.upside .duck-body>*{scale:1 -1}
 .obstacle-marker.trap{filter:drop-shadow(0 0 6px #ff7a2f) drop-shadow(0 0 2px #ff3d00)}
+/* chaos-v13 reversed round: every lane thing is a speed pad nobody wants (the last scores most): green glow and a ⚡. */
+.obstacle-marker.pad .thing-art{filter:drop-shadow(0 0 3px #eaffd8) drop-shadow(0 0 8px #5fe36b)}
+.obstacle-marker.pad:after{content:'⚡';position:absolute;left:50%;top:2px;translate:-50% 0;font-size:15px;line-height:1;filter:drop-shadow(0 0 4px #ffe066);animation:pad-zap .6s ease-in-out infinite alternate}
+@keyframes pad-zap{to{scale:1.25}}
+@media (prefers-reduced-motion:reduce){.obstacle-marker.pad:after{animation:none}}
 .quiz-card.riddle{border-color:#e0245e;background:linear-gradient(180deg,#fff5f8,#fff)}
 .quiz-row.riddle{border-color:#f3a3bd}
 @media(max-width:650px){.camera-pill{font-size:10px;white-space:normal;width:calc(100% - 40px);text-align:center}}
@@ -865,8 +870,16 @@ body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px re
 @media (prefers-reduced-motion:reduce){.mini-game *{animation:none!important;transition:none!important}}
 /* A game card never runs off a short screen (a phone held sideways). */
 .quiz-card:has(.mini-game){max-height:calc(100dvh - 96px);overflow-y:auto}
-/* chaos-v12 kì ngộ: Hà Bá rises over the river before the 3-2-1 and announces the race's rule. */
-.race-overlay.god{background:radial-gradient(ellipse at 50% 60%,#0e5c6acc,#0b3d4ae6);backdrop-filter:blur(2px)}
+/* chaos-v12 kì ngộ: the rule's mascot rises over the river before the 3-2-1 and announces the race's rule. */
+.race-overlay.god{background:radial-gradient(ellipse at 50% 60%,var(--god-a,#0e5c6acc),var(--god-b,#0b3d4ae6));backdrop-filter:blur(2px)}
+/* each mascot brings its own sky */
+.race-overlay.god[data-god="storm"]{--god-a:#3a3f7acc;--god-b:#151a3ae6}
+.race-overlay.god[data-god="comeback"]{--god-a:#5a7a6acc;--god-b:#2c4a3ee6}
+.race-overlay.god[data-god="games"]{--god-a:#28407acc;--god-b:#101c3ee6}
+.race-overlay.god[data-god="reverse"]{--god-a:#7a3a6acc;--god-b:#3a1640e6}
+.race-overlay.god[data-god="points2"],.race-overlay.god[data-god="noskill"]{--god-a:#8a6418cc;--god-b:#4a300ae6}
+.race-overlay.god[data-god="duel2"]{--god-a:#8a3a1ccc;--god-b:#4a1408e6}
+.race-overlay.god[data-god="thriller"]{--god-a:#4f6a34cc;--god-b:#26361ae6}
 .god-card{display:flex;align-items:center;gap:14px;max-width:min(560px,100%);text-align:left;animation:god-rise .9s cubic-bezier(.2,1.3,.4,1) both}
 .god-card[hidden]{display:none}
 .god-art{flex:0 0 auto;width:120px;filter:drop-shadow(0 6px 18px #ffe27a66);animation:god-float 2.4s ease-in-out .9s infinite alternate}

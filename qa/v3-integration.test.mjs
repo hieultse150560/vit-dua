@@ -72,7 +72,7 @@ test('selection queue cannot be skipped; random chooses one turn, undo reverses 
     duck(game, 0).click();
     assert.deepEqual(current(game).picks, { p0: 0 });
     game.click('random-picks');
-    assert.equal(Object.keys(current(game).picks).length, 2, 'random chooses only the current player');
+    assert.equal(Object.keys(current(game).picks).length, 3, 'random chooses only the current player, then the last duck is dealt');
     const undo = game.$('undo-pick') || game.$('undo-last-pick');
     assert.ok(undo && !undo.disabled);
     undo.click();
@@ -261,7 +261,7 @@ test('each duck shows its dealt skill and trait before the picks; the race, a re
     setup(game, 2);
     const lineup = current(game).lineup;
     assert.equal(lineup.skills.length, 3); assert.equal(lineup.traits.length, 3);
-    const V3 = game.window.DuckChaosEngineV12;
+    const V3 = game.window.DuckChaosEngineV13;
     for (let id = 0; id < 3; id++) {
       const card = duck(game, id), sk = V3.skills.find(s => s.id === lineup.skills[id]), tr = V3.traits.find(t => t.id === lineup.traits[id]);
       assert.ok(card.querySelector('.skill-tag').textContent.includes(sk.name), 'skill on the card');
@@ -308,7 +308,7 @@ test('each round draws its own rule: shown above the picks, carried into the rac
   const game = loadGame({}, { url: 'http://localhost/' }); let restored; // no ?kingo: the kì ngộ is drawn
   try {
     setup(game, 2);
-    const rules = game.window.DuckChaosEngineV12.dayRules, rule = current(game).rule;
+    const rules = game.window.DuckChaosEngineV13.dayRules, rule = current(game).rule;
     assert.ok(rules.some(r => r.id === rule), `rule ${rule}`);
     assert.equal(game.$('day-rule').hidden, false);
     assert.ok(game.$('day-rule').textContent.includes(rules.find(r => r.id === rule).name), game.$('day-rule').textContent);
@@ -330,16 +330,17 @@ test('each round draws its own rule: shown above the picks, carried into the rac
   } finally { await game.close(); await restored?.close(); }
 });
 
-// chaos-v12 kì ngộ that change the points: the reverse pays the last duck most, points2 doubles everyone. Hà Bá says
-// which before the 3-2-1, and the round keeps its twist through a reload.
-for (const [twist, name, points] of [['reverse', 'Vòng đảo ngược', [1, 2, 3]], ['points2', 'Nhân đôi điểm', [6, 4, 2]]]) {
-  test(`kì ngộ "${name}": Hà Bá announces it, and the round scores it`, async () => {
+// chaos-v12 kì ngộ that change the points: the reverse pays the last duck most, points2 doubles everyone. Their mascot
+// (Tề Thiên, Thần Tài) says which before the 3-2-1, and the round keeps its twist through a reload.
+for (const [twist, name, points, god] of [['reverse', 'Vòng đảo ngược', [1, 2, 3], /TỀ THIÊN ĐẠI THÁNH GIÁNG THẾ/], ['points2', 'Nhân đôi điểm', [6, 4, 2], /THẦN TÀI GÕ CỬA/]]) {
+  test(`kì ngộ "${name}": its mascot announces it, and the round scores it`, async () => {
     const game = loadGame({}, { url: `http://localhost/?kingo=${twist}` }); let restored;
     try {
       setup(game, 3); chooseAll(game); game.click('start');
       assert.equal(current(game).active.lineup.rule, twist);
-      assert.ok(!game.$('god-card').hidden && game.$('god-card').classList.contains('big'), 'Hà Bá, with a big rule');
+      assert.ok(!game.$('god-card').hidden && game.$('god-card').classList.contains('big'), 'the mascot, with a big rule');
       assert.match(game.$('god-card').textContent, new RegExp(name));
+      assert.match(game.$('god-card').textContent, god);
       game.advance(120000, 50);
       const round = current(game).session.rounds[0];
       assert.equal(round.twist, twist);
@@ -384,7 +385,7 @@ test('the skill table lists every skill by tier, every trait and the day rules; 
   const game = loadGame();
   try {
     setup(game, 2);
-    const V3 = game.window.DuckChaosEngineV12, lineup = current(game).lineup;
+    const V3 = game.window.DuckChaosEngineV13, lineup = current(game).lineup;
     for (let id = 0; id < 3; id++) assert.equal(duck(game, id).querySelector('.skill-tag .tier')?.textContent, V3.skills.find(s => s.id === lineup.skills[id]).tier);
     game.click('open-skills');
     assert.equal(game.$('skills-dialog').open, true);
@@ -408,7 +409,7 @@ test('a saved day that drew the retired "double" rule still loads: the day draws
     const saved = state(game), envelope = saved.sessions.find(e => e.session.id === saved.currentId);
     envelope.rule = 'double'; Object.assign(envelope.raceReplays.at(-1), { engine: 'chaos-v11' }); envelope.raceReplays.at(-1).lineup.rule = 'double'; // a chaos-v11 race
     restored = loadGame({ [KEY]: JSON.stringify(saved) });
-    const kiNgo = restored.window.DuckChaosEngineV12.dayRules;
+    const kiNgo = restored.window.DuckChaosEngineV13.dayRules;
     assert.equal(restored.$('storage-warning').hidden, true, 'the save is not rejected');
     assert.equal(restored.$('day-rule').hidden, false, 'the day shows a kì ngộ instead');
     restored.click('next'); // moves on to the next round, which saves

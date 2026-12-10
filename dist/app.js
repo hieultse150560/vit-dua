@@ -1,14 +1,14 @@
 (() => {
   'use strict';
-  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
+  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
   // Saved races replay with the engine version they were started on. New races run chaos-v4 (C3: it keeps every chaos-v3 skill).
-  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
+  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
   // Every page of a room must run the same code. BUILD matches the ?v= on index.html's scripts and styles (a test keeps
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261209-04',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261210-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -35,7 +35,7 @@
   // ?phong=CODE&ten=NAME: this page is a player in someone else's race room (it never touches the saved tournament).
   const roomQuery=new URLSearchParams(location.search),viewerCode=(roomQuery.get('phong')||'').toUpperCase(),viewerName=roomQuery.get('ten')||'';
   const viewer=!!(viewerName&&window.DuckRoom?.validCode(viewerCode));
-  let room=null,roomCode=null,roomStartAt=0,publishTimer=null,meId=null,viewerRaceId=null,latestState=null,skillsAfterRoom=false;
+  let hereSent=null,dealtShown=null,room=null,roomCode=null,roomStartAt=0,publishTimer=null,meId=null,viewerRaceId=null,latestState=null,skillsAfterRoom=false;
   // With a room open, each turn to pick lasts PICK_SECONDS; then the host picks a random duck for that player.
   const PICK_SECONDS=10;let pickTurn=null,pickDeadline=0,pickTimer=null;
   // With a room open, each player casts their own skill (race seconds of wind-up let the cast reach every page first).
@@ -60,6 +60,10 @@
   const queue=()=>T.selectionState(current.session,current.type,current.picks);
   const isLegacy=()=>current?.session.version===2;
   const starsOf=()=>current?.stars||[];
+  // Double points (kì ngộ points2) take no hope star: the two do not stack.
+  const starBlocked=()=>current?.rule==='points2'&&current.type==='regular';
+  // Everyone has a duck: the last in the queue got the one left (dealt, they had no choice), else null.
+  const lastDealt=()=>current&&!current.active&&current.stage==='picking'&&Object.keys(current.picks).length===participants().length?queue().order.at(-1):null;
   // ⭐×2 when the star doubled the round, ⭐ when it was played without doubling.
   const starDoubled=(entry,record)=>entry.points!==T.roundPoints(record.entries.length,entry.rank,false,current.session.version,record.twist||null);
   const starMark=(entry,record)=>entry.star?(starDoubled(entry,record)?' ⭐×2':' ⭐'):'';
@@ -120,9 +124,11 @@
   // ?kingo=<id> on the host's page holds one kì ngộ for every race (to show a rule off, and for tests); a big one still
   // skips tiebreaks.
   const FORCED_KI_NGO=roomQuery.get('kingo');
-  const drawDayRule=(previous=null,session=null,tie=false)=>{if(isKiNgo(FORCED_KI_NGO)&&!(tie&&dayRuleOf(FORCED_KI_NGO).big))return FORCED_KI_NGO;
+  // Double points never come in the day's last round: every star still unused is spent there, and they would not stack.
+  const drawDayRule=(previous=null,session=null,tie=false)=>{const last=!tie&&!!session&&session.rounds.length===session.roundLimit-1;
+    if(isKiNgo(FORCED_KI_NGO)&&!(tie&&dayRuleOf(FORCED_KI_NGO).big)&&!(last&&FORCED_KI_NGO==='points2'))return FORCED_KI_NGO;
     const reversed=!!session?.rounds?.some(r=>r.twist==='reverse'),big=!tie&&roll()<BIG_SHARE;
-    const fits=C3.dayRules.filter(r=>r.id!==previous&&!(r.id==='reverse'&&reversed)),pool=fits.filter(r=>!!r.big===big);
+    const fits=C3.dayRules.filter(r=>r.id!==previous&&!(r.id==='reverse'&&reversed)&&!(r.id==='points2'&&last)),pool=fits.filter(r=>!!r.big===big);
     const from=pool.length?pool:fits;return from[Math.floor(roll()*from.length)].id;}; // an engine with no big rules: any
   // A round's twist for the tournament: the kì ngộ that changes its points (regular rounds only).
   const twistOf=(a,type)=>{const id=type==='regular'?a?.lineup?.rule:null;return id==='reverse'||id==='points2'?id:null;};
@@ -142,7 +148,7 @@
     for(const t of ['S','A','B','C']){const list=C3.skills.filter(s=>s.tier===t),h=node('h3');h.append(tierBadge(t),` Hạng ${t} · ${TIER_NOTE[t]} · ${list.length} skill`);f.append(h,ruleList(list));}
     f.append(node('h3','',`${C3.traits.length} đặc tính · Mỗi vịt một cái, tác dụng cả trận`),ruleList(C3.traits));
     f.append(node('h3','',`Bản đồ · Mỗi trận bốc một trong ${C3.maps.length} map`),ruleList(C3.maps));
-    f.append(node('h3','','Kì ngộ · Mỗi vòng Hà Bá ban một luật mới (luật lớn ⚡ hiếm hơn, không ra ở lượt phụ)'),ruleList(C3.dayRules.map(r=>({...r,name:`${r.name}${r.big?' ⚡':''}${r.id===today?' · vòng này':''}`}))));
+    f.append(node('h3','','Kì ngộ · Mỗi vòng một vị thần ban một luật mới (luật lớn ⚡ hiếm hơn, không ra ở lượt phụ)'),ruleList(C3.dayRules.map(r=>({...r,name:`${r.name} · ${mascotOf(r.id).name}${r.big?' ⚡':''}${r.id===today?' · vòng này':''}`}))));
     $('skills-content').replaceChildren(f);open('skills-dialog');
   }
   function ensureLineup(){
@@ -200,7 +206,7 @@
     const round=Math.min(s.rounds.length+(current.stage==='picking'?1:0),s.roundLimit)||1;
     $('session-heading').textContent=`${isLegacy()?'Lịch sử cũ':'Ngày đua'} · ${dateLabel(s.date)}`;
     $('session-meta').textContent=`${s.players.length} người · ${s.duration} giây/vòng · ${s.roundLimit} vòng · ${isLegacy()?'Giữ luật cà phê cũ, không tính quỹ':'Chót 60.000đ · Kế chót 40.000đ'}`;
-    const rule=!isLegacy()&&dayRuleOf(current.active?.lineup?.rule||current.rule);$('day-rule').hidden=!rule;if(rule)$('day-rule').textContent=`${rule.icon} Kì ngộ vòng này: ${rule.name} · ${rule.description}`;
+    const rule=!isLegacy()&&dayRuleOf(current.active?.lineup?.rule||current.rule);$('day-rule').hidden=!rule;if(rule)$('day-rule').textContent=`${rule.icon} Kì ngộ vòng này: ${rule.name} · ${rule.description}${rule.id==='points2'?' Không dùng ngôi sao hy vọng.':''}`;
     $('round-caption').textContent=current.type==='tie'?'LƯỢT PHÂN ĐỊNH':'LƯỢT ĐUA';
     $('round-number').replaceChildren(node('span','',current.type==='tie'?'⚖':String(round).padStart(2,'0')),node('small','',current.type==='tie'?' không cộng điểm':` / ${s.roundLimit}`));
     $('round-progress').replaceChildren(...Array.from({length:s.roundLimit},(_,i)=>{const b=node('button',i<s.rounds.length?'done':i===s.rounds.length?'current':'',i<s.rounds.length?`✓ ${i+1}`:String(i+1));b.disabled=i>=s.rounds.length||active;b.setAttribute('aria-label',`Lượt ${i+1}${i<s.rounds.length?' — xem kết quả':''}`);b.onclick=()=>showRound(s.rounds[i],'regular',false);return b;}));
@@ -211,13 +217,17 @@
     $('players').replaceChildren(...orderedPlayers.map((p,index)=>{
       const duck=current.picks[p.id], b=node('button',`player${p.id===selected&&picking?' selected':''}${duck!==undefined?' chosen':''}`);b.dataset.playerId=p.id;b.disabled=!picking||p.id!==selected;b.setAttribute('aria-pressed',String(p.id===selected));
       const luck=lastPlaceIds().has(p.id)?luckOf()[p.id]||0:0;
-      const info=node('span','player-info');info.append(node('span','player-name',`${index+1}. ${p.name}${starsOf().includes(p.id)?' ⭐':''}${luck?` ${'🍀'.repeat(luck)}`:''}`),node('span','player-duck',duck===undefined?(p.id===selected?'Đến lượt chọn vịt':`Chờ lượt chọn ${index+1}`):`#${duck+1} · ${A.name(duck)}`));if(s.version>=4&&!T.starAvailable(s,p.id))info.append(node('span','star-used','☆ đã dùng sao'));b.append(node('span','avatar',p.name.split(/\s+/).map(n=>Array.from(n)[0]).slice(-2).join('')),info,node('span','player-check',duck===undefined?(p.id===selected?'→':'…'):'✓'));b.onclick=()=>{if(!current.active&&current.stage==='picking'&&p.id===queue().nextPlayerId)focusDuck();};return b;
+      const info=node('span','player-info');info.append(node('span','player-name',`${index+1}. ${p.name}${starsOf().includes(p.id)?' ⭐':''}${luck?` ${'🍀'.repeat(luck)}`:''}`),node('span','player-duck',duck===undefined?(p.id===selected?'Đến lượt chọn vịt':`Chờ lượt chọn ${index+1}`):`#${duck+1} · ${A.name(duck)}${p.id===lastDealt()?' · vịt còn lại':''}`));if(s.version>=4&&!T.starAvailable(s,p.id))info.append(node('span','star-used','☆ đã dùng sao'));b.append(node('span','avatar',p.name.split(/\s+/).map(n=>Array.from(n)[0]).slice(-2).join('')),info,node('span','player-check',duck===undefined?(p.id===selected?'→':'…'):'✓'));b.onclick=()=>{if(!current.active&&current.stage==='picking'&&p.id===queue().nextPlayerId)focusDuck();};return b;
     }));
     $('selected-player').textContent=players.find(p=>p.id===selected)?.name||(chosen===players.length?'Cả hội đã chọn xong':'—');
     $('selection-hint').textContent=picking&&selected?`Lượt chọn ${chosen+1}/${players.length}`:'Đội hình đã chốt';
-    const starOpen=picking&&!!selected&&(!viewer||selected===meId)&&current.type==='regular'&&T.starAvailable(s,selected);if(!starOpen)starArmed=false;
-    const starForced=starOpen&&T.starForced(s,selected);if(starForced)starArmed=true;
-    $('star-toggle').hidden=!starOpen;$('star-toggle').disabled=starForced;$('star-toggle').setAttribute('aria-pressed',String(starArmed));$('star-toggle').textContent=starForced?'⭐ Vòng cuối: bắt buộc dùng sao':starArmed?'⭐ Sao đang bật cho lượt này':'☆ Dùng sao lượt này';
+    // The last player's duck was dealt: their star stays open for them until the start (switched on the record itself).
+    const dealt=current.type==='regular'?lastDealt():null,starFor=selected||dealt;
+    const starOpen=picking&&!!starFor&&(!viewer||starFor===meId)&&current.type==='regular'&&T.starAvailable(s,starFor),blocked=starOpen&&starBlocked();if(!starOpen||dealt||blocked)starArmed=false;
+    const starForced=starOpen&&!blocked&&T.starForced(s,starFor);if(starForced&&!dealt)starArmed=true;
+    const starOn=dealt?starsOf().includes(dealt):starArmed,who=dealt&&!viewer?playerName(dealt):'';
+    $('star-toggle').hidden=!starOpen;$('star-toggle').disabled=starForced||blocked;$('star-toggle').setAttribute('aria-pressed',String(starOn));
+    $('star-toggle').textContent=blocked?'☆ Vòng nhân đôi điểm: không dùng sao':starForced?'⭐ Vòng cuối: bắt buộc dùng sao':who?(starOn?`⭐ Sao đang bật cho ${who}`:`☆ ${who} dùng sao lượt này`):starOn?'⭐ Sao đang bật cho lượt này':'☆ Dùng sao lượt này';
     ensureLineup();
     $('duck-grid').replaceChildren(...players.map((_,id)=>{
       const owner=players.find(p=>current.picks[p.id]===id);
@@ -254,9 +264,23 @@
   }
   function focusDuck(id){const target=id===undefined?null:$('duck-grid').querySelector(`[data-duck-id="${id}"]:not(:disabled)`);(target||$('duck-grid').querySelector('button:not(:disabled)'))?.focus({preventScroll:true});}
   // own: the player picked on their own device, so they steer their duck through the obstacles.
-  function pick(duck,own=false){if(viewer){viewerPick(duck);return;}if(!current||current.active||current.stage!=='picking'||currentSeason()?.closedAt)return;const players=participants(),nextId=queue().nextPlayerId;if(!nextId||!Number.isInteger(duck)||duck<0||duck>=players.length||Object.values(current.picks).includes(duck))return;current.picks[nextId]=duck;current.pilots=[...(current.pilots||[]).filter(p=>p!==nextId),...(own?[nextId]:[])];if((starArmed||T.starForced(current.session,nextId))&&current.type==='regular'&&T.starAvailable(current.session,nextId))current.stars=[...starsOf(),nextId];starArmed=false;save();render();if(Object.keys(current.picks).length===players.length)$('start').focus({preventScroll:true});else focusDuck();}
+  function pick(duck,own=false){if(viewer){viewerPick(duck);return;}if(!current||current.active||current.stage!=='picking'||currentSeason()?.closedAt)return;const players=participants(),nextId=queue().nextPlayerId;if(!nextId||!Number.isInteger(duck)||duck<0||duck>=players.length||Object.values(current.picks).includes(duck))return;current.picks[nextId]=duck;current.pilots=[...(current.pilots||[]).filter(p=>p!==nextId),...(own?[nextId]:[])];if((starArmed||T.starForced(current.session,nextId))&&current.type==='regular'&&!starBlocked()&&T.starAvailable(current.session,nextId))current.stars=[...starsOf(),nextId];starArmed=false;dealLast();save();render();if(Object.keys(current.picks).length===players.length)$('start').focus({preventScroll:true});else focusDuck();}
+  // The last player has no choice left: the last duck is theirs at once. Their star stays open until the start. Each player's
+  // page says it is there when a pick round opens (kind 'here', current.here), so a dealt player counts as steering it.
+  function dealLast(){
+    const left=queue().order.filter(id=>current.picks[id]===undefined);if(left.length!==1)return;
+    const id=left[0],taken=new Set(Object.values(current.picks));current.picks[id]=participants().findIndex((_,i)=>!taken.has(i));
+    if((current.here||[]).includes(id))current.pilots=[...(current.pilots||[]).filter(p=>p!==id),id]; // their page said they are here
+    if(current.type==='regular'&&!starBlocked()&&T.starForced(current.session,id)&&T.starAvailable(current.session,id))current.stars=[...starsOf(),id];
+  }
+  // The dealt player's star, switched on or off until the start (the host's button, or their own page's request).
+  function setStar(id,on){
+    if(viewer||lastDealt()!==id||current.type!=='regular'||starBlocked()||!T.starAvailable(current.session,id)||T.starForced(current.session,id))return;
+    current.stars=[...starsOf().filter(x=>x!==id),...(on?[id]:[])];save();render();
+  }
   function viewerPick(duck){if(!room||!current||current.active||current.stage!=='picking')return;if(!meId||queue().nextPlayerId!==meId){toast('Chưa tới lượt bạn chọn.');return;}if(Object.values(current.picks).includes(duck))return;const star=starArmed;starArmed=false;Promise.resolve(room.send({player:meId,duck,star,build:BUILD})).then(()=>toast('Đã gửi lựa chọn, chờ máy chủ phòng xác nhận…',2500)).catch(e=>toast(e.message));}
-  function undoPick(){if(viewer||!current||current.active||current.stage!=='picking'||currentSeason()?.closedAt)return;const last=queue().order.filter(id=>current.picks[id]!==undefined).at(-1);if(!last)return;const duck=current.picks[last];delete current.picks[last];current.pilots=(current.pilots||[]).filter(id=>id!==last);current.stars=starsOf().filter(id=>id!==last);starArmed=false;save();render();focusDuck(duck);}
+  function undoPick(){if(viewer||!current||current.active||current.stage!=='picking'||currentSeason()?.closedAt)return;const done=queue().order.filter(id=>current.picks[id]!==undefined);if(!done.length)return;const undo=done.length===participants().length&&done.length>1?done.slice(-2):done.slice(-1),duck=current.picks[undo[0]]; // the last duck was dealt: it goes back with the pick before it
+    for(const id of undo)delete current.picks[id];current.pilots=(current.pilots||[]).filter(id=>!undo.includes(id));current.stars=starsOf().filter(id=>!undo.includes(id));starArmed=false;save();render();focusDuck(duck);}
   function randomPicks(){
     if(viewer||!current||current.active||current.stage!=='picking')return;
     const players=participants(), pool=players.map((_,i)=>i).filter(i=>!Object.values(current.picks).includes(i));if(!pool.length)return;
@@ -484,7 +508,8 @@
   function start(){
     if(viewer||!current||current.active||current.stage!=='picking'||currentSeason()?.closedAt)return;
     // Last round: any star still unused is spent now (covers random picks and older saves).
-    if(current.type==='regular'){const forced=participants().map(p=>p.id).filter(id=>T.starForced(current.session,id)&&!starsOf().includes(id));if(forced.length)current.stars=[...starsOf(),...forced];}
+    if(current.type==='regular'&&starBlocked())current.stars=[]; // double points: no star (a save from an older build)
+    else if(current.type==='regular'){const forced=participants().map(p=>p.id).filter(id=>T.starForced(current.session,id)&&!starsOf().includes(id));if(forced.length)current.stars=[...starsOf(),...forced];}
     try{T.selectionState(current.session,current.type,current.picks);T.validatePicks(participants(),current.picks);ensureLineup();if(!isLegacy()){const luck=luckByDuck();current.lineup={...plainLineup(current.lineup),...(luck.some(Boolean)?{luck}:{}),...(current.rule?{rule:current.rule}:{}),casts:room?Array(participants().length).fill(null):undefined,...(room?obstacleCrew():{})};}race=isLegacy()?DuckRaceEngine.createRace(participants().map((_,i)=>A.name(i)),current.session.duration):C3.createRace(participants().map((_,i)=>A.name(i)),current.session.duration,undefined,current.lineup);}catch(e){toast(e.message);return;}
     const lead=COUNTDOWN+introOf(race);roomStartAt=room?room.now()+lead*1000:0;stop();current.active={id:uuid(),seed:race.seed,elapsed:0,countdownLeft:lead,...(isLegacy()?{}:{engine:C3.version,lineup:plainLineup(current.lineup),...(room?{startAt:roomStartAt,pausedMs:0}:{})})};save();beginRace();
   }
@@ -503,20 +528,25 @@
     scrollToRace();
     schedule();
   }
-  // Kì ngộ (chaos-v12): before the 3-2-1 Hà Bá rises over the river on every page and announces the race's rule (never
+  // Kì ngộ (chaos-v12): before the 3-2-1 the kì ngộ's mascot rises over the river on every page and announces the race's rule (never
   // the duel: that comes as a surprise mid-race, called DUEL_WARN s ahead). Only the countdown grows (startAt moves with it), so the race and the room clock are untouched.
-  const COUNTDOWN=3,INTRO=6,introOf=r=>r?.rule&&r.version==='chaos-v12'?INTRO:0;let introOn=null;
+  const COUNTDOWN=3,INTRO=6,introOf=r=>r?.rule&&engineFor(r.version)?.kiNgo?INTRO:0;let introOn=null;
+  // Each kì ngộ has its own mascot who comes to announce it (art: DuckLaneArt.gods): [name, how they arrive, icon].
+  const MASCOTS={chaos:['Hà Bá','giáng thế','🌊'],runes:['Rùa Thần Kim Quy','nổi lên','🐢'],storm:['Thiên Lôi','giáng thế','⚡'],comeback:['Ông Bụt','hiện lên','✨'],
+    dense:['Thủy Tinh','dâng nước','🌊'],games:['Chú Cuội','xuống trần','🌕'],reverse:['Tề Thiên Đại Thánh','giáng thế','🐒'],points2:['Thần Tài','gõ cửa','💰'],
+    duel2:['Thánh Gióng','xuất trận','🔥'],noskill:['Ngọc Hoàng','ban chiếu','📜'],thriller:['Sơn Tinh','dời núi','⛰️']};
+  const mascotOf=id=>{const [name,arrives,icon]=MASCOTS[id]||MASCOTS.chaos;return {name,arrives,icon};};
   const duelPairs=r=>(r?.quizzes||[]).filter(q=>q.vs!==undefined&&q.duck<q.vs);
   function showIntro(on){
     if(on===introOn)return;introOn=on;const o=$('race-overlay');let card=$('god-card');o.classList.toggle('god',on);$('overlay-number').hidden=on;$('overlay-text').hidden=on;
     if(!on){if(card)card.hidden=true;return;}
     if(!card){card=node('div','god-card');card.id='god-card';o.prepend(card);}
-    const rule=race.rule,art=node('div','god-art'),bubble=node('div','god-bubble');
-    art.innerHTML=window.DuckLaneArt?.god||'';
-    bubble.append(node('small','god-eyebrow','🌊 HÀ BÁ GIÁNG THẾ · KÌ NGỘ VÒNG NÀY'),node('strong','god-rule',`${rule.icon} ${rule.name}`),node('p','god-says',`“${rule.says}”`));
+    const rule=race.rule,m=mascotOf(rule.id),art=node('div','god-art'),bubble=node('div','god-bubble');o.dataset.god=rule.id;
+    art.innerHTML=window.DuckLaneArt?.gods?.[rule.id]||window.DuckLaneArt?.god||'';
+    bubble.append(node('small','god-eyebrow',`${m.icon} ${m.name} ${m.arrives} · kì ngộ vòng này`.toLocaleUpperCase('vi-VN')),node('strong','god-rule',`${rule.icon} ${rule.name}`),node('p','god-says',`“${rule.says}”`));
     if(race.weather)bubble.append(node('span','god-weather',`${race.weather.icon} ${race.weather.name}`));
     card.classList.toggle('big',!!rule.big);card.replaceChildren(art,bubble);card.hidden=false;
-    say(`Hà Bá giáng thế! ${rule.says}`);
+    say(`${m.name} ${m.arrives}! ${rule.says}`);
   }
   // Hot-potato bomb (chaos-v3): a tick and a flash when it hops to a new leader; in its last second the ticks speed up.
   // Both run on the race clock, so they slow down with slow motion and stop on pause.
@@ -592,10 +622,11 @@
   function next(){
     if(viewer||!current||current.active)return;close('result-dialog');const status=outcome();
     if(status.status==='resolved'){current.stage='complete';save();render();showFinal();return;}
-    clearRace();current.type=status.status==='tie'?'tie':'regular';current.stage='picking';current.picks={};current.pilots=[];current.stars=[];delete current.lineup;if(current.rule)current.rule=drawDayRule(current.rule,current.session,current.type==='tie');starArmed=false;selected=participants()[0]?.id;save();render();
+    clearRace();current.type=status.status==='tie'?'tie':'regular';current.stage='picking';current.picks={};current.pilots=[];current.here=[];current.stars=[];delete current.lineup;if(current.rule)current.rule=drawDayRule(current.rule,current.session,current.type==='tie');starArmed=false;selected=participants()[0]?.id;save();render();
   }
   function table(headers,rows){const wrap=node('div','result-table-wrap'),t=node('table','result-table'),head=node('thead'),tr=node('tr');headers.forEach(h=>tr.append(node('th','',h)));head.append(tr);const body=node('tbody');rows.forEach(row=>{const r=node('tr',row.coffee?'coffee-row':'');row.cells.forEach((cell,i)=>r.append(node('td',i===1?'name':i===row.cells.length-1?'total':'',cell)));body.append(r);});t.append(head,body);wrap.append(t);return wrap;}
-  const obstacleTally=(race,id)=>{const met=race.events.filter(e=>e.type==='obstacle'&&!e.rune&&e.actorId===id);return met.length?` · né ${met.filter(e=>e.outcome!=='hit').length}/${met.length} chướng ngại`:'';};
+  const TRIPS=new Set(['hit','boosted']); // chaos-v13: in the reversed round a lane thing met is a speed pad, as bad as a trip
+  const obstacleTally=(race,id)=>{const met=race.events.filter(e=>e.type==='obstacle'&&!e.rune&&e.actorId===id);return met.length?` · né ${met.filter(e=>!TRIPS.has(e.outcome)).length}/${met.length} chướng ngại`:'';};
   // A kì ngộ twist changes how a round scores: the reverse pays the last duck most, points2 doubles everyone.
   const topOf=record=>record.twist==='reverse'?record.entries.at(-1):record.entries[0];
   function scoreRule(record){const n=record.entries.length;
@@ -725,6 +756,8 @@
     if(req?.kind==='play'){const a=current?.active,duck=a?current.picks[req.player]:undefined;if(Number.isInteger(duck)&&req.race===a.id)playFor(duck,req.time,req.value,req.score);return;}
     if(req?.kind==='cast'){const a=current?.active,duck=a?current.picks[req.player]:undefined;if(Number.isInteger(duck)&&(req.race===undefined||req.race===a.id))castFor(duck,typeof req.time==='number'?req.time:a.elapsed,req.targets??req.target);return;}
     if(!current||current.active||current.stage!=='picking'||!req||typeof req.player!=='string')return;
+    if(req.kind==='star'){setStar(req.player,req.on===true);return;}
+    if(req.kind==='here'){if(!participants().some(p=>p.id===req.player))return;if(!(current.here||[]).includes(req.player))current.here=[...(current.here||[]),req.player];if(lastDealt()===req.player&&!(current.pilots||[]).includes(req.player))current.pilots=[...(current.pilots||[]),req.player];save();return;}
     if(queue().nextPlayerId!==req.player)return; // not their turn (or a stale request)
     starArmed=req.star===true&&current.type==='regular'&&T.starAvailable(current.session,req.player);pick(Number(req.duck),true);
   }
@@ -1058,6 +1091,8 @@
     if(fx)visuals?.event(fx,currentSample,elapsed,race.sample(Math.max(0,e.time-.051)));
     if(e.penalty&&e.effect==='hit')flashHits({type:'hazard',outcome:'hit',actorId:e.actorId});
   }
+  // chaos-v13: the reversed round makes every lane thing a speed pad (drawn with a ⚡ glow): the last scores most, so dodge it.
+  const padsOn=()=>race?.rule?.id==='reverse'&&!!engineFor(race.version)?.tuning?.lane?.boost;
   // The player's pad: the next thing in their lane and its key, then how it went for a moment.
   function renderDodge(){
     const pad=$('dodge-pad'),a=current?.active,duck=myDuck();if(!pad)return;
@@ -1069,11 +1104,11 @@
     if(asking||playing){if(pad.dataset.state!=='idle')pad.dataset.state='idle';const g=!asking&&gameOf(quiz),status=$('dodge-status'),t=g?`${g.icon} Đang chơi ${g.name}`:'🧠 Đang giải đố · bấm 1, 2 hoặc 3';if(status.textContent!==t)status.textContent=t;return;}
     const done=meets.findLast(e=>e.time<=now&&now-e.time<1.2),next=meets.find(e=>e.time>now);
     let state,text,chosen='';
-    if(done){const k=thingOf(done),bad=done.outcome==='hit'||done.outcome==='missed';state=bad?'hit':'pass';
-      text=done.rune?(bad?`💨 Hụt ${k.name.toLowerCase()}`:`${k.icon} Ăn ${k.name.toLowerCase()}!`):done.outcome==='hit'?`💥 Vấp ${k.name.toLowerCase()}!`:`✨ ${done.label}`;}
+    if(done){const k=thingOf(done),bad=TRIPS.has(done.outcome)||done.outcome==='missed';state=bad?'hit':'pass';
+      text=done.rune?(bad?`💨 Hụt ${k.name.toLowerCase()}`:`${k.icon} Ăn ${k.name.toLowerCase()}!`):done.outcome==='hit'?`💥 Vấp ${k.name.toLowerCase()}!`:done.outcome==='boosted'?`🚀 Dính ${k.name.toLowerCase()}, bị đẩy lên!`:`✨ ${done.label}`;}
     else if(!next){state='idle';text='🏁 Hết chướng ngại, về đích thôi!';}
     else{
-      const k=thingOf(next),what=`${k.icon} ${k.name} · ${keyWord(k.key)}${k.rune?' để ăn':''}`;
+      const k=thingOf(next),what=`${padsOn()&&!k.rune?'⚡':k.icon} ${k.name} · ${keyWord(k.key)}${k.rune?' để ăn':''}`;
       const press=(a.lineup.dodges[duck]||[]).filter(p=>p[0]>=next.time-OBSTACLE_REVEAL-1e-6&&p[0]<=next.time-OBSTACLE_LEAD+1e-6).at(-1);
       if(next.time-now>OBSTACLE_REVEAL){state='idle';text=`${what} · còn ${Math.ceil(next.time-now)}s`;}
       else if(press){state='pressed';chosen=press[1];text=`${k.icon} ${k.name} · đã chọn ${keyWord(press[1])}`;}
@@ -1096,12 +1131,12 @@
     race.obstacles.forEach((o,k)=>{
       const id=`${k}:${o.duck}:${o.kind}`;seen.add(id);
       const e=obstacleMeets.at.get(k),kind=thingOf({line:k,obstacle:o.kind});let m=obstacleNodes.get(id);
-      const state=!e||elapsed>e.time+1.2?null:elapsed<e.time?(e.time===next.get(o.duck)&&e.time-elapsed<=OBSTACLE_SHOW&&!(o.from>elapsed)?'shown':null):kind.rune?(e.outcome==='missed'?'missed':'grabbed'):e.outcome==='hit'?'crashed':'passed';
+      const state=!e||elapsed>e.time+1.2?null:elapsed<e.time?(e.time===next.get(o.duck)&&e.time-elapsed<=OBSTACLE_SHOW&&!(o.from>elapsed)?'shown':null):kind.rune?(e.outcome==='missed'?'missed':'grabbed'):TRIPS.has(e.outcome)?'crashed':'passed';
       const runway=nodes[o.duck]?.parentElement;
       if(!state||!runway){if(m){m.remove();obstacleNodes.delete(id);}return;}
       if(!m){
         if(!document.querySelector('.lane-art-defs'))document.body.insertAdjacentHTML('beforeend',window.DuckLaneArt.defs);
-        m=node('span',`obstacle-marker ${kind.look} ${kind.tier}${o.duck===mine?' mine':''}${o.trap!==undefined?' trap':''}`);m.innerHTML=window.DuckLaneArt.html(kind.look);m.title=`${kind.name}: ${keyWord(kind.key)}`;
+        m=node('span',`obstacle-marker ${kind.look} ${kind.tier}${o.duck===mine?' mine':''}${o.trap!==undefined?' trap':''}${padsOn()&&!kind.rune?' pad':''}`);m.innerHTML=window.DuckLaneArt.html(kind.look);m.title=`${kind.name}: ${keyWord(kind.key)}`;
         obstacleNodes.set(id,m);runway.append(m);
       }
       if(m.dataset.state!==state)m.dataset.state=state;
@@ -1120,7 +1155,7 @@
     const mine=e.actorId===myDuck(),hit=e.outcome==='hit',thing=thingOf(e);if(mine)narrate(window.DuckCommentary?.line({...e,thing:thing.said},id=>owners[id]||A.name(id)),2);
     visuals?.event({...e,chips:thing.chips},currentSample,elapsed,race.sample(Math.max(0,e.time-.051)));
     if(hit)flashHits({type:'hazard',outcome:'hit',actorId:e.actorId});
-    const kind=window.DuckSfx?.kindOf(e);if(kind&&(mine||!viewer&&hit)&&performance.now()-obstacleSfxAt>250){obstacleSfxAt=performance.now();sfx(kind);}
+    const kind=window.DuckSfx?.kindOf(e);if(kind&&(mine||!viewer&&TRIPS.has(e.outcome))&&performance.now()-obstacleSfxAt>250){obstacleSfxAt=performance.now();sfx(kind);}
   }
   // A new cast only changes the race from its own time on, so the race swaps in place. A page already past it (its clock
   // ran ahead) just catches up: positions jump, nothing already shown is replayed.
@@ -1268,6 +1303,12 @@
     // Follow the host: their next pick round closes this page's result; their day summary opens here too.
     if(state.stage==='picking')close('result-dialog');
     render();
+    // Once per pick round this page tells the host its player is here (seconds before any duck is dealt, so a slow line
+    // still makes it): if the last duck is dealt to them, they steer it.
+    const roundKey=meId&&state.stage==='picking'&&!a?`${session.id}|${session.rounds.length}|${session.tiebreaks.length}|${state.type}`:null;
+    if(roundKey&&roundKey!==hereSent&&(current.picks[meId]===undefined||lastDealt()===meId)){hereSent=roundKey;Promise.resolve(room.send({kind:'here',player:meId,build:BUILD})).catch(e=>toast(e.message));}
+    const dealtKey=roundKey&&lastDealt()===meId?`${roundKey}|${JSON.stringify(current.picks)}`:null;
+    if(dealtKey&&dealtKey!==dealtShown){dealtShown=dealtKey;toast('Vịt còn lại là của bạn, khỏi chọn!',2500);}
     // This page recorded the round from its own race; the host's record decides (a key that reached the host late).
     const hostRound=shownRound&&[...session.rounds,...session.tiebreaks].find(r=>r.id===shownRound.id);
     if(hostRound&&state.stage==='result'&&recordKey(hostRound)!==shownRound.key){shownRound={...shownRound,key:recordKey(hostRound)};showRound(hostRound,shownRound.type,false);toast('Kết quả đã cập nhật theo máy chủ phòng.');}
@@ -1307,7 +1348,7 @@
 
   $('setup-form').addEventListener('submit',create);$('new-game').onclick=()=>openSetup('season');$('new-day').onclick=()=>openSetup('day');$('setup-close').onclick=()=>close('setup-dialog');$('setup-dialog').addEventListener('cancel',e=>{if(!current)e.preventDefault();});
   $('sample-names').onclick=()=>{$('setup-names').value='Phú\nHiếu\nAn\nBình\nChi\nDũng\nHà';};
-  $('random-picks').onclick=randomPicks;$('undo-last-pick').onclick=undoPick;$('star-toggle').onclick=()=>{if(!current||current.active||current.stage!=='picking'||$('star-toggle').hidden||$('star-toggle').disabled)return;starArmed=!starArmed;render();};$('start').onclick=start;$('pause').onclick=pause;$('resume-overlay').onclick=pause;$('next').onclick=next;
+  $('random-picks').onclick=randomPicks;$('undo-last-pick').onclick=undoPick;$('star-toggle').onclick=()=>{if(!current||current.active||current.stage!=='picking'||$('star-toggle').hidden||$('star-toggle').disabled)return;const dealt=lastDealt();if(!dealt){starArmed=!starArmed;render();return;}const on=!starsOf().includes(dealt);if(!viewer){setStar(dealt,on);return;}Promise.resolve(room?.send({kind:'star',player:meId,on,build:BUILD})).then(()=>toast(on?'Đã gửi: bật sao lượt này…':'Đã gửi: tắt sao…',2000)).catch(e=>toast(e.message));};$('start').onclick=start;$('pause').onclick=pause;$('resume-overlay').onclick=pause;$('next').onclick=next;
   $('season-fund').onclick=()=>showFund();$('fund-close').onclick=()=>close('fund-dialog');$('export-fund').onclick=exportFund;$('close-season').onclick=requestCloseSeason;$('close-season-close').onclick=()=>close('close-season-dialog');$('confirm-close-season').onclick=confirmCloseSeason;
   $('room-open').onclick=()=>{renderRoom();open('room-dialog');};$('room-close').onclick=()=>{close('room-dialog');if(skillsAfterRoom){skillsAfterRoom=false;showSkills();}};
   $('open-skills').onclick=showSkills;$('open-skills-inline').onclick=showSkills;$('skills-close').onclick=()=>close('skills-dialog');
