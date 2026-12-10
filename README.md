@@ -144,9 +144,20 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v14`: bốn kì ngộ mới
+
+Trận mới chạy `chaos-v14`: giống hệt `chaos-v13` (11 kì ngộ cũ và trận không có kì ngộ chạy y như cũ), thêm 4 kì ngộ. Các con số nằm ở `RULE_TWEAKS` trong engine:
+
+- **🌬️ Gió lùa** (Thần Gió): vịt nào bám trong vòng 3% đường đua sau đuôi một con khác thì nhanh thêm 10%. Con dẫn đầu không được gió, nên cả đàn bơi sát nhau hơn: ở 60% chặng, trung bình 76% đàn nằm trong 5% đường đua sau con đầu (trận thường 63%). Trên sông có vệt gió thổi qua các làn.
+- **🐟 Cá chép vượt Vũ Môn** (Cá Chép): lúc chia đội hình, engine chọn 2 vịt (1 vịt nếu chỉ có 2 hoặc 3 vịt) làm **làn nước xiết** (`lineup.fast`, từ seed). Thẻ vịt lúc chọn hiện nhãn 🌊 Nước xiết. Vào trận, vịt ở đó nhanh thêm 10% suốt trận và làn có dòng nước chảy. Theo mô phỏng (6 vịt), vịt làn xiết về nhất khoảng 1,8 lần mức công bằng. Các kì ngộ khác bỏ qua `fast`.
+- **🎯 Đố hiểm** (Trạng Quỳnh): mini game thưởng gấp đôi (rune tăng tốc kéo dài gấp đôi) và phạt gấp đôi (sét lật lâu gấp đôi, mây mưa dài gấp đôi, sóng đẩy lùi xa gấp đôi). Đấu trường cũng vậy: người thắng cướp đà gấp đôi, cả hai trượt thì cùng ăn phạt gấp đôi. Đố mẹo do skill ném thì giữ nguyên.
+- **🐸 Cóc kiện trời** (Cậu Cóc, luật lớn ⚡): một lần, ở thời điểm rút từ seed trong khoảng 40–60% trận, con về chót đổi chỗ với con dẫn đầu. Không gì chặn được. Phím bấm, skill hay trò chơi đều không dời được thời điểm này (`race.toadAt`), nên mọi máy trong phòng đều báo trước 3 giây: "Cậu Cóc sắp kiện trời…".
+
+Hình vẽ 4 linh vật mới nằm ở `lane-art.js` (`DuckLaneArt.gods`), cùng chỗ với 11 linh vật cũ.
+
 ### `chaos-v13`: vòng đảo ngược có cục tăng tốc
 
-Trận mới chạy `chaos-v13`: giống hệt `chaos-v12`, chỉ khác ở **🔄 Vòng đảo ngược**. Vòng này mọi chướng ngại trong làn (kể cả bẫy) là **cục tăng tốc**: dính phải (không né) thì vịt bị đẩy vọt lên 1,3% đường đua trong 1,2 giây (cỡ một lần vấp ở vòng thường). Vì về chót mới được điểm nhất nên ai cũng phải né: vẫn bốn phím như cũ, cục tăng tốc nằm đúng độ cao, chuyển động đúng kiểu như chướng ngại thường và có ánh ⚡ xanh. Vịt không ai lái lại né theo đúng bùa may của nó (75%). Các kì ngộ khác và trận không có kì ngộ chạy y như `chaos-v12`; trận `chaos-v12` vẫn dựng lại bằng engine của nó.
+Trận `chaos-v13`: giống hệt `chaos-v12`, chỉ khác ở **🔄 Vòng đảo ngược**. Vòng này mọi chướng ngại trong làn (kể cả bẫy) là **cục tăng tốc**: dính phải (không né) thì vịt bị đẩy vọt lên 1,3% đường đua trong 1,2 giây (cỡ một lần vấp ở vòng thường). Vì về chót mới được điểm nhất nên ai cũng phải né: vẫn bốn phím như cũ, cục tăng tốc nằm đúng độ cao, chuyển động đúng kiểu như chướng ngại thường và có ánh ⚡ xanh. Vịt không ai lái lại né theo đúng bùa may của nó (75%). Các kì ngộ khác và trận không có kì ngộ chạy y như `chaos-v12`; trận `chaos-v12` vẫn dựng lại bằng engine của nó.
 
 Cùng bản này (phần app, không đổi luật trên sông):
 

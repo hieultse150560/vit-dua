@@ -133,6 +133,8 @@
     // chaos-v12 duel arena ({a} won and {b} lost; a miss: {a} and {b} both).
     'duel:won': ['{a} thắng đấu trường sinh tử, cướp đà của {b}!', 'Đấu trường gọi tên {a}! {b} bị cướp mất một đoạn!', 'Nhanh hơn, chuẩn hơn! {a} hạ gục {b} giữa đấu trường!'],
     'duel:missed': ['Đấu trường không ai thắng! {a} và {b} cùng ăn phạt!', 'Cả {a} lẫn {b} đều trượt, trời phạt cả đôi!'],
+    // chaos-v14 kì ngộ "cóc kiện trời": {a} was last and takes the lead, {b} led and drops to last.
+    'toad:swapped': ['Cậu Cóc kiện trời thành công! {a} từ chót vọt lên đầu, {b} rơi xuống chót!', 'Trời xử rồi! {a} đổi chỗ với {b}, cả sông đảo lộn!'],
     // Race room: an area skill its owner aimed past the leaders ({c} = the ducks it struck).
     aimed: ['{a} chỉ mặt điểm tên, {c} lãnh trọn!', '{a} bỏ qua tốp đầu, nhắm thẳng {c}!', 'Có thù riêng chăng? {a} nhắm đúng {c}!']
   };
@@ -166,7 +168,7 @@
     if (event.type === 'obstacle') return laneLine(event, a);
     if (event.type === 'quiz') return quizLine(event, a);
     // chaos-v9: a riddle settled ({a} answered it, {b} threw it), a toll paid ({a} owns the gate, {b} paid); chaos-v12: a duel ({a} won or played first, {b} the other).
-    if (event.type === 'riddle' || event.type === 'toll' || event.type === 'duel') {
+    if (event.type === 'riddle' || event.type === 'toll' || event.type === 'duel' || event.type === 'toad') {
       const pool = LINES[`${event.type}:${event.outcome}`] || [`${a} ${event.label || ''}`.trim()], b = nameOf(event.type === 'riddle' ? event.byId : event.targetId);
       return pool[hash(`${event.id}|${event.time}`) % pool.length].replaceAll('{a}', a).replaceAll('{b}', b);
     }
