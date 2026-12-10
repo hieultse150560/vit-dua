@@ -154,7 +154,210 @@
     + `<path d="M47 33Q52 29 57 33M63 33Q68 29 73 33" fill="none" stroke="#fbfbf6" stroke-width="3.2" ${L}/><path d="M50 38Q53 40.5 56 38M64 38Q67 40.5 70 38" fill="none" stroke="#3b2a1e" stroke-width="1.6" ${L}/><circle cx="51" cy="44" r="2.6" fill="#f2a08f" opacity=".6"/><circle cx="69" cy="44" r="2.6" fill="#f2a08f" opacity=".6"/><path d="M57 46Q60 48 63 46" fill="none" stroke="#9c6b45" stroke-width="1.2" ${L}/>`
     + `<path d="M45 28L47 14L53 22L60 10L67 22L73 14L75 28Z" fill="url(#hb-gold)" stroke="#b37a12" stroke-width="1.2" ${L}/><circle cx="60" cy="21" r="2.4" fill="#4fd1c5" stroke="#1f7d72" stroke-width=".8"/><path d="M45 28H75" stroke="#b37a12" stroke-width="2" ${L}/>`
     + `<path d="M0 108Q10 98 20 106T40 104T60 108T80 102T100 106T120 100V130H0Z" fill="url(#hb-sea)"/><path d="M0 116Q12 108 24 115T48 113T72 117T96 111T120 114V130H0Z" fill="#2a8fb0" opacity=".85"/><path d="M6 106Q14 101 20 106M44 104Q52 99 60 105M84 102Q92 97 100 104" fill="none" stroke="#f2ffff" stroke-width="2.4" ${L}/></svg>`;
-  const api = Object.freeze({ look, html, defs: DEFS, looks: Object.freeze(Object.keys(ART)), pools: POOLS, god: GOD });
+  // One god per kì ngộ (keyed by the rule's id), drawn like Hà Bá: chibi, soft gradients, a glow behind, a themed strip
+  // at the bottom. Each god prefixes its own ids (kq-, tl-, ...) so several can sit in one page.
+  const godSvg = (defs, body) => `<svg class="god-svg" viewBox="0 0 120 130" width="120" height="130" aria-hidden="true" ${L}><defs>${defs}</defs>${body}</svg>`;
+  const lin = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+  const rad = (id, a, b) => `<radialGradient id="${id}"><stop offset="0" stop-color="${a}" stop-opacity=".95"/><stop offset=".6" stop-color="${b}" stop-opacity=".35"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>`;
+  const aura = (id, cy = 50, r = 52) => `<circle cx="60" cy="${cy}" r="${r}" fill="url(#${id})"/>`;
+  const shape = (d, fill, edge, w = 1.2) => `<path d="${d}" fill="${fill}" stroke="${edge}" stroke-width="${w}"/>`;
+  const line = (d, c, w = 1.2) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+  const limb = (d, c, edge, w = 9) => line(d, edge, w + 2.4) + line(d, c, w);
+  const head = (x, y, r = 16) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f4cfa6" stroke="#9c6b45" stroke-width="1.2"/>`;
+  const hand = (x, y, r = 5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f2c9a0" stroke="#9c6b45"/>`;
+  const eye = (x, y) => `<circle cx="${x}" cy="${y}" r="2.5" fill="#2b1d14"/><circle cx="${x + .8}" cy="${y - .9}" r=".9" fill="#fff"/>`;
+  const shut = (x, y) => line(`M${x - 3} ${y}Q${x} ${y + 2.5} ${x + 3} ${y}`, '#3b2a1e', 1.6);
+  const blush = (x, y, r = 2.6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f2a08f" opacity=".6"/>`;
+  const twinkle = (x, y, s, c = '#fff8c8') => `<path d="M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}Z" fill="${c}"/>`;
+  const coin = (x, y, r = 5.5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#tn-gold)" stroke="#a8700f"/><rect x="${x - r * .3}" y="${y - r * .3}" width="${r * .6}" height="${r * .6}" fill="#b8801a"/>`;
+  const flame = (x, h, y = 116) => shape(`M${x - 6} ${y}C${x - 7} ${y - h * .5} ${x - 2} ${y - h * .6} ${x} ${y - h}C${x + 2} ${y - h * .6} ${x + 7} ${y - h * .5} ${x + 6} ${y}Z`, 'url(#tg-fire)', '#c43a10', .9);
+  const pearl = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f6f3ff" stroke="#8f9cc4" stroke-width="1"/><circle cx="${x - r * .3}" cy="${y - r * .3}" r="${r * .3}" fill="#fff"/>`;
+  // Rùa Thần Kim Quy (runes): the golden turtle rising from the lake, rune crystals and pearls floating around it.
+  const KIM_QUY = godSvg(rad('kq-glow', '#fff6c4', '#ffd96a') + lin('kq-shell', '#ffe680', '#d99a1e') + lin('kq-skin', '#c4e89e', '#78b860') + lin('kq-lake', '#7fd6c8', '#2a8a86') + lin('kq-gem', '#e0fffb', '#38c4d4'),
+    aura('kq-glow', 52)
+    + `<circle cx="24" cy="30" r="12" fill="#fff6c4" opacity=".35"/>` + shape('M24 19L31 30L24 41L17 30Z', 'url(#kq-shell)', '#a8700f', 1) + line('M24 19V41M17 30H31', '#fff8d0', .7)
+    + shape('M58 4L63 12L58 20L53 12Z', 'url(#kq-gem)', '#1f8a9a', 1) + pearl(42, 24, 4.5) + pearl(11, 60, 3.5) + pearl(110, 24, 3.2)
+    + twinkle(36, 42, 3) + twinkle(72, 22, 2.5) + twinkle(100, 10, 3)
+    + shape('M8 96C12 89 21 89 25 95C21 100 12 101 8 96Z', 'url(#kq-skin)', '#3f7a3a')
+    + shape('M16 102C16 72 32 54 54 54C76 54 92 72 92 102Z', 'url(#kq-shell)', '#8a5a12', 1.4)
+    + shape('M54 66L63 71V82L54 87L45 82V71Z', '#fff0a8', '#a8700f') + line('M54 66V55M63 71L76 61M63 82L84 92M45 71L32 61M45 82L24 92M54 87V102', '#a8700f', 1.3)
+    + line('M27 74Q33 63 45 58', '#fff8d0', 2.4) + line('M13 102Q54 109 95 102', '#c98a16', 4)
+    + limb('M80 94C84 82 86 72 88 62', '#a6d886', '#3f7a3a', 11)
+    + shape('M86 86C92 80 98 74 106 66C110 72 104 84 92 92Z', 'url(#kq-skin)', '#3f7a3a')
+    + `<circle cx="88" cy="46" r="15" fill="url(#kq-skin)" stroke="#3f7a3a" stroke-width="1.2"/><circle cx="84" cy="35" r="1.6" fill="#5f9a48" opacity=".6"/><circle cx="91" cy="33.5" r="1.2" fill="#5f9a48" opacity=".6"/>`
+    + eye(82.5, 45) + eye(93.5, 45) + blush(79.5, 51) + blush(96.5, 51) + line('M85 51.5Q88 54 91 51.5', '#3f6b28')
+    + `<path d="M0 102Q15 96 30 102T60 102T90 102T120 102V130H0Z" fill="url(#kq-lake)"/><path d="M0 114Q20 109 40 114T80 114T120 114V130H0Z" fill="#2a8a86" opacity=".7"/>`
+    + line('M4 106Q12 102 20 106M36 108Q46 104 56 108M96 106Q104 102 112 106', '#effff8', 2));
+  // Thiên Lôi (storm): the thunder god in indigo armour, the thunder axe raised, bolts flying, storm clouds below.
+  const THIEN_LOI = godSvg(rad('tl-glow', '#e8ecff', '#8c9cff') + lin('tl-armor', '#5d64cc', '#262a70') + lin('tl-gold', '#ffe680', '#d99a1e') + lin('tl-blade', '#e6ecf8', '#6f7c9c') + lin('tl-cloud', '#727799', '#2c3056'),
+    aura('tl-glow')
+    + shape('M24 6L12 30H20L13 50L33 22H24L31 6Z', '#ffe14d', '#c78a00', 1) + shape('M16 60L10 72H15L11 84L23 68H17L21 60Z', '#ffe14d', '#c78a00', 1)
+    + shape('M32 112C32 86 42 66 60 64C78 66 88 86 88 112Z', 'url(#tl-armor)', '#161a4a', 1.4)
+    + shape('M58 72L54 82H59L56 92L66 79H61L64 72Z', '#ffe14d', '#c78a00', .8) + line('M35 98Q60 105 85 98', '#e9b83a', 4)
+    + `<circle cx="42" cy="73" r="7" fill="url(#tl-gold)" stroke="#a8700f"/><circle cx="78" cy="73" r="7" fill="url(#tl-gold)" stroke="#a8700f"/>`
+    + limb('M44 75C36 82 34 90 37 96', '#3c42a0', '#161a4a') + hand(37, 97)
+    + `<g transform="translate(92 26) rotate(35)">` + line('M0 -4V96', '#5e3816', 5.6) + line('M0 -4V96', '#9a6232', 3.6)
+    + shape('M-1 6L-9 10L-1 15Z', '#7c89a8', '#3a4460', 1) + shape('M1 -4C10 -12 21 -10 24 0C26 8 26 16 24 24C21 32 10 34 1 26Z', 'url(#tl-blade)', '#3a4460') + line('M24 0C26 8 26 16 24 24', '#ffe14d', 2) + '<circle cx="8" cy="11" r="2" fill="#3a4460"/>'
+    + `<rect x="-3.5" y="-5" width="7" height="9" rx="2" fill="url(#tl-gold)" stroke="#a8700f"/></g>`
+    + limb('M78 75C82 66 80 56 77 50', '#3c42a0', '#161a4a') + hand(77, 48)
+    + shape('M46 36L33 30L39 41L31 48L46 48Z', '#262a62', '#121640', 1) + shape('M74 36L87 30L81 41L89 48L74 48Z', '#262a62', '#121640', 1)
+    + head(60, 42) + shape('M43 38C43 24 51 19 60 19C69 19 77 24 77 38Z', 'url(#tl-armor)', '#161a4a') + line('M42 37.5H78', '#e9b83a', 3.4)
+    + shape('M63 3L54 17H60L56 28L70 12H63L67 3Z', '#ffe14d', '#c78a00', 1)
+    + line('M49 40L56 42.5M71 40L64 42.5', '#2b1d14', 2) + eye(53.5, 46) + eye(66.5, 46) + blush(50, 51) + blush(70, 51)
+    + line('M55 52Q60 55 65 52', '#9c6b45') + shape('M57.4 53.1L58.2 55.4L59.2 53.5Z', '#fff', '#9c6b45', .6)
+    + shape('M0 130V106C5 99 15 99 20 105C24 95 38 95 42 103C47 94 60 94 64 102C69 94 82 94 86 102C91 96 104 96 108 104C112 100 118 101 120 104V130Z', 'url(#tl-cloud)', '#1d2148')
+    + line('M8 104Q14 100 20 104M44 101Q52 96 60 101M88 101Q96 97 104 102', '#9aa0c8', 1.6) + shape('M30 112L26 120H29L26 128L34 117H30L33 112Z', '#ffe14d', '#c78a00', .8));
+  // Ông Bụt (comeback): the kind old hermit, long white beard, gnarled staff with a gourd, a lucky clover glowing in hand.
+  const CLOVER = 'M0 0C-5 -3 -5 -8 -2 -8C-1 -8 0 -7 0 -6C0 -7 1 -8 2 -8C5 -8 5 -3 0 0Z';
+  const ONG_BUT = godSvg(rad('bt-glow', '#fffbe8', '#ffe8a8') + lin('bt-robe', '#d0944f', '#8a5426') + lin('bt-mist', '#ffffff', '#cde4e8') + rad('bt-luck', '#f4ffb0', '#b8f070'),
+    aura('bt-glow') + `<circle cx="60" cy="38" r="25" fill="#fff6d0" fill-opacity=".35" stroke="#ffe9a0" stroke-width="2.6"/>`
+    + limb('M24 112C21 92 26 72 22 52C20 42 22 32 29 27C34 24 37 29 33 32C30 34 31 39 33 42', '#9a6232', '#5e3814', 3.6)
+    + line('M22 42L28 46', '#8a5a1e', 1) + `<circle cx="29" cy="49" r="3.4" fill="#e3a64a" stroke="#8a5a1e"/><circle cx="29" cy="56" r="4.8" fill="#e3a64a" stroke="#8a5a1e"/>`
+    + shape('M28 112C30 86 40 66 60 64C80 66 90 86 92 112Z', 'url(#bt-robe)', '#5e3814', 1.4) + line('M50 65L60 82L70 65', '#f3e3c0', 2.4)
+    + limb('M44 74C36 76 30 74 25 71', '#b97a3e', '#5e3814') + hand(24, 70)
+    + limb('M76 74C84 74 90 68 92 60', '#b97a3e', '#5e3814') + `<circle cx="94" cy="44" r="14" fill="url(#bt-luck)"/>` + line('M93 57Q94 52 94 44', '#2f8a3a', 1.4)
+    + `<g transform="translate(94 43)" fill="#5fcf5a" stroke="#2f8a3a" stroke-width=".8">${[45, 135, 225, 315].map(a => `<path d="${CLOVER}" transform="rotate(${a})"/>`).join('')}</g>` + hand(92, 58)
+    + twinkle(106, 34, 2.6) + twinkle(84, 30, 2)
+    + head(60, 38) + `<ellipse cx="54" cy="28" rx="5" ry="2.8" fill="#fff" opacity=".45" transform="rotate(-20 54 28)"/>`
+    + shape('M47 30C41 29 38 35 41 39C37 42 40 48 45 46Z', '#fbfbf6', '#c9c6b8', 1.1) + shape('M73 30C79 29 82 35 79 39C83 42 80 48 75 46Z', '#fbfbf6', '#c9c6b8', 1.1)
+    + shape('M45 42C42 62 48 88 57 106C59 102 61 102 63 106C72 88 78 62 75 42C70 50 66 52 60 52C54 52 50 50 45 42Z', '#fbfbf6', '#c9c6b8', 1.1)
+    + line('M53 62Q60 68 67 62M55 74Q60 80 65 74M57 86Q60 91 63 86', '#dcd9cc', 1)
+    + limb('M57 32Q52 30 47 34Q45 37 46 40M63 32Q68 30 73 34Q75 37 74 40', '#fbfbf6', '#c9c6b8', 2.4)
+    + shut(53, 37.5) + shut(67, 37.5) + `<circle cx="60" cy="42.5" r="2.2" fill="#eab48a"/>` + blush(49, 43) + blush(71, 43)
+    + line('M57 50Q60 52 63 50', '#9c6b45') + limb('M60 47C56 45.5 51 47 48 52M60 47C64 45.5 69 47 72 52', '#fbfbf6', '#c9c6b8', 3)
+    + shape('M0 130V110C7 102 17 103 22 109C27 100 41 100 46 107C52 99 66 99 71 107C77 100 90 101 95 108C101 102 113 103 120 109V130Z', 'url(#bt-mist)', '#a9c9cf', 1.1)
+    + line('M6 118H26M40 122H70M86 117H112', '#fff', 1.6));
+  // Thủy Tinh (dense): the young water god, wave crown, pushing a flood wave that carries a log and a rock; a carp leaps.
+  const THUY_TINH = godSvg(rad('ty-glow', '#e8fbff', '#7fdcff') + lin('ty-robe', '#f2fbff', '#79bfe8') + lin('ty-wave', '#a6ecff', '#1f78c0') + lin('ty-deep', '#46aee6', '#12528f') + lin('ty-crown', '#e6fbff', '#4fb4e8'),
+    aura('ty-glow')
+    + shape('M0 110V58C0 32 18 16 38 18C50 19 57 28 53 37C49 44 40 41 42 34C35 36 33 47 40 55C30 68 27 88 31 110Z', 'url(#ty-wave)', '#0f4f8a', 1.3)
+    + line('M3 50C8 31 22 21 38 21C48 22 54 29 51 35', '#fff', 2.6) + line('M8 70C10 64 14 60 18 58M12 90C14 84 18 80 22 78', '#d8f6ff', 1.6)
+    + `<g transform="rotate(-28 22 26)"><rect x="9" y="22" width="26" height="8" rx="4" fill="#a86a32" stroke="#5e3a18"/><ellipse cx="33" cy="26" rx="2.4" ry="4" fill="#e0b070" stroke="#5e3a18" stroke-width=".8"/></g>`
+    + shape('M16 48C15 42 21 39 26 41C31 42 32 49 28 52C23 54 17 53 16 48Z', '#a3abb5', '#4d5560', 1) + `<circle cx="46" cy="13" r="1.8" fill="#fff"/><circle cx="53" cy="19" r="1.3" fill="#fff"/>`
+    + `<path d="M88 104Q94 80 102 68" ${TRAIL}/>`
+    + `<g transform="translate(106 60) rotate(-60)">${shape('M-9 0C-4 -6 6 -6 10 0C6 6 -4 6 -9 0Z', '#ffb347', '#b5641a', 1)}${shape('M-8 0L-15 -5L-13 0L-15 5Z', '#ff8a3d', '#b5641a', .9)}<circle cx="5" cy="-1.4" r="1.2" fill="#2b1d14"/></g>`
+    + shape('M46 112C48 88 57 68 72 66C87 68 96 88 98 112Z', 'url(#ty-robe)', '#2a6a9a', 1.4) + line('M64 67L72 80L80 67', '#3a8fd0', 2.2)
+    + limb('M61 75C53 66 47 58 44 50', '#dff2ff', '#2a6a9a') + hand(43, 48) + limb('M84 76C90 81 93 86 95 91', '#dff2ff', '#2a6a9a') + hand(95, 92)
+    + shape('M57 40C55 52 58 60 62 64L66 54Z', '#22303f', '#0f1620', 1) + shape('M87 40C89 52 86 60 82 64L78 54Z', '#22303f', '#0f1620', 1)
+    + head(72, 42, 15) + shape('M57 41C56 28 63 24 72 24C81 24 88 28 87 41C84 34 78 31 72 32C66 31 60 34 57 41Z', '#22303f', '#0f1620', 1)
+    + shape('M57 30C55 22 60 16 64 21C63 13 70 9 73 16C75 10 83 11 82 19C86 16 89 23 87 30Z', 'url(#ty-crown)', '#1f6aa8', 1.1)
+    + line('M61 23Q61 20 63.5 20.5M70 16Q71 13 73 14M79 18Q80 15.5 82 16.5', '#fff') + `<circle cx="72" cy="27" r="2.2" fill="#f6f3ff" stroke="#6b8fc4" stroke-width=".8"/>`
+    + line('M63 39.5Q66 38 69 39.5M75 39.5Q78 38 81 39.5', '#22303f', 1.4) + eye(66.5, 44) + eye(77.5, 44) + blush(63.5, 49) + blush(80.5, 49) + line('M69 50Q72 52.5 75 50', '#9c6b45')
+    + shape('M0 106C8 94 20 94 26 103C32 92 46 92 52 103C58 92 72 92 78 103C84 92 98 92 104 103C108 97 116 96 120 100V130H0Z', 'url(#ty-deep)', '#0d3f70')
+    + line('M6 100C10 95 16 95 20 99M32 98C36 93 42 93 46 97M58 98C62 93 68 93 72 97M84 98C88 93 94 93 98 97', '#f2ffff', 2.2)
+    + `<path d="M0 118Q15 112 30 118T60 118T90 118T120 118V130H0Z" fill="#12528f"/>`);
+  // Chú Cuội (games): the village boy with his tuft of hair under the banyan, a star lantern up, the full moon behind.
+  const CHU_CUOI = godSvg('<radialGradient id="cc-moon" cx=".42" cy=".4"><stop offset="0" stop-color="#fffdf0"/><stop offset=".75" stop-color="#ffeaa0"/><stop offset="1" stop-color="#f6d070"/></radialGradient>'
+    + rad('cc-glow', '#fff6c4', '#ffe9a0') + lin('cc-tree', '#62b45e', '#2c6a3a') + lin('cc-shirt', '#b97a45', '#7a4a24') + lin('cc-grass', '#3c7a4c', '#173f30') + rad('cc-lamp', '#fff6a0', '#ffb030'),
+    aura('cc-glow', 48, 56) + `<circle cx="60" cy="48" r="42" fill="url(#cc-moon)"/>`
+    + `<g fill="#f0cf78" opacity=".45"><circle cx="44" cy="28" r="5"/><circle cx="86" cy="58" r="6"/><circle cx="72" cy="20" r="3"/></g>` + twinkle(8, 14, 3) + twinkle(112, 70, 2.6) + twinkle(14, 84, 2.2)
+    + shape('M16 110C19 96 19 78 21 62H29C29 78 31 96 36 110Z', '#8a5a32', '#4e3018', 1.1) + line('M12 60V80M18 62V88M32 62V84M38 60V74', '#6b4426', 1)
+    + shape('M3 60C-1 48 8 39 17 42C19 30 35 28 40 37C48 35 53 45 47 51C51 59 43 66 35 62C29 68 15 68 10 63C6 65 2 63 3 60Z', 'url(#cc-tree)', '#1f4a2a') + line('M10 50Q14 46 19 47M27 39Q31 36 36 38', '#9fdc8a', 1.4)
+    + shape('M54 112C55 94 61 82 72 80C83 82 89 94 90 112Z', 'url(#cc-shirt)', '#4e2e14', 1.3) + `<circle cx="72" cy="92" r="1.3" fill="#f3e3c0"/><circle cx="72" cy="100" r="1.3" fill="#f3e3c0"/>`
+    + limb('M62 86C58 92 56 98 57 103', '#a8693a', '#4e2e14', 7.5) + hand(57, 104, 4.5)
+    + `<circle cx="100" cy="24" r="17" fill="url(#cc-lamp)"/>` + line('M95 74L100 33', '#8a5a32', 2.2)
+    + shape('M100 11L103.2 19.6L112.4 20L105.2 25.7L107.6 34.5L100 29.5L92.4 34.5L94.8 25.7L87.6 20L96.8 19.6Z', '#ff5a3c', '#a8261a', 1.1)
+    + `<circle cx="100" cy="24" r="3.6" fill="#ffe14d"/>` + line('M92.4 34.5L90.5 40M107.6 34.5L109.5 40', '#ff5a3c', 1.2)
+    + limb('M82 86C90 84 94 80 95 75', '#a8693a', '#4e2e14', 7.5) + hand(95, 74, 4.5)
+    + `<circle cx="55" cy="61" r="3.4" fill="#f4cfa6" stroke="#9c6b45"/><circle cx="89" cy="61" r="3.4" fill="#f4cfa6" stroke="#9c6b45"/>` + head(72, 60, 17)
+    + shape('M68 44C64 38 69 34 73 38C75 33 82 36 78 43Z', '#2b1d14', '#120c08', 1) + eye(66, 60) + eye(78, 60) + blush(62.5, 65.5) + blush(81.5, 65.5)
+    + shape('M67 66Q72 72 77 66Z', '#c0473a', '#7a3a24', 1)
+    + shape('M0 112C20 106 40 110 60 108C80 106 100 110 120 106V130H0Z', 'url(#cc-grass)', '#0f2e22', 1.1)
+    + line('M8 110L6 104M12 110L14 103M46 109L44 103M50 109L52 102M100 108L98 102M106 108L108 101', '#5fae5a', 1.4) + `<circle cx="40" cy="98" r="1.4" fill="#fff6a0"/><circle cx="112" cy="96" r="1.2" fill="#fff6a0"/>`);
+  // Tề Thiên Đại Thánh (reverse): the monkey king tilted on his cloud, winking, staff across, a hand over his brow;
+  // flip arrows around him (the ranking turns over).
+  const TE_THIEN = godSvg(rad('wk-glow', '#fff1d6', '#ffb35a') + lin('wk-fur', '#cf9050', '#8a5426') + lin('wk-armor', '#ef5a40', '#a3201c') + lin('wk-cloud', '#ffffff', '#ffd9e8'),
+    aura('wk-glow')
+    + line('M90 14A44 44 0 0 1 112 46M18 112A44 44 0 0 1 8 74', '#fff', 1.8) + line('M106 44L112 47L114 40M14 76L8 73L5 80', '#fff', 1.8)
+    + shape('M0 130V110C6 104 14 104 18 110C22 102 34 102 38 109C44 103 54 104 56 110C62 104 72 104 76 110C82 103 94 103 98 110C104 105 114 105 120 110V130Z', 'url(#wk-cloud)', '#d98aa8', 1.1)
+    + `<g transform="rotate(-22 60 72)">`
+    + shape('M28 100C21 100 20 91 27 89C27 81 38 79 42 85C46 77 58 77 62 85C66 79 78 79 80 87C88 85 93 94 86 98C84 104 33 104 28 100Z', 'url(#wk-cloud)', '#d98aa8')
+    + line('M34 93Q38 89 42 93Q40 96 38 94M66 91Q70 87 74 91Q72 94 70 92', '#e7a3bd')
+    + limb('M70 92C88 96 98 84 92 76C88 71 82 76 86 80', '#b5753e', '#5e3416', 3.4)
+    + shape('M44 92C40 94 38 99 42 101H54C56 98 54 94 50 92Z', '#3a2a22', '#1a120e', 1) + shape('M76 92C80 94 82 99 78 101H66C64 98 66 94 70 92Z', '#3a2a22', '#1a120e', 1)
+    + shape('M45 94C44 80 50 70 60 68C70 70 76 80 75 94Z', 'url(#wk-armor)', '#7a1410', 1.3) + line('M50 78Q55 81 60 78Q65 81 70 78M49 85Q54.5 88 60 85Q65.5 88 71 85', '#ffd24a', 1.3) + line('M46 92H74', '#ffd24a', 3)
+    + line('M10 82H110', '#8a5a0e', 5.4) + line('M10 82H110', '#ffd24a', 3.6) + `<rect x="7" y="78.5" width="9" height="7" rx="2" fill="#e8463a" stroke="#8a1e14" stroke-width=".9"/><rect x="104" y="78.5" width="9" height="7" rx="2" fill="#e8463a" stroke="#8a1e14" stroke-width=".9"/>`
+    + limb('M49 74C45 76 42 79 41 82', '#b5753e', '#5e3416', 7) + `<circle cx="41" cy="82" r="4.6" fill="#f6d1a8" stroke="#8a5426"/>`
+    + line('M54 33C48 18 38 10 26 10M66 33C72 18 82 10 94 10', '#e8463a', 2)
+    + `<circle cx="43" cy="48" r="5.5" fill="#f6d1a8" stroke="#8a5426" stroke-width="1.1"/><circle cx="77" cy="48" r="5.5" fill="#f6d1a8" stroke="#8a5426" stroke-width="1.1"/>`
+    + `<circle cx="60" cy="46" r="16" fill="url(#wk-fur)" stroke="#5e3416" stroke-width="1.2"/>` + shape('M55 31L58 25L60 30L63 25L65 31Z', '#b5753e', '#5e3416', 1)
+    + shape('M60 62C49 62 45 55 46 48C47 42 53 40 57 44Q60 46 63 44C67 40 73 42 74 48C75 55 71 62 60 62Z', '#f6d1a8', '#a8703e', 1)
+    + line('M44 40Q60 34 76 40', '#8a5a0e', 4.6) + line('M44 40Q60 34 76 40', '#ffd24a', 3)
+    + line('M51 50Q54 47.5 57 50', '#3b2a1e', 1.6) + eye(66, 49.5) + `<circle cx="58.6" cy="52" r=".7" fill="#7a3a24"/><circle cx="61.4" cy="52" r=".7" fill="#7a3a24"/>`
+    + shape('M53 54.5Q60 61 67 54.5Z', '#c0473a', '#7a3a24', 1) + `<path d="M58 57.6Q60 56.4 62 57.6Q60 59.6 58 57.6Z" fill="#ff8a8a"/>`
+    + limb('M71 74C78 68 80 56 76 44', '#b5753e', '#5e3416', 7) + `<ellipse cx="71" cy="40" rx="7" ry="3.4" fill="#f6d1a8" stroke="#8a5426" transform="rotate(-12 71 40)"/></g>`);
+  // Thần Tài (points2): the jolly god of wealth, red robe, winged official hat, a gold ingot, coins around and below.
+  const THAN_TAI = godSvg(rad('tn-glow', '#fff6c4', '#ffcf4a') + lin('tn-robe', '#ef4a3c', '#a81e1e') + lin('tn-gold', '#ffe680', '#d99a1e') + lin('tn-hat', '#3d3d50', '#14141e'),
+    aura('tn-glow') + coin(14, 40) + coin(106, 44, 5) + coin(10, 76, 4.5) + coin(110, 80, 4.5) + twinkle(24, 58, 2.6) + twinkle(98, 60, 2.6)
+    + shape('M26 112C25 86 38 66 60 64C82 66 95 86 94 112Z', 'url(#tn-robe)', '#6e1010', 1.4) + line('M50 65L60 79L70 65', '#ffd24a', 3)
+    + line('M30 100Q60 108 90 100', '#ffd24a', 3.6) + `<circle cx="60" cy="104" r="2.6" fill="#4fd1a5" stroke="#1f7d62" stroke-width=".7"/>`
+    + limb('M39 74C33 82 36 88 46 88', '#d43a2e', '#6e1010', 10) + limb('M81 74C87 82 84 88 74 88', '#d43a2e', '#6e1010', 10)
+    + shape('M53 82C53 72 67 72 67 82Z', 'url(#tn-gold)', '#9a6410', 1.1)
+    + shape('M40 82C42 92 50 96 60 96C70 96 78 92 80 82C74 85 68 84 64 81C61 79 59 79 56 81C52 84 46 85 40 82Z', 'url(#tn-gold)', '#9a6410') + line('M45 87Q52 91 60 91', '#fff8d0', 1.4)
+    + hand(44, 88) + hand(76, 88) + twinkle(84, 74, 3)
+    + line('M45 27L22 21M75 27L98 21', '#14141e', 2)
+    + `<ellipse cx="17" cy="20" rx="7.5" ry="4.4" transform="rotate(-10 17 20)" fill="url(#tn-hat)" stroke="#d9a62a"/><ellipse cx="103" cy="20" rx="7.5" ry="4.4" transform="rotate(10 103 20)" fill="url(#tn-hat)" stroke="#d9a62a"/>`
+    + head(60, 41, 17) + shape('M49 20C49 9 71 9 71 20Z', 'url(#tn-hat)', '#0a0a10', 1.1) + shape('M43 34C42 21 50 16 60 16C70 16 78 21 77 34Z', 'url(#tn-hat)', '#0a0a10')
+    + line('M43 32H77', '#ffd24a', 3) + `<circle cx="60" cy="31.5" r="2.6" fill="#e8463a" stroke="#8a1e14" stroke-width=".7"/>`
+    + shut(53, 41) + shut(67, 41) + blush(48.5, 47, 3.2) + blush(71.5, 47, 3.2)
+    + line('M60 49.5C56 47.5 52 49 49.5 47M60 49.5C64 47.5 68 49 70.5 47', '#1e1a1a', 1.6) + shape('M56 51Q60 56 64 51Z', '#c0473a', '#7a3a24', .9) + shape('M58.5 57Q60 62 61.5 57Z', '#1e1a1a', '#1e1a1a', .8)
+    + shape('M0 130V114C8 108 16 110 24 106C36 101 48 105 60 103C72 101 84 105 96 103C106 104 114 109 120 112V130Z', 'url(#tn-gold)', '#9a6410')
+    + [[10, 116], [24, 111], [40, 108], [56, 107], [72, 107], [88, 108], [104, 110], [18, 122], [34, 119], [50, 118], [66, 118], [82, 119], [98, 120], [112, 118]]
+      .reduce((g, [x, y]) => `${g}<ellipse cx="${x}" cy="${y}" rx="6" ry="2.4"/>`, '<g fill="#ffe680" stroke="#b8801a" stroke-width=".9">') + '</g>' + coin(30, 103, 5) + coin(92, 102, 5));
+  // Thánh Gióng (duel2): the boy hero in iron armour and helmet, the burning bamboo raised, flames at his feet.
+  const THANH_GIONG = godSvg(rad('tg-glow', '#fff0c4', '#ff8a3a') + lin('tg-iron', '#aab4c4', '#4a5262') + lin('tg-fire', '#ff5a1a', '#ffd84d') + lin('tg-ground', '#5a3020', '#24140e'),
+    aura('tg-glow')
+    + limb('M84 112L16 24', '#86c454', '#3f6b28', 3.8) + line('M69.4 98L74.2 94.4M57.2 82.2L62 78.6M44.9 66.3L49.7 62.7M32.7 50.5L37.5 46.9M20.5 34.7L25.3 31.1', '#3f6b28', 1.4)
+    + shape('M14 2C22 10 28 16 24 28C22 34 12 36 8 30C2 24 6 14 10 10C10 16 13 18 14 14C15 10 14 6 14 2Z', 'url(#tg-fire)', '#c43a10', 1)
+    + `<path d="M15 14C19 18 21 22 19 28C17 31 12 31 11 28C9 24 12 20 13 18C13 21 15 21 15 18Z" fill="#ffe680"/><g fill="#ffd84d"><circle cx="29" cy="11" r="1.4"/><circle cx="5" cy="40" r="1.2"/><circle cx="33" cy="24" r="1"/></g>`
+    + shape('M32 112C32 86 42 66 60 64C78 66 88 86 88 112Z', 'url(#tg-iron)', '#2a303a', 1.4) + line('M37 86Q60 92 83 86M35 100Q60 106 85 100', '#3a414d')
+    + line('M36 93Q60 99 84 93', '#d8322a', 3.2) + `<circle cx="60" cy="77" r="6" fill="#d6dde8" stroke="#3a414d" stroke-width="1.1"/><circle cx="58" cy="75" r="1.8" fill="#fff"/>`
+    + shape('M34 78C34 70 40 66 48 68C48 74 42 78 34 78Z', 'url(#tg-iron)', '#2a303a', 1) + shape('M86 78C86 70 80 66 72 68C72 74 78 78 86 78Z', 'url(#tg-iron)', '#2a303a', 1)
+    + limb('M44 72C37 64 33 54 32 46', '#7c8697', '#2a303a') + hand(31.5, 44) + limb('M76 72C84 78 87 86 85 93', '#7c8697', '#2a303a') + hand(85, 94)
+    + head(60, 42, 15) + shape('M44 38C42 44 43 50 46 52L48 40Z', 'url(#tg-iron)', '#2a303a', 1) + shape('M76 38C78 44 77 50 74 52L72 40Z', 'url(#tg-iron)', '#2a303a', 1)
+    + shape('M44 40C43 25 51 20 60 20C69 20 77 25 76 40Z', 'url(#tg-iron)', '#2a303a') + line('M43 38.5H77', '#3a414d', 3)
+    + line('M60 20V14', '#3a414d', 2) + shape('M60 14C57 8 61 2 68 1C64 6 66 10 71 10C65 13 63 15 60 14Z', '#e8463a', '#8a1e14', 1)
+    + line('M50 41.5L56.5 43.5M70 41.5L63.5 43.5', '#2b1d14', 1.9) + eye(53.5, 46.5) + eye(66.5, 46.5) + blush(50.5, 51) + blush(69.5, 51) + line('M56.5 52.5Q60 54 63.5 52.5', '#9c6b45', 1.4)
+    + shape('M0 112C20 107 40 111 60 109C80 107 100 111 120 108V130H0Z', 'url(#tg-ground)', '#1a0e08', 1.1)
+    + flame(7, 16) + flame(21, 11) + flame(38, 9, 118) + flame(82, 9, 118) + flame(99, 12) + flame(113, 17)
+    + `<g fill="#ffb347"><circle cx="14" cy="96" r="1.2"/><circle cx="106" cy="92" r="1.4"/><circle cx="60" cy="122" r="1"/></g>`);
+  // Ngọc Hoàng (noskill): the Jade Emperor in imperial yellow, flat crown with bead strings, black beard, a sealed decree.
+  const BEADS = 'M32 18V36M38 18V38M44 18V34M76 18V34M82 18V38M88 18V36';
+  const NGOC_HOANG = godSvg(rad('nh-glow', '#fffbe0', '#ffd84a') + lin('nh-robe', '#ffe066', '#e2a21e') + lin('nh-cloud', '#fff6cc', '#e9b84a'),
+    aura('nh-glow')
+    + shape('M28 112C30 84 40 64 60 62C80 64 90 84 92 112Z', 'url(#nh-robe)', '#9a6a10', 1.4) + line('M50 63L60 77L70 63', '#c8322a', 3) + line('M60 77V112', '#c8322a', 2)
+    + limb('M43 70C33 76 28 84 28 92', '#f2c040', '#9a6a10', 10) + limb('M77 70C87 76 92 84 92 92', '#f2c040', '#9a6a10', 10)
+    + shape('M30 83H90V101H30Z', '#fff7e0', '#c8a86a', 1) + line('M37 88H70M37 92H66M37 96H62', '#d8c08a')
+    + `<rect x="74" y="88" width="9" height="9" rx="1.2" fill="#d8322a" stroke="#8a1e14" stroke-width=".8"/>` + '<circle cx="78.5" cy="92.5" r="2.2" fill="none" stroke="#ffd8c8" stroke-width=".8"/>'
+    + `<rect x="25" y="80" width="7" height="24" rx="3.5" fill="#a83a22" stroke="#5e1a0e"/><rect x="88" y="80" width="7" height="24" rx="3.5" fill="#a83a22" stroke="#5e1a0e"/>`
+    + hand(28.5, 92) + hand(91.5, 92)
+    + head(60, 38) + shape('M44 36C44 28 50 24 60 24C70 24 76 28 76 36C72 32 66 31 60 31C54 31 48 32 44 36Z', '#1e1a1a', '#0a0808', 1)
+    + shape('M47 30C47 22 52 18 60 18C68 18 73 22 73 30Z', '#ffd24a', '#9a6a10', 1.1) + line('M46 29.5H74', '#c8322a', 2.4)
+    + line(BEADS, '#b37a12', .6) + `<path d="${BEADS}" fill="none" stroke="#e8463a" stroke-width="2.6" stroke-dasharray="0 4" stroke-linecap="round"/><path d="${BEADS}" fill="none" stroke="#4fd1a5" stroke-width="2.6" stroke-dasharray="0 8" stroke-dashoffset="-4" stroke-linecap="round"/>`
+    + shape('M27 11H93L89 17H31Z', '#1e1a1a', '#d9a62a', 1.1) + `<circle cx="60" cy="24.5" r="2" fill="#4fd1a5" stroke="#1f7d62" stroke-width=".6"/>`
+    + line('M49 35.5Q53 34 57 35.5M63 35.5Q67 34 71 35.5', '#1e1a1a', 1.6) + eye(53.5, 40) + eye(66.5, 40) + blush(50, 45) + blush(70, 45)
+    + shape('M60 46.5C56 45 51 46.5 48.5 50C52 48.5 56 48.5 60 48.5C64 48.5 68 48.5 71.5 50C69 46.5 64 45 60 46.5Z', '#1e1a1a', '#1e1a1a', .6)
+    + shape('M55 51C55 58 57.5 64 60 68C62.5 64 65 58 65 51C63 52.5 57 52.5 55 51Z', '#1e1a1a', '#1e1a1a', .6)
+    + shape('M0 130V110C6 103 16 103 20 109C25 100 38 100 42 107C48 99 60 99 64 106C69 99 82 100 86 107C92 101 104 101 108 108C112 104 118 105 120 107V130Z', 'url(#nh-cloud)', '#b8801a')
+    + line('M12 112Q16 107 20 111Q18 114 16 112M50 108Q54 103 58 107Q56 110 54 108M92 110Q96 105 100 109Q98 112 96 110', '#fff8d8', 1.4));
+  // Sơn Tinh (thriller): the mountain god, crown of peaks, lifting a mossy boulder overhead, rocky peaks below.
+  const SON_TINH = godSvg(rad('st-glow', '#f2ffd8', '#a6dc6a') + lin('st-armor', '#72b056', '#2f6a34') + lin('st-rock', '#bdb09c', '#6f6252') + lin('st-mtn', '#86a674', '#3d5a3a') + lin('st-peak', '#a8d07a', '#4f7a3a'),
+    aura('st-glow', 56)
+    + shape('M32 112C32 90 42 74 60 72C78 74 88 90 88 112Z', 'url(#st-armor)', '#1f4a24', 1.4)
+    + line('M44 88Q48 92 52 88Q56 92 60 88Q64 92 68 88Q72 92 76 88', '#a8d07a') + line('M35 99Q60 105 85 99', '#7a4a24', 4)
+    + `<rect x="56" y="98" width="8" height="6" rx="1.5" fill="#d9a62a" stroke="#7a5212"/>`
+    + limb('M44 80C37 66 35 48 36 34', '#5c9a46', '#1f4a24') + limb('M76 80C83 66 85 48 84 34', '#5c9a46', '#1f4a24')
+    + shape('M34 84C34 76 40 72 48 74C48 80 42 84 34 84Z', '#8a5a32', '#4e3018', 1) + shape('M86 84C86 76 80 72 72 74C72 80 78 84 86 84Z', '#8a5a32', '#4e3018', 1)
+    + shape('M28 22C25 11 37 3 52 4C64 1 82 4 90 11C97 18 93 28 82 30C68 33 45 33 34 30C30 28 28 25 28 22Z', 'url(#st-rock)', '#4a3f33', 1.4)
+    + line('M50 7L54 15L50 21M74 9L70 17L74 23M38 19L44 23', '#5a4d3e') + shape('M34 12C38 7 46 6 49 10C45 13 39 14 34 12Z', '#7fb85a', '#3f6b28', .8) + line('M58 7Q68 6 76 9', '#e8e0d0', 1.6)
+    + hand(36, 30) + hand(84, 30)
+    + head(60, 58, 15) + shape('M45 56C44 46 51 42 60 42C69 42 76 46 75 56C72 50 66 49 60 49C54 49 48 50 45 56Z', '#2b1d14', '#120c08', 1)
+    + shape('M45 50L50 38L54 44L60 33L66 44L70 38L75 50Z', 'url(#st-peak)', '#2f5a2a', 1.1) + `<path d="M57.8 37L60 33L62.2 37L60 36ZM48.6 41.5L50 38L51.4 41.5ZM68.6 41.5L70 38L71.4 41.5Z" fill="#fff"/>` + line('M45 50H75', '#7a4a24', 2.6)
+    + line('M50 54Q53.5 52 57 54M63 54Q66.5 52 70 54', '#2b1d14', 1.8) + eye(53.5, 58.5) + eye(66.5, 58.5) + blush(50, 63.5) + blush(70, 63.5) + shape('M55 64Q60 69 65 64Z', '#fff', '#7a3a24', 1)
+    + shape('M0 130V108L10 100L20 106L34 92L48 106L58 100L68 108L84 94L98 106L108 99L120 106V130Z', 'url(#st-mtn)', '#2a4426')
+    + `<path d="M30 96L34 92L38 96L35 95ZM80 98L84 94L88 98L85 97Z" fill="#f4fbff"/><g fill="#8a8072" stroke="#4a3f33" stroke-width=".8"><ellipse cx="22" cy="120" rx="5" ry="3"/><ellipse cx="94" cy="122" rx="6" ry="3.4"/><ellipse cx="60" cy="118" rx="3.6" ry="2.4"/></g>`);
+  const GODS = Object.freeze({ chaos: GOD, runes: KIM_QUY, storm: THIEN_LOI, comeback: ONG_BUT, dense: THUY_TINH, games: CHU_CUOI, reverse: TE_THIEN, points2: THAN_TAI, duel2: THANH_GIONG, noskill: NGOC_HOANG, thriller: SON_TINH });
+  const api = Object.freeze({ look, html, defs: DEFS, looks: Object.freeze(Object.keys(ART)), pools: POOLS, god: GOD, gods: GODS });
   root.DuckLaneArt = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
