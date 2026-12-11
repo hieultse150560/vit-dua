@@ -144,12 +144,25 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v15`: người lái có lợi hơn người vắng, kì ngộ giấu tới lúc vào trận
+
+Trận mới chạy `chaos-v15`: giống hệt `chaos-v14`, chỉ khác ở vịt không ai điều khiển. Nó qua chướng ngại trong làn (và ăn rune), đoán trúng câu đố, đạt mini game và đấu trường với **50%** (từ `chaos-v9` là 75%; `tuning.lane.luck` và `tuning.quiz.luck`). Ở vòng đảo ngược, mini game của nó vẫn tính ngược như cũ, nên cũng là 50%. Vịt có người lái chạy y như `chaos-v14`.
+
+Mô phỏng trên 73 đội hình thật của Mùa giải 2 (mỗi đội hình 5 lần; vịt có người lái né trúng 78% và đạt 70% game như người chơi thật):
+
+| Vịt không người lái | Hạng trung bình (0 nhất, 1 chót): có người lái / không | Rơi vào 2 hạng chót: có người lái / không |
+|---|---|---|
+| 75% (`chaos-v14`) | 0,506 / 0,496 | 29,7% / 28,7% |
+| 50% (`chaos-v15`) | 0,474 / 0,517 | 25,9% / 31,1% |
+
+Cùng bản này, **kì ngộ của vòng là bí mật cho tới lúc xuất phát**: lúc chọn vịt không còn dòng kì ngộ, Bảng kỹ năng không đánh dấu kì ngộ của vòng, thẻ vịt không hiện làn nước xiết. Vị thần công bố kì ngộ ở 6 giây đầu trận như cũ. Vì vậy ngôi sao hy vọng được bật "mù": trúng vòng **⭐ Nhân đôi điểm** thì điểm của người bật sao thành **x4** (kết quả ghi ⭐×4). Nhân đôi điểm vẫn không ra ở vòng cuối của ngày, nơi mọi ngôi sao còn lại bị bắt buộc dùng.
+
 ### `chaos-v14`: bốn kì ngộ mới
 
-Trận mới chạy `chaos-v14`: giống hệt `chaos-v13` (11 kì ngộ cũ và trận không có kì ngộ chạy y như cũ), thêm 4 kì ngộ. Các con số nằm ở `RULE_TWEAKS` trong engine:
+Trận `chaos-v14`: giống hệt `chaos-v13` (11 kì ngộ cũ và trận không có kì ngộ chạy y như cũ), thêm 4 kì ngộ. Các con số nằm ở `RULE_TWEAKS` trong engine:
 
 - **🌬️ Gió lùa** (Thần Gió): vịt nào bám trong vòng 3% đường đua sau đuôi một con khác thì nhanh thêm 10%. Con dẫn đầu không được gió, nên cả đàn bơi sát nhau hơn: ở 60% chặng, trung bình 76% đàn nằm trong 5% đường đua sau con đầu (trận thường 63%). Trên sông có vệt gió thổi qua các làn.
-- **🐟 Cá chép vượt Vũ Môn** (Cá Chép): lúc chia đội hình, engine chọn 2 vịt (1 vịt nếu chỉ có 2 hoặc 3 vịt) làm **làn nước xiết** (`lineup.fast`, từ seed). Thẻ vịt lúc chọn hiện nhãn 🌊 Nước xiết. Vào trận, vịt ở đó nhanh thêm 10% suốt trận và làn có dòng nước chảy. Theo mô phỏng (6 vịt), vịt làn xiết về nhất khoảng 1,8 lần mức công bằng. Các kì ngộ khác bỏ qua `fast`.
+- **🐟 Cá chép vượt Vũ Môn** (Cá Chép): lúc chia đội hình, engine chọn 2 vịt (1 vịt nếu chỉ có 2 hoặc 3 vịt) làm **làn nước xiết** (`lineup.fast`, từ seed). Từ `chaos-v15` thẻ vịt lúc chọn không hiện làn này nữa (kì ngộ là bí mật tới lúc xuất phát). Vào trận, vịt ở đó nhanh thêm 10% suốt trận và làn có dòng nước chảy. Theo mô phỏng (6 vịt), vịt làn xiết về nhất khoảng 1,8 lần mức công bằng. Các kì ngộ khác bỏ qua `fast`.
 - **🎯 Đố hiểm** (Trạng Quỳnh): mini game thưởng gấp đôi (rune tăng tốc kéo dài gấp đôi) và phạt gấp đôi (sét lật lâu gấp đôi, mây mưa dài gấp đôi, sóng đẩy lùi xa gấp đôi). Đấu trường cũng vậy: người thắng cướp đà gấp đôi, cả hai trượt thì cùng ăn phạt gấp đôi. Đố mẹo do skill ném thì giữ nguyên.
 - **🐸 Cóc kiện trời** (Cậu Cóc, luật lớn ⚡): một lần, ở thời điểm rút từ seed trong khoảng 40–60% trận, con về chót đổi chỗ với con dẫn đầu. Không gì chặn được. Phím bấm, skill hay trò chơi đều không dời được thời điểm này (`race.toadAt`), nên mọi máy trong phòng đều báo trước 3 giây: "Cậu Cóc sắp kiện trời…".
 
@@ -162,7 +175,7 @@ Trận `chaos-v13`: giống hệt `chaos-v12`, chỉ khác ở **🔄 Vòng đ�
 Cùng bản này (phần app, không đổi luật trên sông):
 
 - **Mỗi kì ngộ một linh vật:** 🌀 Hà Bá, 💎 Rùa Thần Kim Quy, ⛈️ Thiên Lôi, 🍀 Ông Bụt, 🪨 Thủy Tinh, 🎮 Chú Cuội, 🔄 Tề Thiên Đại Thánh, ⭐ Thần Tài, ⚔️ Thánh Gióng, 🚫 Ngọc Hoàng, 🎬 Sơn Tinh. Hình vẽ ở `lane-art.js` (`DuckLaneArt.gods`).
-- **Nhân đôi điểm không dùng ngôi sao hy vọng** (hai cái không cộng dồn). Vì vòng cuối bắt buộc dùng sao còn lại, Nhân đôi điểm không bao giờ ra ở vòng cuối của ngày, kể cả khi mở bằng `?kingo=points2`.
+- Nhân đôi điểm không bao giờ ra ở vòng cuối của ngày (vòng mọi ngôi sao còn lại bị bắt buộc dùng), kể cả khi mở bằng `?kingo=points2`. Bản này từng chặn ngôi sao ở vòng Nhân đôi điểm; từ `chaos-v15` kì ngộ giấu tới lúc vào trận nên sao bật trước được tính, thành x4.
 - **Người chọn cuối khỏi phải chọn:** khi những người khác đã chọn xong, vịt còn lại về tay người cuối ngay. Họ vẫn bật hoặc tắt được ngôi sao của mình tới lúc xuất phát. Trong phòng, mỗi máy người chơi báo có mặt ngay khi lượt chọn mở (`kind: 'here'`, vài giây trước khi chia vịt, nên mạng chậm vẫn kịp), nên người được chia vẫn được tính là tự lái (đấu trường, bùa may). Bấm hoàn tác sẽ trả lại cả vịt được chia lẫn lượt chọn trước đó.
 
 ### `chaos-v12`: đấu trường sinh tử, kì ngộ của Hà Bá, 4 trò mới
@@ -319,7 +332,7 @@ Cảnh map vẽ ở lớp dưới vịt (cầu đá ở lớp trên, vịt bơi 
 
 Từ `chaos-v12`, luật của vòng là **kì ngộ** (xem phần `chaos-v12` và `chaos-v13`); ngày đang dở mà còn luật cũ thì bốc một kì ngộ thay vào. Bảng dưới là luật của các trận trước đó.
 
-Mỗi vòng đua (kể cả đua phụ) bốc ngẫu nhiên một luật, luôn khác luật của vòng vừa đua, hiện ngay dưới tiêu đề ngày (**Luật vòng này**) trong lúc chọn vịt. Map cũng đổi theo từng trận. Luật đi kèm đội hình của từng trận nên phần xem lại dựng lại đúng trận. Ngày tạo trước khi có tính năng này giữ nguyên, không có luật. Luật **Skill kép** đã bỏ vì dễ rối: ngày lỡ bốc trúng thì bỏ luật, các trận đã đua vẫn xem lại đúng như cũ.
+Mỗi vòng đua (kể cả đua phụ) bốc ngẫu nhiên một luật, luôn khác luật của vòng vừa đua. Từ `chaos-v15` luật được giữ bí mật lúc chọn vịt và chỉ lộ khi vị thần công bố ở đầu trận. Map cũng đổi theo từng trận. Luật đi kèm đội hình của từng trận nên phần xem lại dựng lại đúng trận. Ngày tạo trước khi có tính năng này giữ nguyên, không có luật. Luật **Skill kép** đã bỏ vì dễ rối: ngày lỡ bốc trúng thì bỏ luật, các trận đã đua vẫn xem lại đúng như cũ.
 
 | Luật | Tác dụng |
 | --- | --- |
@@ -400,7 +413,7 @@ Với N người, vịt về hạng r mang lại **N − r + 1 điểm** cho ng�
 
 ### ⭐ Ngôi sao hy vọng
 
-Mỗi người có **1 ngôi sao mỗi ngày đua**. Đến lượt mình, bật **Dùng sao lượt này** rồi mới bấm chọn vịt. Vịt có sao mang ⭐ suốt trận và **điểm vòng đó được nhân đôi, về hạng nào cũng vậy** (ngày tạo từ bản này trở đi, luật phiên bản 5). Ngày tạo trước đó (phiên bản 4) giữ luật cũ: chỉ về nửa trên mới nhân đôi, để điểm đã lưu vẫn khớp.
+Mỗi người có **1 ngôi sao mỗi ngày đua**. Đến lượt mình, bật **Dùng sao lượt này** rồi mới bấm chọn vịt. Vịt có sao mang ⭐ suốt trận và **điểm vòng đó được nhân đôi, về hạng nào cũng vậy**; trúng vòng kì ngộ Nhân đôi điểm thì thành x4 (ngày tạo từ bản này trở đi, luật phiên bản 5). Ngày tạo trước đó (phiên bản 4) giữ luật cũ: chỉ về nửa trên mới nhân đôi, để điểm đã lưu vẫn khớp.
 
 - Hoàn tác lựa chọn cuối gỡ luôn sao đi kèm. Đã xuất phát thì không gỡ được.
 - Ai chưa dùng sao thì **vòng cuối của ngày bắt buộc dùng**: nút sao tự bật và khóa lại, kể cả khi chọn vịt ngẫu nhiên.

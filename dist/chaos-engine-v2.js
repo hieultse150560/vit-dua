@@ -362,7 +362,7 @@
     { id: 'dense', name: 'Sông dày vật cản', icon: '🪨', description: 'Chướng ngại trong làn nhiều gấp rưỡi.', says: 'Ta thả thêm vật cản: né cho kỹ, chướng ngại nhiều gấp rưỡi!' },
     { id: 'games', name: 'Hội trò chơi', icon: '🎮', description: 'Mỗi người chơi hai mini game thay vì một.', says: 'Ta mở hội: mỗi người chơi hai trò thay vì một!' },
     { id: 'reverse', name: 'Vòng đảo ngược', icon: '🔄', big: true, description: 'Về chót được điểm nhất, về nhất bị điểm chót.', says: 'Ta đảo ngược trời đất: ai về chót được tính điểm nhất!' },
-    { id: 'points2', name: 'Nhân đôi điểm', icon: '⭐', big: true, description: 'Điểm ván này nhân đôi cho tất cả.', says: 'Ta ban phúc: điểm ván này nhân đôi!' },
+    { id: 'points2', name: 'Nhân đôi điểm', icon: '⭐', big: true, description: 'Điểm ván này nhân đôi cho tất cả; ai đã bật sao hy vọng thành x4.', says: 'Ta ban phúc: điểm ván này nhân đôi!' },
     { id: 'duel2', name: 'Đấu trường kép', icon: '⚔️', big: true, description: 'Hai trận đấu trường sinh tử trong một ván.', says: 'Ta mở hai đấu trường sinh tử trong ván này!' },
     { id: 'noskill', name: 'Cấm skill', icon: '🚫', big: true, description: 'Không ai được tung skill: chỉ còn né và mini game.', says: 'Ta phong ấn mọi skill: chỉ còn tài né và trò chơi!' },
     { id: 'thriller', name: 'Về đích nghẹt thở', icon: '🎬', big: true, description: 'Chắc chắn có đá ngầm sát đích quật ngã con dẫn đầu.', says: 'Ta đặt đá ngầm sát đích: con dẫn đầu coi chừng!' }
@@ -521,13 +521,17 @@
     says: 'Ta đảo ngược trời đất: ai về chót được tính điểm nhất, chướng ngại hóa cục tăng tốc, dính là bị đẩy lên!' }));
   const V13_RULES = freeze({ ...V12_RULES, tuning: TUNING_V13, kiNgo: KI_NGO_V13, speedPads: true });
   // chaos-v14: chaos-v13 with four more kì ngộ (their numbers in RULE_TWEAKS). The deal also names `fastLanes` ducks
-  // (lineup.fast, shown before the picks) whose lane runs fast in the kì ngộ "carp"; every other kì ngộ ignores them.
+  // (lineup.fast, kept secret until the race like the kì ngộ itself) whose lane runs fast in the kì ngộ "carp"; every other kì ngộ ignores them.
   const KI_NGO_V14 = freeze([...KI_NGO_V13,
     { id: 'wind', name: 'Gió lùa', icon: '🌬️', description: 'Vịt bám sát đuôi con phía trước được gió đẩy nhanh hơn.', says: 'Ta thổi gió lùa: con nào bám sát đuôi con phía trước được gió đẩy!' },
-    { id: 'carp', name: 'Cá chép vượt Vũ Môn', icon: '🐟', description: 'Có làn nước xiết (hiện trên thẻ vịt lúc chọn): vịt ở đó bơi nhanh hơn cả trận.', says: 'Ta khơi làn nước xiết: vịt nào ở đó bơi nhanh như cá chép vượt Vũ Môn!' },
+    { id: 'carp', name: 'Cá chép vượt Vũ Môn', icon: '🐟', description: 'Có làn nước xiết: vịt nào ở đó bơi nhanh hơn cả trận.', says: 'Ta khơi làn nước xiết: vịt nào ở đó bơi nhanh như cá chép vượt Vũ Môn!' },
     { id: 'trial', name: 'Đố hiểm', icon: '🎯', description: 'Mini game thưởng gấp đôi, phạt cũng gấp đôi.', says: 'Ta ra đề hiểm: chơi giỏi thưởng gấp đôi, chơi hỏng phạt gấp đôi!' },
     { id: 'toad', name: 'Cóc kiện trời', icon: '🐸', big: true, description: 'Giữa trận, con về chót đổi chỗ với con dẫn đầu (báo trước 3 giây).', says: 'Ta kiện trời cho kẻ đứng chót: giữa trận, con chót đổi chỗ con đầu!' }]);
   const V14_RULES = freeze({ ...V13_RULES, kiNgo: KI_NGO_V14, fastLanes: 2 });
+  // chaos-v15: a duck nobody steers gets past its lane things (and grabs its runes) and passes its quizzes, mini games and
+  // duels at `luck` 50% (75% since chaos-v9): a player who steers is ahead of one who does not.
+  const TUNING_V15 = freeze(merged(TUNING_V13, { lane: { luck: 0.5 }, quiz: { luck: 0.5 } }));
+  const V15_RULES = freeze({ ...V14_RULES, tuning: TUNING_V15 });
   // Skills and traits for each duck, dealt before the picks (chaos-v3); the same seed always deals the same lineup.
   function dealLineup(rules, count, seed) {
     const deckOf = (list, salt) => shuffled(Array.from({ length: Math.ceil(count / list.length) }, () => list).flat(), randomFor(seed, salt)).slice(0, count);
@@ -1981,14 +1985,21 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V13_RULES, count, seed);
     } });
-  // chaos-v14: what new races use. chaos-v13 with four more kì ngộ and the fast lanes in the deal.
+  // chaos-v14: chaos-v13 with four more kì ngộ and the fast lanes in the deal.
   const v14 = Object.freeze({ ...v13, version: 'chaos-v14', dayRules: KI_NGO_V14, kiNgo: KI_NGO_V14,
     createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v14', V14_RULES, names, duration, seed, lineup),
     deal: (count, seed = newSeed()) => {
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V14_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14,
+  // chaos-v15: what new races use. chaos-v14 where a duck nobody steers gets through at 50%.
+  const v15 = Object.freeze({ ...v14, version: 'chaos-v15', tuning: TUNING_V15,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v15', V15_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V15_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -2003,5 +2014,6 @@
   root.DuckChaosEngineV12 = v12;
   root.DuckChaosEngineV13 = v13;
   root.DuckChaosEngineV14 = v14;
+  root.DuckChaosEngineV15 = v15;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -104,7 +104,7 @@ test('v3 day in progress: new-engine races, no star toggle', async () => {
   try {
     pickRest(game, () => assert.equal(toggle(game).hidden, true));
     game.click('start');
-    assert.equal(current(game).active.engine, 'chaos-v14');
+    assert.equal(current(game).active.engine, 'chaos-v15');
     noErrors(game);
   } finally { await game.close(); }
 });
@@ -185,23 +185,26 @@ test('the last round deals the last duck with its forced star', async () => {
   } finally { await game.close(); }
 });
 
-// Double points take no hope star (they would stack to x4); so they never come in the last round, where stars are spent.
-test('a double-points round (kì ngộ points2) takes no hope star', async () => {
-  const source = fixture({ roundLimit: 3 });
+// The kì ngộ is a secret until its god announces it at the start, so a star is switched on blind: on double points it
+// doubles again, x4. Double points never come in the last round, where every star left is spent (all of them x4).
+test('a hope star switched on blind counts x4 on a double-points round (kì ngộ points2)', async () => {
+  const source = fixture({ version: 5, roundLimit: 3 });
   source.sessions[0].rule = 'points2';
   const game = loadGame({ [KEY]: JSON.stringify(source) });
   try {
-    assert.match(game.$('day-rule').textContent, /Không dùng ngôi sao hy vọng/);
-    assert.equal(toggle(game).hidden, false);
-    assert.equal(toggle(game).disabled, true);
-    assert.match(toggle(game).textContent, /nhân đôi điểm: không dùng sao/);
+    assert.equal(game.$('day-rule'), null, 'no kì ngộ line at the picks');
+    const starred = selectedId(game);
+    assert.equal(toggle(game).disabled, false);
+    assert.doesNotMatch(toggle(game).textContent, /nhân đôi/i);
+    pickNext(game, { star: true });
     pickRest(game);
-    assert.equal((current(game).stars || []).length, 0);
     game.click('start');
     game.advance(120000, 50);
-    const round = current(game).session.rounds[0];
+    const round = current(game).session.rounds[0], n = names.length;
     assert.equal(round.twist, 'points2');
-    assert.ok(round.entries.every(e => !e.star));
+    for (const e of round.entries) assert.equal(e.points, (n - e.rank + 1) * (e.playerId === starred ? 4 : 2), `${e.playerId} rank ${e.rank}`);
+    assert.equal(round.entries.find(e => e.playerId === starred).star, true);
+    assert.match(game.$('result-content').textContent, /⭐×4/);
     noErrors(game);
   } finally { await game.close(); }
 });

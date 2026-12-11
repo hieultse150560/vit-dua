@@ -1,14 +1,14 @@
 (() => {
   'use strict';
-  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
+  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
   // Saved races replay with the engine version they were started on. New races run chaos-v4 (C3: it keeps every chaos-v3 skill).
-  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
+  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
   // Every page of a room must run the same code. BUILD matches the ?v= on index.html's scripts and styles (a test keeps
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261210-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261211-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -60,13 +60,13 @@
   const queue=()=>T.selectionState(current.session,current.type,current.picks);
   const isLegacy=()=>current?.session.version===2;
   const starsOf=()=>current?.stars||[];
-  // Double points (kì ngộ points2) take no hope star: the two do not stack.
-  const starBlocked=()=>current?.rule==='points2'&&current.type==='regular';
   // Everyone has a duck: the last in the queue got the one left (dealt, they had no choice), else null.
   const lastDealt=()=>current&&!current.active&&current.stage==='picking'&&Object.keys(current.picks).length===participants().length?queue().order.at(-1):null;
-  // ⭐×2 when the star doubled the round, ⭐ when it was played without doubling.
+  // ⭐×2 when the star doubled the round (×4 on double points: the kì ngộ is a secret at the picks, so a star bets blind),
+  // ⭐ when it was played without doubling.
   const starDoubled=(entry,record)=>entry.points!==T.roundPoints(record.entries.length,entry.rank,false,current.session.version,record.twist||null);
-  const starMark=(entry,record)=>entry.star?(starDoubled(entry,record)?' ⭐×2':' ⭐'):'';
+  const starTimes=record=>record.twist==='points2'?'×4':'×2';
+  const starMark=(entry,record)=>entry.star?(starDoubled(entry,record)?` ⭐${starTimes(record)}`:' ⭐'):'';
   const amountFor=id=>outcome().contributions?.find(c=>c.playerId===id)?.amount||0;
   const contributionLabel=id=>isLegacy()?(outcome().coffeeIds.includes(id)?'☕ Bao cà phê':'—'):(amountFor(id)?money(amountFor(id)):'—');
   const playerName=id=>current.session.players.find(p=>p.id===id)?.name||'—';
@@ -124,7 +124,7 @@
   // ?kingo=<id> on the host's page holds one kì ngộ for every race (to show a rule off, and for tests); a big one still
   // skips tiebreaks.
   const FORCED_KI_NGO=roomQuery.get('kingo');
-  // Double points never come in the day's last round: every star still unused is spent there, and they would not stack.
+  // Double points never come in the day's last round: every star still unused is spent there, and each would make it x4.
   const drawDayRule=(previous=null,session=null,tie=false)=>{const last=!tie&&!!session&&session.rounds.length===session.roundLimit-1;
     if(isKiNgo(FORCED_KI_NGO)&&!(tie&&dayRuleOf(FORCED_KI_NGO).big)&&!(last&&FORCED_KI_NGO==='points2'))return FORCED_KI_NGO;
     const reversed=!!session?.rounds?.some(r=>r.twist==='reverse'),big=!tie&&roll()<BIG_SHARE;
@@ -143,12 +143,12 @@
   const tierBadge=t=>{const b=node('span',`tier tier-${t}`,t);b.title=`Hạng ${t}: ${TIER_NOTE[t]}`;return b;};
   function ruleList(items){const dl=node('dl','skill-rule-list');for(const it of items){const d=node('div');d.append(node('dt','',`${it.icon} ${it.name}`),node('dd','',it.description));dl.append(d);}return dl;}
   function showSkills(){
-    const f=document.createDocumentFragment(),today=current&&!isLegacy()?current.rule:null;
+    const f=document.createDocumentFragment();
     f.append(node('p','muted','Hạng cho biết hiệu ứng mạnh cỡ nào với chủ vịt. Hạng S chỉ thắng nhỉnh hơn hạng C khoảng 15–20%, nên vịt hạng nào cũng có cửa.'));
     for(const t of ['S','A','B','C']){const list=C3.skills.filter(s=>s.tier===t),h=node('h3');h.append(tierBadge(t),` Hạng ${t} · ${TIER_NOTE[t]} · ${list.length} skill`);f.append(h,ruleList(list));}
     f.append(node('h3','',`${C3.traits.length} đặc tính · Mỗi vịt một cái, tác dụng cả trận`),ruleList(C3.traits));
     f.append(node('h3','',`Bản đồ · Mỗi trận bốc một trong ${C3.maps.length} map`),ruleList(C3.maps));
-    f.append(node('h3','','Kì ngộ · Mỗi vòng một vị thần ban một luật mới (luật lớn ⚡ hiếm hơn, không ra ở lượt phụ)'),ruleList(C3.dayRules.map(r=>({...r,name:`${r.name} · ${mascotOf(r.id).name}${r.big?' ⚡':''}${r.id===today?' · vòng này':''}`}))));
+    f.append(node('h3','','Kì ngộ · Mỗi vòng một vị thần ban một luật mới (luật lớn ⚡ hiếm hơn, không ra ở lượt phụ)'),ruleList(C3.dayRules.map(r=>({...r,name:`${r.name} · ${mascotOf(r.id).name}${r.big?' ⚡':''}`}))));
     $('skills-content').replaceChildren(f);open('skills-dialog');
   }
   function ensureLineup(){
@@ -207,7 +207,6 @@
     const round=Math.min(s.rounds.length+(current.stage==='picking'?1:0),s.roundLimit)||1;
     $('session-heading').textContent=`${isLegacy()?'Lịch sử cũ':'Ngày đua'} · ${dateLabel(s.date)}`;
     $('session-meta').textContent=`${s.players.length} người · ${s.duration} giây/vòng · ${s.roundLimit} vòng · ${isLegacy()?'Giữ luật cà phê cũ, không tính quỹ':'Chót 60.000đ · Kế chót 40.000đ'}`;
-    const rule=!isLegacy()&&dayRuleOf(current.active?.lineup?.rule||current.rule);$('day-rule').hidden=!rule;if(rule)$('day-rule').textContent=`${rule.icon} Kì ngộ vòng này: ${rule.name} · ${rule.description}${rule.id==='points2'?' Không dùng ngôi sao hy vọng.':''}`;
     $('round-caption').textContent=current.type==='tie'?'LƯỢT PHÂN ĐỊNH':'LƯỢT ĐUA';
     $('round-number').replaceChildren(node('span','',current.type==='tie'?'⚖':String(round).padStart(2,'0')),node('small','',current.type==='tie'?' không cộng điểm':` / ${s.roundLimit}`));
     $('round-progress').replaceChildren(...Array.from({length:s.roundLimit},(_,i)=>{const b=node('button',i<s.rounds.length?'done':i===s.rounds.length?'current':'',i<s.rounds.length?`✓ ${i+1}`:String(i+1));b.disabled=i>=s.rounds.length||active;b.setAttribute('aria-label',`Lượt ${i+1}${i<s.rounds.length?' — xem kết quả':''}`);b.onclick=()=>showRound(s.rounds[i],'regular',false);return b;}));
@@ -224,11 +223,11 @@
     $('selection-hint').textContent=picking&&selected?`Lượt chọn ${chosen+1}/${players.length}`:'Đội hình đã chốt';
     // The last player's duck was dealt: their star stays open for them until the start (switched on the record itself).
     const dealt=current.type==='regular'?lastDealt():null,starFor=selected||dealt;
-    const starOpen=picking&&!!starFor&&(!viewer||starFor===meId)&&current.type==='regular'&&T.starAvailable(s,starFor),blocked=starOpen&&starBlocked();if(!starOpen||dealt||blocked)starArmed=false;
-    const starForced=starOpen&&!blocked&&T.starForced(s,starFor);if(starForced&&!dealt)starArmed=true;
+    const starOpen=picking&&!!starFor&&(!viewer||starFor===meId)&&current.type==='regular'&&T.starAvailable(s,starFor);if(!starOpen||dealt)starArmed=false;
+    const starForced=starOpen&&T.starForced(s,starFor);if(starForced&&!dealt)starArmed=true;
     const starOn=dealt?starsOf().includes(dealt):starArmed,who=dealt&&!viewer?playerName(dealt):'';
-    $('star-toggle').hidden=!starOpen;$('star-toggle').disabled=starForced||blocked;$('star-toggle').setAttribute('aria-pressed',String(starOn));
-    $('star-toggle').textContent=blocked?'☆ Vòng nhân đôi điểm: không dùng sao':starForced?'⭐ Vòng cuối: bắt buộc dùng sao':who?(starOn?`⭐ Sao đang bật cho ${who}`:`☆ ${who} dùng sao lượt này`):starOn?'⭐ Sao đang bật cho lượt này':'☆ Dùng sao lượt này';
+    $('star-toggle').hidden=!starOpen;$('star-toggle').disabled=starForced;$('star-toggle').setAttribute('aria-pressed',String(starOn));
+    $('star-toggle').textContent=starForced?'⭐ Vòng cuối: bắt buộc dùng sao':who?(starOn?`⭐ Sao đang bật cho ${who}`:`☆ ${who} dùng sao lượt này`):starOn?'⭐ Sao đang bật cho lượt này':'☆ Dùng sao lượt này';
     ensureLineup();
     $('duck-grid').replaceChildren(...players.map((_,id)=>{
       const owner=players.find(p=>current.picks[p.id]===id);
@@ -236,7 +235,6 @@
       const art=node('span');art.innerHTML=A.svg(id);b.append(node('span','duck-number',`#${String(id+1).padStart(2,'0')}`),art,node('strong','',A.name(id)),node('small','',owner?`${owner.name} ✓`:'Chọn vịt này'));
       const sk=!isLegacy()&&current.lineup&&skillOf(current.lineup.skills[id]),tr=sk&&traitOf(current.lineup.traits[id]);
       if(sk){const tag=node('small','skill-tag',`${sk.icon} ${sk.name} `);tag.append(tierBadge(sk.tier));b.append(tag,node('small','skill-detail',sk.description),node('small','talent-tag',`${tr.icon} ${tr.name}`),node('small','talent-detail',tr.description));b.setAttribute('aria-label',`${b.getAttribute('aria-label')} · Skill ${sk.name} hạng ${sk.tier}: ${sk.description} · Đặc tính ${tr.name}: ${tr.description}`);}
-      if(current.rule==='carp'&&current.lineup?.fast?.includes(id)){b.classList.add('fast');b.append(node('small','current-tag','🌊 Nước xiết: bơi nhanh hơn cả trận'));b.setAttribute('aria-label',`${b.getAttribute('aria-label')} · Làn nước xiết: bơi nhanh hơn cả trận`);}
       b.onclick=()=>pick(id);return b;
     }));
     $('random-picks').disabled=!picking||chosen===players.length;
@@ -266,18 +264,18 @@
   }
   function focusDuck(id){const target=id===undefined?null:$('duck-grid').querySelector(`[data-duck-id="${id}"]:not(:disabled)`);(target||$('duck-grid').querySelector('button:not(:disabled)'))?.focus({preventScroll:true});}
   // own: the player picked on their own device, so they steer their duck through the obstacles.
-  function pick(duck,own=false){if(viewer){viewerPick(duck);return;}if(!current||current.active||current.stage!=='picking'||currentSeason()?.closedAt)return;const players=participants(),nextId=queue().nextPlayerId;if(!nextId||!Number.isInteger(duck)||duck<0||duck>=players.length||Object.values(current.picks).includes(duck))return;current.picks[nextId]=duck;current.pilots=[...(current.pilots||[]).filter(p=>p!==nextId),...(own?[nextId]:[])];if((starArmed||T.starForced(current.session,nextId))&&current.type==='regular'&&!starBlocked()&&T.starAvailable(current.session,nextId))current.stars=[...starsOf(),nextId];starArmed=false;dealLast();save();render();if(Object.keys(current.picks).length===players.length)$('start').focus({preventScroll:true});else focusDuck();}
+  function pick(duck,own=false){if(viewer){viewerPick(duck);return;}if(!current||current.active||current.stage!=='picking'||currentSeason()?.closedAt)return;const players=participants(),nextId=queue().nextPlayerId;if(!nextId||!Number.isInteger(duck)||duck<0||duck>=players.length||Object.values(current.picks).includes(duck))return;current.picks[nextId]=duck;current.pilots=[...(current.pilots||[]).filter(p=>p!==nextId),...(own?[nextId]:[])];if((starArmed||T.starForced(current.session,nextId))&&current.type==='regular'&&T.starAvailable(current.session,nextId))current.stars=[...starsOf(),nextId];starArmed=false;dealLast();save();render();if(Object.keys(current.picks).length===players.length)$('start').focus({preventScroll:true});else focusDuck();}
   // The last player has no choice left: the last duck is theirs at once. Their star stays open until the start. Each player's
   // page says it is there when a pick round opens (kind 'here', current.here), so a dealt player counts as steering it.
   function dealLast(){
     const left=queue().order.filter(id=>current.picks[id]===undefined);if(left.length!==1)return;
     const id=left[0],taken=new Set(Object.values(current.picks));current.picks[id]=participants().findIndex((_,i)=>!taken.has(i));
     if((current.here||[]).includes(id))current.pilots=[...(current.pilots||[]).filter(p=>p!==id),id]; // their page said they are here
-    if(current.type==='regular'&&!starBlocked()&&T.starForced(current.session,id)&&T.starAvailable(current.session,id))current.stars=[...starsOf(),id];
+    if(current.type==='regular'&&T.starForced(current.session,id)&&T.starAvailable(current.session,id))current.stars=[...starsOf(),id];
   }
   // The dealt player's star, switched on or off until the start (the host's button, or their own page's request).
   function setStar(id,on){
-    if(viewer||lastDealt()!==id||current.type!=='regular'||starBlocked()||!T.starAvailable(current.session,id)||T.starForced(current.session,id))return;
+    if(viewer||lastDealt()!==id||current.type!=='regular'||!T.starAvailable(current.session,id)||T.starForced(current.session,id))return;
     current.stars=[...starsOf().filter(x=>x!==id),...(on?[id]:[])];save();render();
   }
   function viewerPick(duck){if(!room||!current||current.active||current.stage!=='picking')return;if(!meId||queue().nextPlayerId!==meId){toast('Chưa tới lượt bạn chọn.');return;}if(Object.values(current.picks).includes(duck))return;const star=starArmed;starArmed=false;Promise.resolve(room.send({player:meId,duck,star,build:BUILD})).then(()=>toast('Đã gửi lựa chọn, chờ máy chủ phòng xác nhận…',2500)).catch(e=>toast(e.message));}
@@ -510,8 +508,7 @@
   function start(){
     if(viewer||!current||current.active||current.stage!=='picking'||currentSeason()?.closedAt)return;
     // Last round: any star still unused is spent now (covers random picks and older saves).
-    if(current.type==='regular'&&starBlocked())current.stars=[]; // double points: no star (a save from an older build)
-    else if(current.type==='regular'){const forced=participants().map(p=>p.id).filter(id=>T.starForced(current.session,id)&&!starsOf().includes(id));if(forced.length)current.stars=[...starsOf(),...forced];}
+    if(current.type==='regular'){const forced=participants().map(p=>p.id).filter(id=>T.starForced(current.session,id)&&!starsOf().includes(id));if(forced.length)current.stars=[...starsOf(),...forced];}
     try{T.selectionState(current.session,current.type,current.picks);T.validatePicks(participants(),current.picks);ensureLineup();if(!isLegacy()){const luck=luckByDuck();current.lineup={...plainLineup(current.lineup),...(luck.some(Boolean)?{luck}:{}),...(current.rule?{rule:current.rule}:{}),casts:room?Array(participants().length).fill(null):undefined,...(room?obstacleCrew():{})};}race=isLegacy()?DuckRaceEngine.createRace(participants().map((_,i)=>A.name(i)),current.session.duration):C3.createRace(participants().map((_,i)=>A.name(i)),current.session.duration,undefined,current.lineup);}catch(e){toast(e.message);return;}
     const lead=COUNTDOWN+introOf(race);roomStartAt=room?room.now()+lead*1000:0;stop();current.active={id:uuid(),seed:race.seed,elapsed:0,countdownLeft:lead,...(isLegacy()?{}:{engine:C3.version,lineup:plainLineup(current.lineup),...(room?{startAt:roomStartAt,pausedMs:0}:{})})};save();beginRace();
   }
@@ -681,7 +678,7 @@
     if(!current)return;const status=outcome(),s=current.session,rows=[['Hạng','Người chơi',...s.rounds.map(r=>`Vòng ${r.number}`),'Tổng điểm',isLegacy()?'Bao cà phê':'Phải đóng (VND)','Ngày']];
     T.standings(s).forEach(r=>rows.push([r.rank,r.name,...r.pointsByRound,r.total,status.status==='resolved'?(isLegacy()?(status.coffeeIds.includes(r.playerId)?'Có':'Không'):amountFor(r.playerId)):'Chưa chốt',s.date]));
     rows.push([],['CHI TIẾT TỪNG LƯỢT'],['Lượt','Hạng','Người chơi','Vịt','Điểm','Sao']);
-    s.rounds.forEach(r=>r.entries.forEach(e=>rows.push([r.number,e.rank,playerName(e.playerId),`${A.name(e.duckId)} #${e.duckId+1}`,e.points,e.star?(starDoubled(e,r)?'x2':'Có'):''])));
+    s.rounds.forEach(r=>r.entries.forEach(e=>rows.push([r.number,e.rank,playerName(e.playerId),`${A.name(e.duckId)} #${e.duckId+1}`,e.points,e.star?(starDoubled(e,r)?starTimes(r).replace('×','x'):'Có'):''])));
     s.tiebreaks.forEach(r=>r.entries.forEach(e=>rows.push(['Phân định',e.rank,playerName(e.playerId),`${A.name(e.duckId)} #${e.duckId+1}`,0,''])));
     downloadCsv(rows,`vit-dua-ngay-${s.date}.csv`);
   }
