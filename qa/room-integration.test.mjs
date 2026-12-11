@@ -753,6 +753,31 @@ test('every page of a room runs one build: index.html stamps it on each file; a 
   } finally { await host.close(); await viewer.close(); }
 });
 
+// A page still on an older build after its one reload cannot rebuild a race from a newer engine: it tells its player to
+// reload (never a raw error), and shows no race of its own, so no result of its own either.
+test('a player page stuck on an older build is told to reload when the host races a newer engine', async () => {
+  const app = readFileSync(new URL('../dist/app.js', import.meta.url), 'utf8'), build = /const BUILD='([^']+)'/.exec(app)[1];
+  const old = app.replace(`const BUILD='${build}'`, "const BUILD='20000101-01'").replace(/C3=DuckChaosEngineV\d+/, 'C3=DuckChaosEngineV14');
+  assert.ok(old.includes('C3=DuckChaosEngineV14') && !app.includes('C3=DuckChaosEngineV14,'), 'the app races a newer engine than chaos-v14: update this test');
+  const host = loadGame({}, withChannel); let viewer;
+  try {
+    host.fill('setup-season-name', 'Mùa bản cũ'); host.fill('setup-names', 'Phú\nAn\nBình'); host.fill('setup-date', '2026-12-11'); host.fill('setup-rounds', '2'); host.fill('setup-duration', '55');
+    submit(host, 'setup-form'); await settle();
+    const code = host.storage()['vit-dua-room'];
+    host.click('room-close'); host.click('skills-close');
+    viewer = loadGame({}, { beforeScripts(window) { withChannel.beforeScripts(window); window.location.replace = () => {}; window.sessionStorage.setItem('vit-dua-reload', build); },
+      scripts: { 'app.js': old }, url: `http://localhost/?phong=${code}&ten=An` });
+    await sync(host, viewer);
+    duck(host, 0).click(); await sync(host, viewer); duck(host, 1).click(); await sync(host, viewer);
+    host.click('start'); await sync(host, viewer); await sync(host, viewer, 1000);
+    assert.ok(current(host).active, 'the host races');
+    assert.match(viewer.$('toast').textContent, /chưa tải được bản mới.*Ctrl\+F5/);
+    assert.doesNotMatch(viewer.$('toast').textContent, /Cannot read|null/);
+    assert.equal(viewer.window.document.body.classList.contains('race-active'), false, 'no race of its own');
+    assert.deepEqual(viewer.errors.map(String), []);
+  } finally { await host.close(); await viewer?.close(); }
+});
+
 // ---- chaos-v9/v10 skills in a room: Phú (the host's duck 0) uses them on An (the player's duck 1) ----
 // `traits` (optional) fixes the traits too, so no dealt trait (a dodgy duck slipping the skill) decides the test.
 const dealingList = (skills, traits) => ({ ...withChannel, scripts: { 'chaos-engine-v2.js': engine.replace(missileDeal, `return { ...dealLineup(V15_RULES, count, seed), skills: ${JSON.stringify(skills)}.slice(0, count)${traits ? `, traits: ${JSON.stringify(traits)}.slice(0, count)` : ''} };`) } });
@@ -858,7 +883,7 @@ const sigDiff = (page, host) => { const P = JSON.parse(page || 'null') || [], H 
     return H[i].flatMap((h, d) => { const p = P[i][d] || [], hs = (h || []).map(x => JSON.stringify(x)), ps = p.map(x => JSON.stringify(x));
       return JSON.stringify(ps) === JSON.stringify(hs) ? [] : [`${name}[${d}] (${ps.length}/${hs.length}): only page ${ps.filter(x => !hs.includes(x)).join(',')} only host ${hs.filter(x => !ps.includes(x)).join(',')}`]; }); }).join(' | '); };
 
-test('over a slow network, with players pressing (and mashing), answering and casting, every page ends every round on the host\'s race and result', async () => {
+test('over a slow network, with players pressing (and mashing), answering, casting and switching stars on blind, every page ends every round on the host\'s race and result', async () => {
   // QA_SEED=<number> replays the test with other presses and delays.
   let seed = Number(process.env.QA_SEED) || 20261124; const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 2 ** 32; };
   const host = loadGame({}, slowNet(rnd)), pages = []; let grades = 0, sideKeys = 0, duels = 0;
@@ -878,7 +903,10 @@ test('over a slow network, with players pressing (and mashing), answering and ca
         const turn = host.window.document.querySelector('#players .player.selected')?.dataset.playerId, next = current(host).session.players.find(p => p.id === turn);
         const page = pages.find((g, k) => next?.name === ['An', 'Bình'][k]);
         const free = g => [...g.window.document.querySelectorAll('#duck-grid [data-duck-id]')].find(b => !b.disabled);
-        if (page) free(page)?.click(); else if (next) free(host)?.click();
+        // now and then a star switched on blind (the kì ngộ is a secret until the start: on double points it makes x4)
+        const picker = page || (next ? host : null), star = picker?.$('star-toggle');
+        if (star && !star.hidden && !star.disabled && star.getAttribute('aria-pressed') !== 'true' && rnd() < .4) star.click();
+        if (picker) free(picker)?.click();
         for (let k = 0; k < 6; k++) await step();
       }
       host.click('start');

@@ -8,7 +8,7 @@
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261211-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261211-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -1269,10 +1269,11 @@
   }
   // A player page on another build than the host's: an older one reloads once (a new URL fetches index.html afresh);
   // otherwise it says who should reload. True when the page is going away.
+  const STALE_PAGE='Máy bạn chưa tải được bản mới của game: bấm Ctrl+F5 (điện thoại: tải lại trang).';
   function buildMismatch(build){
     if(newerBuild(build)){let tried=null;try{tried=sessionStorage.getItem('vit-dua-reload');}catch{}
       if(tried!==build){try{sessionStorage.setItem('vit-dua-reload',build);}catch{}const u=new URL(location.href);u.searchParams.set('v',build);location.replace(u.href);return true;}}
-    if(!buildWarned){buildWarned=true;toast(newerBuild(build)?'Máy bạn chưa tải được bản mới của game: bấm Ctrl+F5 (điện thoại: tải lại trang).':'Máy chủ phòng đang chạy bản cũ: nhờ chủ phòng bấm Ctrl+F5 giữa hai vòng.',12000);}
+    if(!buildWarned){buildWarned=true;toast(newerBuild(build)?STALE_PAGE:'Máy chủ phòng đang chạy bản cũ: nhờ chủ phòng bấm Ctrl+F5 giữa hai vòng.',12000);}
     return false;
   }
   function warnNewBuild(){if(buildWarned)return;buildWarned=true;toast('Có bản mới của game: bấm Ctrl+F5 giữa hai vòng để mọi máy chạy cùng bản.',12000);}
@@ -1321,7 +1322,8 @@
     if(state.stage==='complete'&&was!=='complete')showFinal();
   }
   function startViewerRace(a,lead){
-    try{race=engineFor(a.engine).createRace(participants().map((_,i)=>A.name(i)),current.session.duration,a.seed,a.lineup);}catch(e){toast(e.message);render();return;}
+    const E=engineFor(a.engine);if(!E){toast(STALE_PAGE,12000);render();return;} // a newer build's engine: this page missed its reload
+    try{race=E.createRace(participants().map((_,i)=>A.name(i)),current.session.duration,a.seed,a.lineup);}catch(e){toast(e.message);render();return;}
     delete $('river').dataset.ended;stop();current.active={id:a.id,seed:a.seed,elapsed:0,countdownLeft:Math.max(.05,Math.min(COUNTDOWN+introOf(race),lead)),engine:a.engine,lineup:a.lineup,startAt:a.startAt,pausedMs:Number(a.pausedMs)||0};beginRace();
   }
   // The whole record (order, points, stars, twist), not just the order: any difference means the host's table is shown.
