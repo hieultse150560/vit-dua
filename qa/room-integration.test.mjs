@@ -866,11 +866,13 @@ test('chaos-v10: a toll gate stands across every lane while it is open, and the 
 // quizzes and riddles and cast their skills; the host casts for its own duck.
 const LAG = Number(process.env.QA_LAG) || 220; // QA_LAG=<ms>: up to that much more delay on each message
 const slowNet = rnd => ({ beforeScripts(window) {
-  let last = 0;
+  // In order, as Firebase and a real BroadcastChannel deliver: one timer per message could fire two with the same due
+  // time the other way round (a busy machine), and an older snapshot would land after a newer one.
+  let line = Promise.resolve();
   window.BroadcastChannel = class extends Channel {
     postMessage(data) {
-      const due = Math.max(last, Date.now() + 40 + Math.floor(rnd() * LAG)); last = due;
-      setTimeout(() => { try { super.postMessage(data); } catch {} }, due - Date.now());
+      const due = Date.now() + 40 + Math.floor(rnd() * LAG), send = () => { try { super.postMessage(data); } catch {} };
+      line = line.then(() => new Promise(r => setTimeout(r, due - Date.now()))).then(send);
     }
   };
 } });

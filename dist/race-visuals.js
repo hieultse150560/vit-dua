@@ -18,7 +18,8 @@
     pirate: ['🏴‍☠️', '#ffcf6b'], wheel: ['🎡', '#ffd84d'], anchor: ['⚓', '#c3ccd6'], volcano: ['🌋', '#ff5a2a'], fireworks: ['🎆', '#ff7ad9'],
     pho: ['🍜', '#ffd59a'], coffee: ['☕', '#d39a63'], cash: ['💸', '#7fd88a'], net: ['🕸️', '#eef4ff'], kite: ['🪁', '#7fd3ff'],
     cloud: ['⛈️', '#9aa6bd'], hourglass: ['⏳', '#ffd27a'], loudspeaker: ['📣', '#ff9a5c'], portal: ['🌀', '#b98bff'], xeom: ['🛵', '#ff6f91'],
-    traps: ['🚧', '#ff9a3d'], riddle: ['❓', '#b79cff'], camera: ['📸', '#ffffff'], pickpocket: ['🦹', '#b98bff'], toll: ['🚏', '#7fd88a'], upside: ['🙃', '#ffd166']
+    traps: ['🚧', '#ff9a3d'], riddle: ['❓', '#b79cff'], camera: ['📸', '#ffffff'], pickpocket: ['🦹', '#b98bff'], toll: ['🚏', '#7fd88a'], upside: ['🙃', '#ffd166'],
+    toad: ['🐸', '#9be36a']
   };
   const V2_KIND = { swap: 'swap', wings: 'fly', torpedo: 'torpedo', wave: 'wave', rocket: 'rocket', mirror: 'mirror', hook: 'hook', tornado: 'tornado', banana: 'banana', buoy: 'guard',
     rock: 'rock', croc: 'croc', wind: 'wind', whirlpool: 'whirlpool', dolphin: 'dolphin',
@@ -38,6 +39,7 @@
     if (event.skill === 'copycat' && event.copied) return kindOf({ ...event, skill: event.copied }); // draws what it copied
     if (event.skill === 'pickpocket' && event.stolen) return kindOf({ ...event, skill: event.stolen }); // chaos-v9: draws what it stole
     if (event.outcome === 'confiscated') return 'camera'; // chaos-v9: a speed camera's flash on the duck it caught
+    if (event.type === 'toad') return 'toad'; // chaos-v14 kì ngộ: Cậu Cóc's bolts
     const v2 = V2_KIND[event.skill || event.hazard];
     if (v2) return event.skill === 'rocket' && event.outcome === 'exploded' ? 'boom' : v2;
     return event.type === 'obstacle' ? 'obstacle' : event.skill === 'bomb' ? 'bomb' : event.type === 'rune-pickup' ? 'rune' : event.outcome === 'shield' ? 'shield' : 'boost';
@@ -1320,6 +1322,35 @@
           glow(p, 30, col, f.alpha);
         });
         pop(f.icon, { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 }, f.m, f.alpha, 70);
+      },
+      // chaos-v14 kì ngộ "cóc kiện trời": the sky darkens, Heaven's cloud gathers over each of the two ducks and strikes it
+      // (m .12 to .45), then they hop to each other's spot on a gold and a green bow (their glide, delay .12 + .12 race-s →
+      // m .44 to .89) and Cậu Cóc croaks between them.
+      toad(b, f) {
+        const A = b.pre.origin, B = b.pre.target, mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+        ctx.globalAlpha = f.alpha * clamp01(f.m / .15) * .18; ctx.fillStyle = '#141a3a'; // on top of the slow motion's own vignette ctx.fillRect(0, 0, width, height);
+        if (f.m >= .12 && f.m < .2) { ctx.globalAlpha = (1 - (f.m - .12) / .08) * .45; ctx.fillStyle = '#eef6ff'; ctx.fillRect(0, 0, width, height); }
+        [A, B].forEach((spot, i) => {
+          const cy = spot.y - 100; // a little higher than a rain cloud rides a duck (drawStates): room for the bolt
+          stormCloud(spot.x + 4, cy, 1.3 * ease(f.m / .12), f.alpha * (1 - clamp01((f.m - .5) / .3)), f.age, b.id + i * 17);
+          if (f.m >= .12 && f.m < .45 && noise(Math.floor(f.m * 40) + i * 7 + b.id) > .2) {
+            const top = cy + 16, bottom = spot.y - 28; let x = spot.x + 4;
+            ctx.beginPath(); ctx.moveTo(x, top);
+            for (let k = 1; k <= 5; k++) { x = k === 5 ? spot.x : spot.x + (noise(b.id + i * 11 + k + Math.floor(f.m * 12)) - .5) * 22; ctx.lineTo(x, top + (bottom - top) * k / 5); }
+            ctx.strokeStyle = '#fff3a0'; ctx.lineWidth = 13; ctx.globalAlpha = f.alpha * .55; ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4.5; ctx.globalAlpha = f.alpha; ctx.stroke();
+          }
+          if (f.m >= .12) glow(spot, 64, '#fff6a0', f.alpha * (1 - clamp01((f.m - .12) / .4)));
+        });
+        const k = ease((f.m - .44) / .45);
+        if (f.m > .4) [[A, b.origin, '#ffd84d'], [B, b.target, '#9be36a']].forEach(([from, to, col]) => {
+          ctx.globalAlpha = f.alpha * .85; ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.setLineDash([12, 9]); ctx.beginPath(); ctx.moveTo(from.x, from.y - 30);
+          for (let j = 1; j <= 12; j++) { const q = flight(from, to, k * j / 12, 70); ctx.lineTo(q.x, q.y); }
+          ctx.stroke(); ctx.setLineDash([]);
+          glow(flight(from, to, k, 70), 30, col, f.alpha);
+          if (k >= 1) ring(to.x, to.y + 6, 30, 10, col, f.alpha, 3);
+        });
+        if (f.m > .8) { pop(f.icon, mid, (f.m - .8) * 5, f.alpha, 60); shout('ỘP!', mid.x + 46, mid.y - 76, 26, '#b6ff7a', f.alpha * clamp01((f.m - .85) * 8)); }
       },
       // VHS rewind: tint, scanlines, a blinking ◀◀ label, and each duck's tape trail back to its old spot.
       rewind(b, f) {
