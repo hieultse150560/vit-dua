@@ -38,6 +38,7 @@
     if (event.type === 'hazard') return BY_HAZARD[event.hazard] ? [BY_HAZARD[event.hazard]] : [];
     if (event.type === 'obstacle') return event.rune ? (event.outcome === 'missed' ? [] : [['sparkle', 0]]) : [[OBSTACLE[event.outcome] || (event.key === 'down' ? 'dive' : 'hop'), 0]];
     if (event.skill === 'cloud' && event.outcome === 'struck') return [['thunder', 0], ['splash', .2]]; // the rain cloud's closing bolt
+    if (event.type === 'toad') return [['thunder', .12], ['whoosh', .44], ['ribbit', .85]]; // chaos-v14 kì ngộ: Cậu Cóc's bolts, the hop, his croak
     if (event.type !== 'skill' || !V2_SKILLS.has(event.skill)) return [];
     if (event.outcome === 'confiscated') return [['sad', 0]]; // chaos-v9: taken by a speed camera
     // a copycat sounds like what it copied, a pickpocket like what it stole

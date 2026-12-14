@@ -8,7 +8,7 @@
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261211-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261214-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -118,9 +118,9 @@
   const dayRuleOf=id=>RULE_BOOK.find(r=>r.id===id);
   const knownRule=id=>!!dayRuleOf(id);
   const isKiNgo=id=>C3.dayRules.some(r=>r.id===id);
-  // Each race draws its own kì ngộ, never the one just played. A big one about one race in four (the reverse at most
+  // Each race draws its own kì ngộ, never the one just played. A big one about one race in two (the reverse at most
   // once a day: session.rounds keep each round's twist), and never on a tiebreak.
-  const BIG_SHARE=.25,roll=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
+  const BIG_SHARE=.5,roll=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
   // ?kingo=<id> on the host's page holds one kì ngộ for every race (to show a rule off, and for tests); a big one still
   // skips tiebreaks.
   const FORCED_KI_NGO=roomQuery.get('kingo');
@@ -449,7 +449,7 @@
   }
   // Jumps are instant in the simulation; on screen the ducks glide there (eased) so a wave
   // visibly sweeps them back and a hook visibly reels the leader in. Results are untouched.
-  const GLIDE={whale:{delay:.06,dur:.2},ufo:{delay:.15,dur:.12},dragon:{delay:.05,dur:.22},pirate:{delay:.1,dur:.15},volcano:{delay:.1,dur:.17},wheel:{delay:.17,dur:.1},hook:{delay:.1,dur:.17},wave:{delay:0,dur:.25},rewind:{delay:0,dur:.25},tornado:{delay:.07,dur:.2},blackhole:{delay:.1,dur:.1},ghost:{delay:.03,dur:.2},buoy:{delay:0,dur:.25},dice:{delay:.12,dur:.15},giant:{delay:.05,dur:.18},swap:{delay:.02,dur:.2},flip:{delay:0,dur:.2},portal:{delay:.09,dur:.03},xeom:{delay:.03,dur:.2}};let glides={};
+  const GLIDE={whale:{delay:.06,dur:.2},ufo:{delay:.15,dur:.12},dragon:{delay:.05,dur:.22},pirate:{delay:.1,dur:.15},volcano:{delay:.1,dur:.17},wheel:{delay:.17,dur:.1},hook:{delay:.1,dur:.17},wave:{delay:0,dur:.25},rewind:{delay:0,dur:.25},tornado:{delay:.07,dur:.2},blackhole:{delay:.1,dur:.1},ghost:{delay:.03,dur:.2},buoy:{delay:0,dur:.25},dice:{delay:.12,dur:.15},giant:{delay:.05,dur:.18},swap:{delay:.02,dur:.2},flip:{delay:0,dur:.2},portal:{delay:.09,dur:.03},xeom:{delay:.03,dur:.2},toad:{delay:.12,dur:.12}};let glides={};
   // Ducks thrown back by a tornado are lifted and twirled; by a black hole they shrink into it and pop out behind
   // (CSS, real time, lasting the slow motion). A buoy bounce hops the duck forward three times; a wave tumbles its
   // victims, a hook yanks one, a flip somersaults both, a dragon tosses, a kraken drags under.
@@ -483,7 +483,7 @@
   function startGlides(event,pre){
     sweep(event);flashHits(event);
     if(!event.before||!event.after)return;
-    const g=GLIDE[event.copied||event.skill]||{delay:0,dur:.18};
+    const g=GLIDE[event.copied||event.skill||event.type]||{delay:0,dur:.18};
     for(const [id,d] of Object.entries(event.after))if(Math.abs(d-event.before[id])>1e-9&&pre[id])glides[id]={from:pre[id].progress,start:event.time+g.delay,end:event.time+g.delay+g.dur};
   }
   // Winding river (drawing only): ducks bob along the map's bend, straight at the start and at the finish.
@@ -800,14 +800,14 @@
   const OBSTACLE_REVEAL=3,OBSTACLE_LEAD=1,OBSTACLE_SHOW=5,CHASE_GAP=14;
   // ---- Race room clock: every page (host and players) reads its race time off the room's clock, so all of them show
   // the same moment, a tab that sat in the background catches up exactly, and every page finishes together. Race time
-  // runs 1:1 except in the slow motion after each twist and in a photo finish, both worked out from the race itself.
+  // runs 1:1 except in the slow motion after each twist (Cậu Cóc's swap too) and in a photo finish, both worked out from the race itself.
   let slowCache={};
   const roomClocked=()=>!!(room&&current?.active?.startAt);
   const roomReal=()=>{const a=current.active;return (room.now()-a.startAt-(a.pausedMs||0))/1000;};
   function slowParts(){ // [from, to, rate] race-time spans that play slower, in order, not overlapping
     if(slowCache.race===race&&slowCache.fx===slowFx&&slowCache.photo===photoFinish)return slowCache.parts;
     const spans=[];
-    for(const e of race.events||[])if(e.type==='skill'||e.type==='hazard'){const last=spans.at(-1),to=e.time+SLOWMO_WINDOW;if(last&&e.time<=last[1]+1e-9)last[1]=Math.max(last[1],to);else spans.push([e.time,to]);}
+    for(const e of race.events||[])if(e.type==='skill'||e.type==='hazard'||e.type==='toad'){const last=spans.at(-1),to=e.time+SLOWMO_WINDOW;if(last&&e.time<=last[1]+1e-9)last[1]=Math.max(last[1],to);else spans.push([e.time,to]);}
     let parts=spans.map(([from,to])=>[from,to,slowmoRate()]);
     if(photoFinish){let from=race.duration-PHOTO_WINDOW;const photo=[];for(const [a,b] of spans){if(b<=from)continue;if(a>from)photo.push([from,a,PHOTO_RATE]);from=Math.max(from,b);}if(from<race.duration)photo.push([from,race.duration,PHOTO_RATE]);parts=[...parts,...photo].sort((p,q)=>p[0]-q[0]);}
     slowCache={race,fx:slowFx,photo:photoFinish,parts};return parts;

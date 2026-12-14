@@ -155,8 +155,8 @@
   const OBSTACLE_LABEL = { dodged: 'NÉ ĐẸP!', lucky: 'MAY MẮN NÉ ĐƯỢC!', over: 'BAY QUA CHƯỚNG NGẠI!', smashed: 'GIẪM NÁT CHƯỚNG NGẠI!', hit: 'VẤP CHƯỚNG NGẠI!', immune: 'KHÔNG HỀ HẤN!',
     grabbed: 'ĂN RUNE!', luckyRune: 'MAY MẮN ĂN RUNE!', missed: 'HỤT RUNE!', boosted: 'DÍNH CỤC TĂNG TỐC!' };
   const MAX_DODGES = 60, MAX_PLAYS = 6;
-  // Finish distance of a partial race (the display scale of a race room), keyed by its exact input: a new key press
-  // only adds the newest prefix, so rebuilding stays cheap however many keys were pressed.
+  // Finish distance of a partial race (the display scale of a race room), keyed by what it races with (castScale's prefix
+  // keys): a new key press only adds the newest prefix, so rebuilding stays cheap however many keys were pressed.
   const FINISH_CACHE = new Map();
   // Least recently used goes first, so a busy room keeps the prefixes it is still building on.
   function remember(key, make) {
@@ -1794,38 +1794,48 @@
     const scaleAt = dealt?.casts && scaled ? castScale() : () => finishDistance;
     const courseDistance = dealt?.casts && scaled ? scaleAt(0) : finishDistance; // scenery stays put across casts
     function castScale() {
-      const presses = (dealt.dodges || []).flatMap((list, id) => (list || []).map(press => ({ time: press[0], id, press })));
+      // j: where an input sits in its own list (a prefix's cache key below names it).
+      const presses = (dealt.dodges || []).flatMap((list, id) => (list || []).map((press, j) => ({ time: press[0], id, press, j })));
       // An answer only acts when its quiz settles, so its leg starts then.
       const answered = (dealt.answers || []).flatMap((a, id) => (a ? [{ time: quizzes[id] ? quizzes[id].at + QZ.time : a[0], id, answer: a }] : []));
       // ... and a riddle's answer when its riddle settles (chaos-v9).
       const settles = (id, a) => { const q = riddles.find(x => x.duck === id && a[0] >= x.at - 1e-9 && a[0] <= x.at + tuning.riddle.time + 1e-9); return q ? q.at + tuning.riddle.time : a[0]; };
-      const riddled = (dealt.riddles || []).flatMap((list, id) => (list || []).map(a => ({ time: settles(id, a), id, riddle: a })));
+      const riddled = (dealt.riddles || []).flatMap((list, id) => (list || []).map((a, j) => ({ time: settles(id, a), id, riddle: a, j })));
       // ... and a play when its slot settles (chaos-v12).
       const slotEnd = (id, a) => { const q = quizzes.find(x => x.duck === id && a[0] >= x.at - 1e-9 && a[0] <= x.at + QZ.time + 1e-9); return q ? q.at + QZ.time : a[0]; };
-      const played = (dealt.plays || []).flatMap((list, id) => (list || []).map(a => ({ time: slotEnd(id, a), id, play: a })));
+      const played = (dealt.plays || []).flatMap((list, id) => (list || []).map((a, j) => ({ time: slotEnd(id, a), id, play: a, j })));
       const timed = [...dealt.casts.map((time, id) => ({ time, id })).filter(c => c.time !== null && c.time < duration && !PASSIVE.has(racers[c.id].skill.id)),
         ...presses.filter(p => p.time < duration), ...answered.filter(a => a.time < duration), ...riddled.filter(a => a.time < duration), ...played.filter(a => a.time < duration)]
         .sort((a, b) => a.time - b.time || a.id - b.id || !!a.press - !!b.press || !!a.answer - !!b.answer || !!a.riddle - !!b.riddle || !!a.play - !!b.play || (a.play && b.play ? a.play[0] - b.play[0] : 0));
       const isCast = c => !c.press && !c.answer && !c.riddle && !c.play;
+      // Each prefix's cache key, grown one input at a time: the race without its inputs, then every input of the prefix in
+      // order (what it is, whose, its place in its list, its value). It leaves out what a partial race never reads: the aim of
+      // a duck that has not cast in it (an aim only rides with its cast) and whether an input list is empty or missing. So a
+      // duck's first key, its first play or an aimed cast keeps every earlier prefix cached (keying the whole partial lineup
+      // re-ran the race once per earlier input then: a freeze of a second or more on a slow page).
+      const keys = [JSON.stringify([version, names, duration, seed,
+        { ...lineup, casts: null, targets: null, dodges: !!lineup.dodges, answers: !!lineup.answers, riddles: !!lineup.riddles, plays: !!dealt.plays }])];
+      for (const c of timed) keys.push(`${keys[keys.length - 1]}|${c.press ? `d${c.id}.${c.j}` : c.answer ? `a${c.id}` : c.riddle ? `r${c.id}.${c.j}` : c.play ? `p${c.id}.${c.j}` : `c${c.id}`}=`
+        + JSON.stringify(c.press || c.answer || c.riddle || c.play || [c.time, lineup.targets?.[c.id] ?? null]));
       const finishWith = k => {
         if (k === timed.length) return finishDistance;
-        const first = timed.slice(0, k), cast = new Set(first.filter(isCast).map(c => c.id)), pressed = new Set(first.filter(c => c.press).map(c => c.press));
-        const told = new Set(first.filter(c => c.answer).map(c => c.id)), solved = new Set(first.filter(c => c.riddle).map(c => c.riddle)), playedNow = new Set(first.filter(c => c.play).map(c => c.play));
-        const partial = { ...lineup, casts: lineup.casts.map((time, id) => (cast.has(id) ? time : null)),
-          ...(lineup.dodges ? { dodges: lineup.dodges.map(list => list && list.filter(p => pressed.has(p))) } : {}),
-          ...(lineup.answers ? { answers: lineup.answers.map((a, id) => (told.has(id) ? a : null)) } : {}),
-          ...(lineup.riddles ? { riddles: lineup.riddles.map(list => list && list.filter(a => solved.has(a))) } : {}),
-          ...(dealt.plays ? { plays: lineup.plays.map(list => list && list.filter(a => playedNow.has(a))) } : {}) };
-        return remember(JSON.stringify([version, names, duration, seed, partial]), () => createRaceFor(version, rules, names, duration, seed, partial, false).results[0].finalDistance);
+        return remember(keys[k], () => {
+          const first = timed.slice(0, k), cast = new Set(first.filter(isCast).map(c => c.id)), pressed = new Set(first.filter(c => c.press).map(c => c.press));
+          const told = new Set(first.filter(c => c.answer).map(c => c.id)), solved = new Set(first.filter(c => c.riddle).map(c => c.riddle)), playedNow = new Set(first.filter(c => c.play).map(c => c.play));
+          const partial = { ...lineup, casts: lineup.casts.map((time, id) => (cast.has(id) ? time : null)),
+            ...(lineup.dodges ? { dodges: lineup.dodges.map(list => list && list.filter(p => pressed.has(p))) } : {}),
+            ...(lineup.answers ? { answers: lineup.answers.map((a, id) => (told.has(id) ? a : null)) } : {}),
+            ...(lineup.riddles ? { riddles: lineup.riddles.map(list => list && list.filter(a => solved.has(a))) } : {}),
+            ...(dealt.plays ? { plays: lineup.plays.map(list => list && list.filter(a => playedNow.has(a))) } : {}) };
+          return createRaceFor(version, rules, names, duration, seed, partial, false).results[0].finalDistance;
+        });
       };
       // The race being built is the next build's newest prefix: cache its finish now (only when every input of it is a leg,
       // so that prefix is exactly this race).
       if (dealt.casts.every((time, id) => time === null || timed.some(c => isCast(c) && c.id === id)) && (dealt.dodges || []).every(list => !list || list.every(p => p[0] < duration))
         && (dealt.answers || []).every(a => !a || a[0] < duration) && (dealt.riddles || []).every(list => !list || list.every(a => a[0] < duration))
         && (dealt.plays || []).every(list => !list || list.every(a => a[0] < duration)))
-        remember(JSON.stringify([version, names, duration, seed, { ...lineup, casts: [...lineup.casts], ...(lineup.dodges ? { dodges: lineup.dodges.map(list => list && [...list]) } : {}),
-          ...(lineup.answers ? { answers: lineup.answers.map(a => a && [...a]) } : {}), ...(lineup.riddles ? { riddles: lineup.riddles.map(list => list && list.map(a => [...a])) } : {}),
-          ...(dealt.plays ? { plays: lineup.plays.map(list => list && list.map(a => [...a])) } : {}) }]), () => finishDistance);
+        remember(keys[timed.length], () => finishDistance);
       const legs = [];
       let from = finishWith(0);
       timed.forEach((c, k) => { const to = finishWith(k + 1), next = timed[k + 1]?.time ?? duration; legs.push({ at: c.time, from, to }); from += (to - from) * (next - c.time) / (duration - c.time); });
