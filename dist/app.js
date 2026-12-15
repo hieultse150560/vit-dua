@@ -8,7 +8,7 @@
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261214-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261215-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -118,18 +118,20 @@
   const dayRuleOf=id=>RULE_BOOK.find(r=>r.id===id);
   const knownRule=id=>!!dayRuleOf(id);
   const isKiNgo=id=>C3.dayRules.some(r=>r.id===id);
-  // Each race draws its own kì ngộ, never the one just played. A big one about one race in two (the reverse at most
-  // once a day: session.rounds keep each round's twist), and never on a tiebreak.
+  // Each race draws its own kì ngộ, never one the day has already had (played: the rules in current.raceReplays) while a
+  // fresh one is left; only when none is does it repeat, still never the one just played. A big one about one race in
+  // two (the reverse at most once a day: session.rounds keep each round's twist), and never on a tiebreak.
   const BIG_SHARE=.5,roll=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
   // ?kingo=<id> on the host's page holds one kì ngộ for every race (to show a rule off, and for tests); a big one still
   // skips tiebreaks.
   const FORCED_KI_NGO=roomQuery.get('kingo');
   // Double points never come in the day's last round: every star still unused is spent there, and each would make it x4.
-  const drawDayRule=(previous=null,session=null,tie=false)=>{const last=!tie&&!!session&&session.rounds.length===session.roundLimit-1;
+  const drawDayRule=(previous=null,session=null,tie=false,played=[])=>{const last=!tie&&!!session&&session.rounds.length===session.roundLimit-1;
     if(isKiNgo(FORCED_KI_NGO)&&!(tie&&dayRuleOf(FORCED_KI_NGO).big)&&!(last&&FORCED_KI_NGO==='points2'))return FORCED_KI_NGO;
-    const reversed=!!session?.rounds?.some(r=>r.twist==='reverse'),big=!tie&&roll()<BIG_SHARE;
-    const fits=C3.dayRules.filter(r=>r.id!==previous&&!(r.id==='reverse'&&reversed)&&!(r.id==='points2'&&last)),pool=fits.filter(r=>!!r.big===big);
-    const from=pool.length?pool:fits;return from[Math.floor(roll()*from.length)].id;}; // an engine with no big rules: any
+    const reversed=!!session?.rounds?.some(r=>r.twist==='reverse'),big=!tie&&roll()<BIG_SHARE,sized=list=>list.filter(r=>!!r.big===big);
+    const fits=C3.dayRules.filter(r=>r.id!==previous&&!(r.id==='reverse'&&reversed)&&!(r.id==='points2'&&last)),fresh=fits.filter(r=>!played.includes(r.id));
+    // fresh of the size rolled, then any fresh (a tiebreak: mild only), then a repeat; an engine with no big rules: any
+    const from=[sized(fresh),...(tie?[]:[fresh]),sized(fits),fits].find(list=>list.length);return from[Math.floor(roll()*from.length)].id;};
   // A round's twist for the tournament: the kì ngộ that changes its points (regular rounds only).
   const twistOf=(a,type)=>{const id=type==='regular'?a?.lineup?.rule:null;return id==='reverse'||id==='points2'?id:null;};
   // Comeback luck for the players trailing the day's standings (regular rounds only), per duck they picked.
@@ -622,7 +624,7 @@
   function next(){
     if(viewer||!current||current.active)return;close('result-dialog');const status=outcome();
     if(status.status==='resolved'){current.stage='complete';save();render();showFinal();return;}
-    clearRace();current.type=status.status==='tie'?'tie':'regular';current.stage='picking';current.picks={};current.pilots=[];current.here=[];current.stars=[];delete current.lineup;if(current.rule)current.rule=drawDayRule(current.rule,current.session,current.type==='tie');starArmed=false;selected=participants()[0]?.id;save();render();
+    clearRace();current.type=status.status==='tie'?'tie':'regular';current.stage='picking';current.picks={};current.pilots=[];current.here=[];current.stars=[];delete current.lineup;if(current.rule)current.rule=drawDayRule(current.rule,current.session,current.type==='tie',(current.raceReplays||[]).map(r=>r.lineup?.rule));starArmed=false;selected=participants()[0]?.id;save();render();
   }
   function table(headers,rows){const wrap=node('div','result-table-wrap'),t=node('table','result-table'),head=node('thead'),tr=node('tr');headers.forEach(h=>tr.append(node('th','',h)));head.append(tr);const body=node('tbody');rows.forEach(row=>{const r=node('tr',row.coffee?'coffee-row':'');row.cells.forEach((cell,i)=>r.append(node('td',i===1?'name':i===row.cells.length-1?'total':'',cell)));body.append(r);});t.append(head,body);wrap.append(t);return wrap;}
   const TRIPS=new Set(['hit','boosted']); // chaos-v13: in the reversed round a lane thing met is a speed pad, as bad as a trip

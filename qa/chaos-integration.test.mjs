@@ -201,6 +201,18 @@ test('ten seven-player chaos rounds retain daily points and only assess60k/40k a
   } finally { await game.close(); }
 });
 
+test('a day never draws the same kì ngộ twice while fresh ones are left', async () => {
+  const game = loadGame({}, { url: 'http://localhost/' }); // no ?kingo: the host draws each race's kì ngộ
+  try {
+    setup(game);
+    for (let round = 0; round < 10; round++) { chooseAll(game); runRound(game); if (round < 9) game.click('result-next'); }
+    const rules = current(game).raceReplays.map(r => r.lineup.rule);
+    assert.equal(rules.length, 10);
+    assert.equal(new Set(rules).size, 10, rules.join(','));
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
 test('saved chaos-v1 active race restores with chaos-v1 and keeps its recap', async () => {
   const C1 = require('../dist/chaos-engine.js');
   const fixture = activeFixture({ engine: 'chaos-v1', roundLimit: 3 }), envelope = fixture.sessions[0];
