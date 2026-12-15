@@ -311,3 +311,67 @@ test('kì ngộ twist: a reverse round scores the finish backwards, points2 doub
   assert.throws(() => twisted(session, [0, 1, 2, 3], 'chaos'), /kì ngộ/i);
   assert.equal(add(make(4, { version: 5 }), [0, 1, 2, 3]).rounds[0].twist, undefined, 'a plain round has none');
 });
+
+// chaos-v16 surprise score kì ngộ: the hidden value (place, jar factor, boxes) rides in the round record.
+const v16Round = (s, order, twist, extra = {}, stars = []) => T.recordRound(s, { id: `r${s.rounds.length + 1}`, picks: picksFor(s.players), order, completedAt, stars, twist, ...extra });
+const points = s => s.rounds.at(-1).entries.map(e => e.points);
+const roundTrip = s => assert.deepEqual(T.validateSession(JSON.parse(JSON.stringify(s))), s);
+
+test('Số đỏ: the red place scores x3, a star doubles it again', () => {
+  let s = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'lucky', { place: 3 });
+  assert.deepEqual(points(s), [5, 4, 9, 2, 1]);
+  assert.equal(s.rounds[0].place, 3);
+  s = v16Round(s, [0, 1, 2, 3, 4], 'lucky', { place: 3 }, ['p2']);
+  assert.deepEqual(points(s), [5, 4, 18, 2, 1]);
+  roundTrip(s);
+  assert.equal(T.roundPoints(5, 1, false, 5, 'lucky', { place: 1 }), 15);
+});
+
+test('Lý Thông: the thief place swaps round points with the winner, stars after the swap', () => {
+  let s = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'thief', { place: 4 });
+  assert.deepEqual(points(s), [2, 4, 3, 5, 1]);
+  s = v16Round(s, [0, 1, 2, 3, 4], 'thief', { place: 4 }, ['p0']);
+  assert.deepEqual(points(s), [4, 4, 3, 5, 1], 'the winner\'s star doubles the stolen-down points');
+  assert.deepEqual(T.selectionOrder(s), ['p4', 'p3', 'p2', 'p1', 'p0'], 'the pick order still follows places');
+  roundTrip(s);
+});
+
+test('Hũ nhân: x1, x2, x3 or ÷2, ÷3 rounded up, stars after the jar', () => {
+  const jar = (f, stars = []) => points(v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'jar', { jar: f }, stars));
+  assert.deepEqual(jar(1), [5, 4, 3, 2, 1]);
+  assert.deepEqual(jar(2), [10, 8, 6, 4, 2]);
+  assert.deepEqual(jar(3), [15, 12, 9, 6, 3]);
+  assert.deepEqual(jar(-2), [3, 2, 2, 1, 1]);
+  assert.deepEqual(jar(-3), [2, 2, 1, 1, 1]);
+  assert.deepEqual(jar(-2, ['p0']), [6, 2, 2, 1, 1]);
+  roundTrip(v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'jar', { jar: -3 }));
+});
+
+test('Quà bất ngờ: a box costs 1, points boxes add theirs, the star never doubles a box', () => {
+  const gifts = { p4: 'loss', p0: 'godluck', p1: 'gold', p2: 'doze' };
+  const s = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'gift', { gifts }, ['p0']);
+  assert.deepEqual(points(s), [10 + 5 - 1, 4 + 6 - 1, 3 - 1, 2, 1 - 1 - 2]);
+  assert.deepEqual(s.rounds[0].entries.map(e => e.gift ?? null), ['godluck', 'gold', 'doze', null, 'loss']);
+  roundTrip(s);
+  assert.equal(T.roundPoints(5, 5, false, 5, 'gift', { gift: 'loss' }), -2, 'a round can go below zero');
+  assert.equal(T.giftBoxIds.length, 15);
+});
+
+test('surprise score records refuse values out of range or tampered', () => {
+  const base = make(5, { version: 5 }), order = [0, 1, 2, 3, 4];
+  assert.throws(() => v16Round(base, order, 'lucky', { place: 0 }), /kì ngộ/i);
+  assert.throws(() => v16Round(base, order, 'lucky', { place: 6 }), /kì ngộ/i);
+  assert.throws(() => v16Round(base, order, 'thief', { place: 1 }), /kì ngộ/i);
+  assert.throws(() => v16Round(base, order, 'jar', { jar: 4 }), /kì ngộ/i);
+  assert.throws(() => v16Round(base, order, 'gift', { gifts: { p0: 'ruby' } }), /quà/i);
+  assert.throws(() => v16Round(base, order, 'gift', { gifts: { p9: 'gold' } }), /quà/i);
+  assert.throws(() => v16Round(base, order, 'points2', { gifts: { p0: 'gold' } }), /quà/i);
+  assert.throws(() => v16Round(base, order, 'jar', { jar: 2, place: 3 }), /kì ngộ/i);
+  const saved = JSON.parse(JSON.stringify(v16Round(base, order, 'gift', { gifts: { p0: 'gold' } })));
+  const tampered = { ...saved, rounds: [{ ...saved.rounds[0], entries: saved.rounds[0].entries.map((e, i) => i === 0 ? { ...e, points: e.points + 1 } : e) }] };
+  assert.throws(() => T.validateSession(tampered), /điểm/);
+  const moved = { ...saved, rounds: [{ ...saved.rounds[0], entries: saved.rounds[0].entries.map((e, i) => i === 1 ? { ...e, gift: 'gold', points: 4 + 6 - 1 } : e) }] };
+  assert.ok(T.validateSession(moved), 'a second buyer is just another valid box');
+  const stray = JSON.parse(JSON.stringify(v16Round(base, order, 'lucky', { place: 2 })));
+  assert.throws(() => T.validateSession({ ...stray, rounds: [{ ...stray.rounds[0], entries: stray.rounds[0].entries.map((e, i) => i === 0 ? { ...e, gift: 'gold' } : e) }] }), /quà/i);
+});

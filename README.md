@@ -144,6 +144,29 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v16`: điểm bất ngờ, bốn kì ngộ mới
+
+Trận mới chạy `chaos-v16`: giống hệt `chaos-v15` (15 kì ngộ cũ và trận không có kì ngộ chạy y như cũ), thêm 4 luật lớn ⚡ đổi cách tính điểm của lượt. Giá trị bí mật sinh từ seed của trận, được ghi vào lượt đua (`round.place`, `round.jar`, `entry.gift`), nên tải lại hay xem lại vẫn ra đúng điểm. Màn kết quả lượt có thẻ của vị thần lộ bí mật, các hàng bị ảnh hưởng được tô vàng.
+
+- **🔴 Số đỏ** (Ông Địa): một hạng bí mật từ 1 tới số vịt. Vịt về đúng hạng đó được điểm lượt **×3**. Có thể ra ở vòng cuối.
+- **🦹 Lý Thông cướp công** (Lý Thông): một hạng bí mật từ 2 tới số vịt, lộ lúc về đích. Vịt ở hạng đó **đổi điểm lượt với vịt về nhất**.
+- **🏺 Hũ nhân bí ẩn** (Táo Quân): cả lượt nhân **×1, ×2, ×3** hoặc chia **÷2, ÷3** (chia thì làm tròn lên). Không ra ở vòng cuối, như Nhân đôi điểm.
+- **🎁 Quà bất ngờ** (Bà Chúa Kho): chỉ có khi chơi theo phòng. Sau lời vị thần, **chợ quà mở 8 giây**: mỗi người bấm **Mua quà – 1 điểm** (hoặc phím G) trên máy mình, bấm lại để trả. Chợ đóng 6 giây trước GO theo đồng hồ phòng (3 giây mở quà, rồi 3-2-1); lượt mua tới máy chủ sau lúc đóng thì không tính và máy người mua báo rõ. Các hộp mở lần lượt trên mọi máy trước 3-2-1; hộp trên sông có tác dụng ở giây 1 (🔀 ở khoảng 40–60% trận).
+
+Ngôi sao nhân đôi sau cùng (sau ×3, đổi điểm, hũ) nhưng **không bao giờ nhân điểm trong hộp quà**. Mỗi hộp quà trừ 1 điểm rồi cộng điểm của hộp. 15 loại hộp (tỉ lệ ở `GIFT_BOXES` trong engine, khoảng 58% là quà tốt):
+
+| Hộp | Tỉ lệ | Tác dụng |
+|---|---|---|
+| 💰 Hũ vàng / 🧧 Lì xì | 8% / 12% | +6 / +4 điểm |
+| 💎 Bùa Thần Tài | 8% | cộng thêm đúng điểm hạng (trước sao) |
+| 🚀 Vọt lên / 🐟 Cưỡi cá chép / 🎈 Bóng bay | 5% / 5% / 6% | vọt lên trước / nhanh 3 giây / bay vượt 1 con |
+| 🛡️ Bùa hộ mệnh / 🍀 Cỏ bốn lá | 6% / 5% | chặn đòn đầu tiên / qua 2 chướng ngại đầu |
+| 🪨 Hộp rỗng / 💸 Mất của | 10% / 7% | không có gì / −2 điểm nữa |
+| 😴 Ngủ gật / ⚡ Sét đánh / 🐢 Mai rùa / 🪝 Lưỡi câu | 5% / 6% / 5% / 6% | ngủ gật / bị sét / chậm 3 giây / bị kéo lùi |
+| 🔀 Đổi chỗ | 6% | giữa trận đổi chỗ với vịt kế bên |
+
+Giá hộp là **1 điểm** (bản nháp là 2): theo mô phỏng 1.500 trận 8 vịt, hộp trên sông ở giây 1 chỉ đổi khoảng ±0,2 hạng lúc về đích, nên giá 2 làm người mua lỗ trung bình. Với giá 1, người mua lời trung bình khoảng +0,2 điểm; xui nhất là −3 (💸 cộng giá hộp).
+
 ### `chaos-v15`: người lái có lợi hơn người vắng, kì ngộ giấu tới lúc vào trận
 
 Trận mới chạy `chaos-v15`: giống hệt `chaos-v14`, chỉ khác ở vịt không ai điều khiển. Nó qua chướng ngại trong làn (và ăn rune), đoán trúng câu đố, đạt mini game và đấu trường với **50%** (từ `chaos-v9` là 75%; `tuning.lane.luck` và `tuning.quiz.luck`). Ở vòng đảo ngược, mini game của nó vẫn tính ngược như cũ, nên cũng là 50%. Vịt có người lái chạy y như `chaos-v14`.

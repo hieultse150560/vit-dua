@@ -917,3 +917,20 @@ body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px re
 .quiz-row.duel{border:2px solid #e0a020;background:linear-gradient(90deg,#fff1d6,#ffe9e2);font-size:13px}
 .quiz-row.duel strong{color:#a3261b}
 .quiz-row.duel.bad strong{color:#5b4b48}
+/* chaos-v16 gift market under the god's words, the boxes opening, and the result card's reveal of the hidden value. */
+.gift-market{display:grid;gap:6px;margin-top:4px;padding-top:8px;border-top:1px dashed #e6c77a}
+.race-overlay .gift-market strong.gift-market-title{font-size:12px;letter-spacing:.6px;font-weight:800;color:#b3401f;text-shadow:none}
+.race-overlay .gift-market .gift-buy{justify-self:start;margin:0;padding:8px 14px;border:2px solid #c9481f;border-radius:10px;background:#d9542a;color:#fff8e9;font-size:12px;font-weight:800;box-shadow:0 3px 0 #9c3415;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.race-overlay .gift-market .gift-buy:hover{transform:translateY(-1px);box-shadow:0 4px 0 #9c3415}
+.race-overlay .gift-market .gift-buy:active{transform:translateY(2px);box-shadow:0 1px 0 #9c3415}
+.race-overlay .gift-market .gift-buy:focus-visible{outline:3px solid #f3d27a;outline-offset:2px}
+.race-overlay .gift-market .gift-buy[aria-pressed=true]{background:#fff4cf;color:#7a5a12;border-color:#e8a317;box-shadow:0 3px 0 #c58b12}
+.race-overlay .gift-market span.gift-count,.race-overlay .gift-market span.gift-late{font-size:11px;font-weight:700;color:#7a6440}
+.race-overlay .gift-market span.gift-late{color:#b3401f}
+.gift-boxes{list-style:none;margin:0;padding:0;display:grid;gap:3px;max-height:140px;overflow:auto}
+.gift-boxes li{font-size:11px;line-height:1.45;color:#3c4a3f;padding:3px 7px;border-radius:7px;background:#fff4dc;animation:god-say .3s ease-out both}
+.gift-boxes li.mine{background:#ffe2c2;font-weight:800;color:#8b3a16}
+.twist-reveal{margin:16px 0 0;padding:12px 15px;border:2px solid #f3d27a;border-radius:13px;background:linear-gradient(180deg,#fff4cf,#fffaf0);font-size:12px;line-height:1.6;font-weight:700;color:#6f4a14}
+.result-table .twist-row{background:#fff3cf}
+.result-table .twist-row td:first-child{box-shadow:inset 3px 0 0 #e8a317}
+@media (prefers-reduced-motion:reduce){.gift-boxes li{animation:none}.race-overlay .gift-market .gift-buy{transition:none}}

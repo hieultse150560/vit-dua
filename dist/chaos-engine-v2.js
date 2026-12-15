@@ -532,6 +532,45 @@
   // duels at `luck` 50% (75% since chaos-v9): a player who steers is ahead of one who does not.
   const TUNING_V15 = freeze(merged(TUNING_V13, { lane: { luck: 0.5 }, quiz: { luck: 0.5 } }));
   const V15_RULES = freeze({ ...V14_RULES, tuning: TUNING_V15 });
+  // chaos-v16: four surprise score kì ngộ (big). Số đỏ, Lý Thông and Hũ nhân leave the river alone: the race draws their
+  // hidden value (the red place, the thief's place 2..N, the jar factor; negative = divided), the day scores it.
+  // Quà bất ngờ: players buy sealed boxes in a market at the start (lineup.gifts); each buyer's box comes from the seed and
+  // their duck (giftBoxFor), a points box is scored by the day, a river box acts on the duck `gift.at` s after GO (🔀 at a
+  // moment between `swapFrom` and `swapTo` of the race). `good`: null = either way. A river box is about one lane thing.
+  const KI_NGO_V16 = freeze([...KI_NGO_V14,
+    { id: 'gift', name: 'Quà bất ngờ', icon: '🎁', big: true, description: 'Lúc xuất phát mở chợ quà 8 giây: ai muốn thì bỏ 1 điểm mua một hộp quà bí mật, có thể tốt có thể xấu.', says: 'Ta mở kho phát quà: 1 điểm một hộp, hên xui tự chịu!' },
+    { id: 'lucky', name: 'Số đỏ', icon: '🔴', big: true, description: 'Một hạng được chấm số đỏ bí mật, mở ở vạch đích: về đúng hạng đó điểm nhân ba.', says: 'Ta chấm số đỏ cho một hạng: về đúng hạng đó điểm nhân ba!' },
+    { id: 'thief', name: 'Lý Thông cướp công', icon: '🦹', big: true, description: 'Một hạng bí mật (từ hạng 2 trở xuống) đổi điểm với con về nhất, mở ở vạch đích.', says: 'Ta núp ở một hạng bí mật: về đích xong, hạng đó cướp công con về nhất!' },
+    { id: 'jar', name: 'Hũ nhân bí ẩn', icon: '🏺', big: true, description: 'Điểm cả ván nhân 1, 2, 3 hoặc chia 2, chia 3 (làm tròn lên), mở hũ ở vạch đích.', says: 'Ta niêm phong hũ nhân: điểm ván này nhân hay chia, mở hũ ở vạch đích mới biết!' }]);
+  const GIFT_BOXES = freeze([
+    { id: 'gold', name: 'Hũ vàng', icon: '💰', kind: 'points', good: true, weight: 8, says: '+6 điểm' },
+    { id: 'lixi', name: 'Lì xì', icon: '🧧', kind: 'points', good: true, weight: 12, says: '+4 điểm' },
+    { id: 'godluck', name: 'Bùa Thần Tài', icon: '💎', kind: 'points', good: true, weight: 8, says: 'điểm hạng nhân đôi' },
+    { id: 'rocket', name: 'Vọt lên', icon: '🚀', kind: 'river', good: true, weight: 5, says: 'vọt lên trước' },
+    { id: 'carp', name: 'Cưỡi cá chép', icon: '🐟', kind: 'river', good: true, weight: 5, says: 'lướt nhanh 3 giây' },
+    { id: 'shield', name: 'Bùa hộ mệnh', icon: '🛡️', kind: 'river', good: true, weight: 6, says: 'chặn đòn đầu tiên' },
+    { id: 'clover', name: 'Cỏ bốn lá', icon: '🍀', kind: 'river', good: true, weight: 5, says: 'qua 2 chướng ngại đầu' },
+    { id: 'balloon', name: 'Bóng bay', icon: '🎈', kind: 'river', good: true, weight: 6, says: 'bay vượt 1 con' },
+    { id: 'empty', name: 'Hộp rỗng', icon: '🪨', kind: 'points', good: false, weight: 10, says: 'không có gì' },
+    { id: 'loss', name: 'Mất của', icon: '💸', kind: 'points', good: false, weight: 7, says: '−2 điểm nữa' },
+    { id: 'doze', name: 'Ngủ gật', icon: '😴', kind: 'river', good: false, weight: 5, says: 'ngủ gật' },
+    { id: 'bolt', name: 'Sét đánh', icon: '⚡', kind: 'river', good: false, weight: 6, says: 'bị sét đánh' },
+    { id: 'turtle', name: 'Mai rùa', icon: '🐢', kind: 'river', good: false, weight: 5, says: 'bơi chậm 3 giây' },
+    { id: 'hook', name: 'Lưỡi câu', icon: '🪝', kind: 'river', good: false, weight: 6, says: 'bị kéo lùi' },
+    { id: 'swap', name: 'Đổi chỗ', icon: '🔀', kind: 'river', good: null, weight: 6, says: 'giữa trận đổi chỗ' }
+  ]);
+  // Each duck's box, by seed and duck only (its own stream per duck): who else buys never moves it.
+  const giftBoxFor = (seed, duck) => weighted(GIFT_BOXES, b => b.weight, randomFor(seed, (0x47494654 + duck) >>> 0)).id;
+  const TUNING_V16 = freeze(merged(TUNING_V15, { gift: { at: 1, surge: 1.5, surgeTime: 1, carp: 0.25, carpTime: 3, turtle: 0.3, turtleTime: 3, doze: 1.2, bolt: 1,
+    hook: 1.5, clover: 2, flyTime: 0.8, swapFrom: 0.4, swapTo: 0.6 } }));
+  const V16_RULES = freeze({ ...V15_RULES, tuning: TUNING_V16, kiNgo: KI_NGO_V16, gifts: true });
+  // The hidden value of a score kì ngộ, from its own stream.
+  function scoreSecret(rule, seed, count) {
+    if (rule === 'lucky') return { luckyPlace: 1 + randomFor(seed, 0x4c55434b).integer(count) };
+    if (rule === 'thief') return { thiefPlace: 2 + randomFor(seed, 0x54484946).integer(count - 1) };
+    if (rule === 'jar') return { jarFactor: [1, 2, 3, -2, -3][randomFor(seed, 0x4a415252).integer(5)] };
+    return {};
+  }
   // Skills and traits for each duck, dealt before the picks (chaos-v3); the same seed always deals the same lineup.
   function dealLineup(rules, count, seed) {
     const deckOf = (list, salt) => shuffled(Array.from({ length: Math.ceil(count / list.length) }, () => list).flat(), randomFor(seed, salt)).slice(0, count);
@@ -585,7 +624,10 @@
     // chaos-v14: the fast lanes (distinct ducks).
     const fast = lineup.fast === undefined ? null : lineup.fast;
     if (fast !== null && (!Array.isArray(fast) || fast.length > count || !fast.every(duck) || new Set(fast).size !== fast.length)) throw new RangeError('Làn nước xiết không hợp lệ.');
-    return { skills: read(lineup.skills, rules.skills, 'skill'), traits: read(lineup.traits, rules.traits, 'đặc tính'), luck, rule, casts, targets, pilots, dodges, answers, riddles, plays, fast };
+    // chaos-v16: who bought a box in the gift market, one boolean per duck.
+    const gifts = !rules.gifts || lineup.gifts === undefined ? null : lineup.gifts;
+    if (gifts !== null && (!Array.isArray(gifts) || gifts.length !== count || gifts.some(g => typeof g !== 'boolean'))) throw new RangeError('Danh sách mua quà không hợp lệ.');
+    return { skills: read(lineup.skills, rules.skills, 'skill'), traits: read(lineup.traits, rules.traits, 'đặc tính'), luck, rule, casts, targets, pilots, dodges, answers, riddles, plays, fast, gifts };
   }
   // Race room: the first moment from `earliest` that keeps `gap` from every busy moment. When the race is too full for
   // that before `limit`, the moment farthest from any of them (never before `earliest`, unless limit is earlier still).
@@ -636,7 +678,8 @@
       impairUntil: 0, impairKind: null, impairFactor: 1, immuneUntil: 0,
       guard: null, mirror: false, flyUntil: 0, swapUntil: 0, ghostUntil: 0, skillUsed: false, trait: null, giantUntil: 0, luck: 0, chargeUntil: 0, coins: null,
       // chaos-v4: extra speed windows, a stop, slowing windows that are not stuns, stun-proof time, a jump/dive, a rain cloud
-      speedUps: [], holdUntil: 0, slowMods: [], awakeUntil: 0, dodgeUntil: 0, dodgeKey: null, cloudUntil: 0
+      speedUps: [], holdUntil: 0, slowMods: [], awakeUntil: 0, dodgeUntil: 0, dodgeKey: null, cloudUntil: 0,
+      charms: 0 // chaos-v16 🍀: lane things still to pass on their own
     }));
     const boostCount = 1 + motionRng.integer(Math.min(count - 1, Math.ceil(count * 0.55)));
     const boosts = shuffled(ids, motionRng).slice(0, boostCount).map(id => {
@@ -771,6 +814,19 @@
       jump(first, last.distance, true); jump(last, lead, true);
       emit({ type: 'toad', actorId: last.id, targetId: first.id, outcome: 'swapped', icon: '🐸', label: 'CÓC KIỆN TRỜI: CON CHÓT ĐỔI CHỖ CON ĐẦU!', ranksBefore: ranks, before, after: snapshot([first, last]) });
     } });
+    // chaos-v16: a score kì ngộ's hidden value; under Quà bất ngờ each buyer's box, the river ones acting `gift.at` s after GO.
+    const secret = rules.gifts && dealt?.rule ? scoreSecret(dealt.rule.id, seed, count) : {};
+    const boxes = rules.gifts && dealt?.rule?.id === 'gift' ? ids.map(id => (dealt.gifts?.[id] ? giftBoxFor(seed, id) : null)) : null;
+    let swapAt = null;
+    if (boxes?.some(Boolean)) {
+      const GF = tuning.gift, opening = ids.filter(id => boxes[id]), swappers = opening.filter(id => boxes[id] === 'swap');
+      timers.push({ at: GF.at, run: () => { for (const id of opening) openBox(racers[id], GIFT_BOXES.find(b => b.id === boxes[id])); flush(); } });
+      if (swappers.length) {
+        const swapRng = randomFor(seed, 0x53574150);
+        swapAt = tick(duration * (GF.swapFrom + (GF.swapTo - GF.swapFrom) * swapRng.unit())) / HZ;
+        timers.push({ at: swapAt, run: () => { for (const id of swappers) giftSwap(racers[id], swapRng.unit() < 0.5); } });
+      }
+    }
     const bombs = [];
     const jumps = new Map();
     const ranked = () => [...racers].sort(compare);
@@ -814,6 +870,29 @@
     }
     function surge(racer, amount, seconds) {
       racer.surges.push({ until: tick(now + seconds) / HZ, rate: amount / seconds });
+    }
+    // chaos-v16 Quà bất ngờ: a box opens on its duck (a points box only shows; the day scores it).
+    function openBox(racer, box) {
+      const GF = tuning.gift, ranks = ranksNow(), before = snapshot([racer]);
+      let outcome = box.kind === 'points' ? 'points' : box.good ? 'boost' : 'hit';
+      if (box.id === 'rocket') surge(racer, pct(GF.surge), GF.surgeTime);
+      else if (box.id === 'carp') racer.speedUps.push({ from: now, until: tick(now + GF.carpTime) / HZ, extra: GF.carp });
+      else if (box.id === 'shield') { if (racer.guard !== 'buoy') racer.guard = 'bubble'; outcome = 'shield'; }
+      else if (box.id === 'clover') racer.charms = GF.clover;
+      else if (box.id === 'balloon') { const rank = ranks[racer.id]; jump(racer, rank > 1 ? landAhead(rank - 1, tuning.buoy.lead) : racer.distance + pct(tuning.buoy.leaderHop)); racer.flyUntil = tick(now + GF.flyTime) / HZ; outcome = 'fly'; }
+      else if (box.id === 'doze') outcome = impair(racer, 'asleep', GF.doze);
+      else if (box.id === 'bolt') outcome = impair(racer, 'capsized', GF.bolt);
+      else if (box.id === 'turtle') { if (racer.trait?.id === 'shell' || now < racer.awakeUntil) outcome = 'immune'; else racer.slowMods.push({ from: now, until: tick(now + GF.turtleTime) / HZ, factor: 1 - GF.turtle }); }
+      else if (box.id === 'hook') jump(racer, racer.distance - pct(GF.hook));
+      else if (box.id === 'swap') outcome = 'later';
+      emit({ type: 'gift', box: box.id, actorId: racer.id, icon: box.icon, label: `MỞ QUÀ: ${box.name.toLocaleUpperCase('vi-VN')}!`, outcome, ranksBefore: ranks, before, after: snapshot([racer]) });
+    }
+    // 🔀: the buyer swaps places with the duck just above (up) or just below; the other way when there is none that side.
+    function giftSwap(racer, up) {
+      const order = ranked(), at = order.indexOf(racer), other = order[up ? at - 1 : at + 1] || order[up ? at + 1 : at - 1], ranks = ranksNow(), before = snapshot([racer, other]), from = racer.distance;
+      jump(racer, other.distance, true); jump(other, from, true);
+      emit({ type: 'gift', box: 'swap', actorId: racer.id, targetId: other.id, icon: '🔀', label: ranks[other.id] < ranks[racer.id] ? 'QUÀ ĐỔI CHỖ: VƯỢT LÊN!' : 'QUÀ ĐỔI CHỖ: TỤT XUỐNG!',
+        outcome: 'swapped', ranksBefore: ranks, before, after: snapshot([racer, other]) });
     }
 
     // Defensive reactions (mirror, buoy) are their own activation events, emitted
@@ -1636,6 +1715,7 @@
         if (outcome !== 'missed') { racer.dodgeUntil = tick(now + O.hop) / HZ; racer.dodgeKey = kind.key; runeEffect(racer, { rune: { id: kind.rune }, good: true }); }
       } else {
         outcome = now < racer.flyUntil || now < racer.ghostUntil ? 'over' : now < racer.giantUntil ? 'smashed' : press?.[1] === kind.key ? 'dodged' : lucky ? 'lucky' : null;
+        if (!outcome && racer.charms > 0) { racer.charms--; outcome = 'lucky'; } // chaos-v16 🍀
         if (outcome) { if (outcome === 'dodged' || outcome === 'lucky') { racer.dodgeUntil = tick(now + O.hop) / HZ; racer.dodgeKey = kind.key; } }
         else if (pads) { surge(racer, pct(O.boost), O.boostTime); outcome = 'boosted'; } // chaos-v13: a trap too
         else if (item.trap !== undefined) { jump(racer, racer.distance - pct(tuning.traps.knock)); impair(racer, 'spinning', tuning.traps.spin); outcome = 'hit'; }
@@ -1853,6 +1933,7 @@
     return Object.freeze({
       version, seed, duration, sprintStart, ...(weather ? { weather } : {}), ...(dealt?.rule ? { rule: dealt.rule } : {}), ...(castWindow ? { castWindow } : {}),
       ...(toadAt !== null ? { toadAt } : {}), ...(fastLanes ? { fast: [...fastLanes] } : {}),
+      ...secret, ...(boxes ? { gifts: freeze([...boxes]) } : {}), ...(swapAt !== null ? { swapAt } : {}),
       ...(map ? { map: { id: map.id, name: map.name, icon: map.icon, description: map.description, bend: map.bend, zones: zones.map(z => ({ kind: z.kind, from: z.fromD / courseDistance, to: z.toD / courseDistance })) } } : {}),
       racers: publicRacers, results, boosts: freeze(boosts.map(b => ({ ...b }))), events: freeze(events),
       // chaos-v4 race rooms: where each obstacle line lies (share of the course) and what each lane meets there.
@@ -2009,7 +2090,14 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V15_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15,
+  // chaos-v16: what new races use. chaos-v15 with the four surprise score kì ngộ and the gift market's boxes.
+  const v16 = Object.freeze({ ...v15, version: 'chaos-v16', tuning: TUNING_V16, dayRules: KI_NGO_V16, kiNgo: KI_NGO_V16, giftBoxes: GIFT_BOXES, giftBoxFor,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v16', V16_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V16_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -2025,5 +2113,6 @@
   root.DuckChaosEngineV13 = v13;
   root.DuckChaosEngineV14 = v14;
   root.DuckChaosEngineV15 = v15;
+  root.DuckChaosEngineV16 = v16;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

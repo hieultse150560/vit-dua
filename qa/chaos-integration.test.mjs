@@ -59,7 +59,7 @@ test('duck cards show the skill and trait dealt for this round; the race uses ex
     setup(game);
     const cards = [...game.$('duck-grid').querySelectorAll('button')];
     assert.equal(cards.length, 7);
-    const lineup = current(game).lineup, V3 = game.window.DuckChaosEngineV15;
+    const lineup = current(game).lineup, V3 = game.window.DuckChaosEngineV16;
     for (let id = 0; id < cards.length; id++) {
       assert.ok(cards[id].querySelector('.skill-tag').textContent.includes(V3.skills.find(s => s.id === lineup.skills[id]).name));
       assert.ok(cards[id].querySelector('.talent-tag').textContent.includes(V3.traits.find(t => t.id === lineup.traits[id]).name));
@@ -74,7 +74,7 @@ test('duck cards show the skill and trait dealt for this round; the race uses ex
     assert.equal(restored.$('skill-reveal').querySelectorAll('[data-skill-id]').length, 0);
     assert.equal(restored.$('start').disabled, true);
     chooseAll(restored); restored.click('start');
-    assert.equal(current(restored).active.engine, 'chaos-v15');
+    assert.equal(current(restored).active.engine, 'chaos-v16');
     assert.equal(restored.$('selection').hidden, true);
     assert.equal(restored.$('track').hidden, false);
     const revealed = [...restored.$('skill-reveal').querySelectorAll('[data-skill-id]')];
@@ -108,7 +108,7 @@ test('F5 mid-race preserves revealed skills, event chronology, result and one-ti
     assert.deepEqual(round.entries, current(game).session.rounds[0].entries);
     assert.deepEqual(round.entries.map(e => e.points), [7, 6, 5, 4, 3, 2, 1]);
     assert.equal(current(restored).raceReplays.length, 1);
-    assert.deepEqual(current(restored).raceReplays[0], { id: round.id, seed: original.seed, engine: 'chaos-v15', lineup: original.lineup });
+    assert.deepEqual(current(restored).raceReplays[0], { id: round.id, seed: original.seed, engine: 'chaos-v16', lineup: original.lineup });
     restored.advance(100000);
     assert.equal(current(restored).session.rounds.length, 1);
     after = loadGame(restored.storage());
@@ -133,7 +133,7 @@ test('pre-update active season race keeps legacy simulation, then next round opt
     assert.deepEqual(current(game).session.rounds[0].entries.map(e => e.duckId), expected.results.map(r => r.id));
     assert.equal(current(game).raceReplays?.length ?? 0, 0);
     game.click('result-next'); chooseAll(game); game.click('start');
-    assert.equal(current(game).active.engine, 'chaos-v15');
+    assert.equal(current(game).active.engine, 'chaos-v16');
     noErrors(game);
   } finally { await game.close(); }
 });
@@ -213,6 +213,46 @@ test('a day never draws the same kì ngộ twice while fresh ones are left', asy
   } finally { await game.close(); }
 });
 
+// chaos-v16: Số đỏ, Lý Thông and Hũ nhân score the round from the race's hidden value, which the round keeps.
+for (const [rule, key] of [['lucky', 'place'], ['thief', 'place'], ['jar', 'jar']]) {
+  test(`kì ngộ ${rule}: the round records its hidden value and scores by it`, async () => {
+    const game = loadGame({}, { url: `http://localhost/?kingo=${rule}` });
+    try {
+      setup(game, 3);
+      chooseAll(game); runRound(game);
+      const e = current(game), round = e.session.rounds[0], replay = e.raceReplays.at(-1);
+      assert.equal(replay.engine, 'chaos-v16');
+      assert.equal(replay.lineup.rule, rule);
+      assert.equal(round.twist, rule);
+      assert.ok(round[key] !== undefined, `${key} kept`);
+      for (const entry of round.entries) assert.equal(entry.points, T.roundPoints(round.entries.length, entry.rank, !!entry.star, e.session.version, rule, { place: round.place ?? null, jar: round.jar ?? null }));
+      assert.ok(T.validateSession(plain(e.session)));
+      const shown = game.$('result-content').textContent, kids = [...game.$('result-content').children].map(c => c.className);
+      assert.ok(kids.indexOf('twist-reveal') >= 0 && kids.indexOf('twist-reveal') < kids.indexOf('result-table-wrap'), `the god's reveal comes before the table (after a photo finish card): ${kids}`);
+      if (rule === 'lucky') assert.ok(shown.includes(`Ông Địa chấm số đỏ: hạng ${round.place}`), shown);
+      if (rule === 'thief') assert.ok(shown.includes(`Lý Thông núp ở hạng ${round.place}`), shown);
+      if (rule === 'jar') assert.ok(shown.includes(`Táo Quân mở hũ: ${round.jar > 0 ? `×${round.jar}` : `÷${-round.jar}`}`), shown);
+      const marked = [...game.window.document.querySelectorAll('#result-content tbody tr.twist-row')].length;
+      assert.equal(marked, rule === 'lucky' ? 1 : rule === 'thief' ? 2 : 0, 'the rows the god touched light up');
+      const top = Math.max(...round.entries.map(x => x.points)), winner = round.entries.find(x => x.points === top);
+      assert.equal(game.$('result-title').textContent, names[Number(winner.playerId.slice(1))], 'the title names the round\'s top scorer');
+      noErrors(game);
+    } finally { await game.close(); }
+  });
+}
+
+test('jar and double points never come in the last round, the gift market never without a room', async () => {
+  const game = loadGame({}, { url: 'http://localhost/' });
+  try {
+    setup(game);
+    const rules = [];
+    for (let round = 0; round < 10; round++) { rules.push(current(game).rule); chooseAll(game); runRound(game); if (round < 9) game.click('result-next'); }
+    assert.ok(!['jar', 'points2'].includes(rules[9]), rules.join(','));
+    assert.ok(!rules.includes('gift'), rules.join(','));
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
 test('saved chaos-v1 active race restores with chaos-v1 and keeps its recap', async () => {
   const C1 = require('../dist/chaos-engine.js');
   const fixture = activeFixture({ engine: 'chaos-v1', roundLimit: 3 }), envelope = fixture.sessions[0];
@@ -234,7 +274,7 @@ test('saved chaos-v1 active race restores with chaos-v1 and keeps its recap', as
     assert.ok(recap, 'older v1 replay still opens');
     assert.ok(recap.textContent.includes(C1.talentFor(0).name), 'v1 recap still lists talents');
     game.click('result-next'); game.click('next'); chooseAll(game); game.click('start');
-    assert.equal(current(game).active.engine, 'chaos-v15');
+    assert.equal(current(game).active.engine, 'chaos-v16');
     noErrors(game);
   } finally { await game.close(); }
 });
@@ -244,8 +284,8 @@ test('new races carry a weather that the river shows', async () => {
   try {
     setup(game); chooseAll(game); game.click('start');
     const active = current(game).active;
-    assert.equal(active.engine, 'chaos-v15');
-    const race = game.window.DuckChaosEngineV15.createRace(names.map((_, id) => A.name(id)), 55, active.seed, active.lineup); // the lineup carries the day rule, which can change the weather
+    assert.equal(active.engine, 'chaos-v16');
+    const race = game.window.DuckChaosEngineV16.createRace(names.map((_, id) => A.name(id)), 55, active.seed, active.lineup); // the lineup carries the day rule, which can change the weather
     assert.ok(game.$('weather-label').textContent.includes(race.weather.name));
     assert.ok(game.window.document.querySelector('.race-water').classList.contains(`weather-${race.weather.id}`));
     assert.ok(game.$('map-name').textContent.includes(race.map.name.toUpperCase()), 'the river header names the map');

@@ -169,7 +169,7 @@
   const shut = (x, y) => line(`M${x - 3} ${y}Q${x} ${y + 2.5} ${x + 3} ${y}`, '#3b2a1e', 1.6);
   const blush = (x, y, r = 2.6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f2a08f" opacity=".6"/>`;
   const twinkle = (x, y, s, c = '#fff8c8') => `<path d="M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}Z" fill="${c}"/>`;
-  const coin = (x, y, r = 5.5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#tn-gold)" stroke="#a8700f"/><rect x="${x - r * .3}" y="${y - r * .3}" width="${r * .6}" height="${r * .6}" fill="#b8801a"/>`;
+  const coin = (x, y, r = 5.5, g = 'tn-gold') => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${g})" stroke="#a8700f"/><rect x="${x - r * .3}" y="${y - r * .3}" width="${r * .6}" height="${r * .6}" fill="#b8801a"/>`;
   const flame = (x, h, y = 116) => shape(`M${x - 6} ${y}C${x - 7} ${y - h * .5} ${x - 2} ${y - h * .6} ${x} ${y - h}C${x + 2} ${y - h * .6} ${x + 7} ${y - h * .5} ${x + 6} ${y}Z`, 'url(#tg-fire)', '#c43a10', .9);
   const pearl = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f6f3ff" stroke="#8f9cc4" stroke-width="1"/><circle cx="${x - r * .3}" cy="${y - r * .3}" r="${r * .3}" fill="#fff"/>`;
   // Rùa Thần Kim Quy (runes): the golden turtle rising from the lake, rune crystals and pearls floating around it.
@@ -432,7 +432,99 @@
     + `<circle cx="47" cy="39" r="5.6" fill="#fff" stroke="#3f5420"/><circle cx="73" cy="39" r="5.6" fill="#fff" stroke="#3f5420"/>` + eye(48.5, 40) + eye(71.5, 40) + line('M39 30.5L52 33.5M81 30.5L68 33.5', '#3f5420', 2.4)
     + `<circle cx="57" cy="49" r=".9" fill="#3f5420"/><circle cx="63" cy="49" r=".9" fill="#3f5420"/>` + line('M44 56Q60 62 76 56', '#3f5420', 1.6) + blush(41, 55, 3) + blush(79, 55, 3)
     + shape('M40 62Q60 70 80 62L81 68Q60 77 39 68Z', 'url(#co-scarf)', '#7a1410', 1) + `<circle cx="68" cy="71" r="3" fill="#e8463a" stroke="#7a1410"/>` + shape('M66.5 73L62 83L66.5 81L68.5 85L70.5 73Z', '#e8463a', '#7a1410', 1));
-  const GODS = Object.freeze({ chaos: GOD, runes: KIM_QUY, storm: THIEN_LOI, comeback: ONG_BUT, dense: THUY_TINH, games: CHU_CUOI, reverse: TE_THIEN, points2: THAN_TAI, duel2: THANH_GIONG, noskill: NGOC_HOANG, thriller: SON_TINH, wind: THAN_GIO, carp: CA_CHEP, trial: TRANG_QUYNH, toad: CAU_COC });
+  // A wrapped gift box: a lid, a ribbon down the front, a bow on top.
+  const gift = (x, y, w, h, fill, edge, tie) => {
+    const cx = x + w / 2, s = w / 5, ky = y - 3.5;
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.4" fill="${fill}" stroke="${edge}"/><rect x="${x - 1.5}" y="${ky}" width="${w + 3}" height="5" rx="1.4" fill="${fill}" stroke="${edge}"/>`
+      + `<rect x="${cx - s / 2}" y="${ky}" width="${s}" height="${h + 3.5}" fill="${tie}"/><g fill="${tie}" stroke="${edge}" stroke-width=".7">`
+      + `<ellipse cx="${cx - s}" cy="${ky - s / 2}" rx="${s}" ry="${s / 2}" transform="rotate(-25 ${cx - s} ${ky - s / 2})"/><ellipse cx="${cx + s}" cy="${ky - s / 2}" rx="${s}" ry="${s / 2}" transform="rotate(25 ${cx + s} ${ky - s / 2})"/><circle cx="${cx}" cy="${ky}" r="${s / 2}"/></g>`;
+  };
+  // Bà Chúa Kho (gift): the Lady of the Storehouse, grey hair under a crimson khăn vấn, red áo dài with a gold collar,
+  // holding out a red gift box tied in gold; small gifts and coins on the storehouse floor.
+  const BA_CHUA_KHO = godSvg(rad('bk-glow', '#fff6d6', '#ffc861') + lin('bk-robe', '#ef4a3c', '#a01c1c') + lin('bk-khan', '#b8282a', '#5e1010') + lin('bk-gold', '#ffe680', '#d99a1e') + lin('bk-box', '#ff5a4a', '#b0201e') + lin('bk-floor', '#c08a52', '#6e4424'),
+    aura('bk-glow') + coin(16, 34, 5, 'bk-gold') + coin(104, 42, 4.5, 'bk-gold') + coin(12, 70, 4, 'bk-gold') + twinkle(28, 52, 2.6) + twinkle(96, 24, 3) + twinkle(108, 70, 2.4)
+    + shape('M28 112C30 86 40 66 60 64C80 66 90 86 92 112Z', 'url(#bk-robe)', '#6e1010', 1.4)
+    + `<g fill="#ffd24a" opacity=".6"><circle cx="38" cy="102" r="1.8"/><circle cx="46" cy="108" r="1.5"/><circle cx="82" cy="102" r="1.8"/><circle cx="74" cy="108" r="1.5"/><circle cx="60" cy="108" r="1.8"/></g>`
+    + line('M66 67Q73 70 79 74', '#ffd24a', 1.8) + `<g fill="#ffd24a"><circle cx="70" cy="68.8" r="1.2"/><circle cx="75" cy="71.4" r="1.2"/></g>`
+    + limb('M41 74C35 82 37 90 45 93', '#d8382e', '#6e1010', 10) + limb('M79 74C85 82 83 90 75 93', '#d8382e', '#6e1010', 10)
+    + gift(47, 83, 26, 19, 'url(#bk-box)', '#7a1410', 'url(#bk-gold)') + hand(45, 93) + hand(75, 93) + shape('M52 61H68V66Q60 69 52 66Z', 'url(#bk-gold)', '#9a6410', 1)
+    + head(60, 42) + shape('M44 38C42 46 43 52 46 54L48 40Z', '#dcd8d0', '#9a968c', 1) + shape('M76 38C78 46 77 52 74 54L72 40Z', '#dcd8d0', '#9a968c', 1)
+    + `<g fill="#4fd1a5" stroke="#1f7d62" stroke-width=".7"><circle cx="45.5" cy="55.5" r="1.8"/><circle cx="74.5" cy="55.5" r="1.8"/></g>`
+    + shape('M41 37C38 24 48 17 60 17C72 17 82 24 79 37C73 33 67 32 60 32C53 32 47 33 41 37Z', 'url(#bk-khan)', '#3e0808', 1.1)
+    + line('M46 23Q58 27 66 33M74 23Q62 27 54 33', '#ffd24a', 1.4) + line('M42 35.4C48 32 54 31 60 31C66 31 72 32 78 35.4', '#ffd24a', 1.6) + line('M50 21Q60 18 70 21', '#e8584a', 1.2)
+    + line('M49 37Q53 35.8 57 37M63 37Q67 35.8 71 37', '#a8a49c', 1.6) + shut(53, 42) + shut(67, 42) + line('M47 41.6L45.4 40.6M73 41.6L74.6 40.6', '#c09070', .9)
+    + blush(49.5, 47) + blush(70.5, 47) + shape('M56.5 50Q60 53.5 63.5 50Z', '#d8584a', '#9a3a2a', .8)
+    + shape('M0 112H120V130H0Z', 'url(#bk-floor)', '#4e3018', 1.1) + line('M1 113.6H119', '#e0b07a', 1.4) + line('M0 121H120M30 112V121M78 112V121M54 121V130M100 121V130', '#8a5a32', 1)
+    + gift(5, 101, 15, 11, 'url(#bk-gold)', '#9a6410', '#e8463a') + gift(22, 105, 10, 7, '#ff9ec0', '#b04a6a', '#fff2c4') + gift(99, 99, 16, 13, '#4fb38a', '#1f6a4a', 'url(#bk-gold)')
+    + coin(44, 122, 4, 'bk-gold') + coin(86, 124, 4, 'bk-gold') + coin(66, 125, 3.5, 'bk-gold'));
+  // Ông Địa (lucky): the jolly earth god, bald head and big bare belly, laughing as he fans himself with a palm-leaf
+  // fan; a red lucky tag with an 8 hangs beside him, gold coins in the earth below.
+  const ONG_DIA = godSvg(rad('od-glow', '#fff8d6', '#ffd27a') + lin('od-shirt', '#fff3cc', '#e2b45e') + lin('od-belly', '#fbe0bc', '#eab48a') + lin('od-fan', '#f4e6a8', '#c9a050') + lin('od-tag', '#ff5a4a', '#c0281e') + lin('od-gold', '#ffe680', '#d99a1e') + lin('od-earth', '#a8743e', '#5a3a1e'),
+    aura('od-glow')
+    + line('M20 4V21', '#c0281e', 1) + shape('M12 27L20 20L28 27V54H12Z', 'url(#od-tag)', '#7a1410', 1.1) + `<circle cx="20" cy="26" r="1.6" fill="#fff6d6" stroke="#7a1410" stroke-width=".7"/>`
+    + `<g fill="none" stroke="#ffe680" stroke-width="2"><circle cx="20" cy="35.4" r="3.2"/><circle cx="20" cy="44.6" r="4.2"/></g>` + line('M15 51H25', '#ffd24a', 1)
+    + `<g fill="#e8463a" stroke="#a8261a" stroke-width=".6"><circle cx="34" cy="14" r="2.4"/><circle cx="8" cy="66" r="2"/><circle cx="112" cy="86" r="2.2"/></g>` + twinkle(36, 28, 2.4) + twinkle(6, 12, 2.2) + twinkle(110, 20, 2.6)
+    + shape('M22 112C20 86 36 66 60 64C84 66 100 86 98 112Z', 'url(#od-shirt)', '#8a5a1e', 1.4)
+    + shape('M50 65Q60 69 70 65C78 76 82 90 80 104H40C38 90 42 76 50 65Z', 'url(#od-belly)', '#9c6b45', 1.1) + line('M50 77Q54 80 58 77M62 77Q66 80 70 77', '#d89a70', 1)
+    + `<ellipse cx="60" cy="96" rx="20" ry="16" fill="url(#od-belly)" stroke="#9c6b45" stroke-width="1.2"/><ellipse cx="52" cy="88" rx="6" ry="3.2" fill="#fff" opacity=".4" transform="rotate(-25 52 88)"/>` + line('M57.5 100Q60 102.5 62.5 100', '#b07a52', 1.3)
+    + line('M50 65C42 76 38 92 40 112M70 65C78 76 82 92 80 112', '#d8483a', 3)
+    + limb('M38 76C30 84 30 94 36 100', '#f2d690', '#8a5a1e', 10) + hand(37, 101, 5.5)
+    + shape('M96 72C87 62 87 44 98 36C109 30 120 40 117 54C115 64 106 70 96 72Z', 'url(#od-fan)', '#8a6a2f', 1.2)
+    + line('M96 72L91 50M96 72L98 38M96 72L107 34M96 72L115 46M96 72L114 60', '#a8823a', .9) + line('M92 56C92 48 95 42 100 39', '#fffbe0', 1.6)
+    + line('M96 72L91 83', '#8a5a1e', 3.4) + limb('M80 74C85 80 88 82 90 82', '#f2d690', '#8a5a1e', 10) + hand(91, 81)
+    + `<ellipse cx="42" cy="47" rx="5" ry="7" fill="#f4cfa6" stroke="#9c6b45" stroke-width="1.2"/><ellipse cx="78" cy="47" rx="5" ry="7" fill="#f4cfa6" stroke="#9c6b45" stroke-width="1.2"/>`
+    + head(60, 42, 18) + `<ellipse cx="52" cy="30" rx="6" ry="3" fill="#fff" opacity=".5" transform="rotate(-20 52 30)"/>` + line('M55 31Q60 29.5 65 31', '#e0ac84', .9)
+    + shape('M43 36C40.5 39 40.5 44 43 47L46 40Z', '#5a4a3a', '#2b1d14', .8) + shape('M77 36C79.5 39 79.5 44 77 47L74 40Z', '#5a4a3a', '#2b1d14', .8)
+    + line('M48 36.5Q52.5 33.5 57 35.5M63 35.5Q67.5 33.5 72 36.5', '#5a4a3a', 2) + line('M49 42Q53 38.5 57 42M63 42Q67 38.5 71 42', '#3b2a1e', 1.8)
+    + `<circle cx="60" cy="46.5" r="2.6" fill="#eab48a"/>` + blush(47, 48, 3.6) + blush(73, 48, 3.6)
+    + shape('M51 50.5Q60 61 69 50.5Q60 53 51 50.5Z', '#c0473a', '#7a3a24', 1) + `<path d="M56 56Q60 54 64 56Q60 59 56 56Z" fill="#ff8a8a"/>`
+    + shape('M0 112C20 108 40 112 60 110C80 108 100 112 120 109V130H0Z', 'url(#od-earth)', '#3e2610', 1.1) + line('M10 120Q14 118 18 120M48 124Q52 122 56 124M96 122Q100 120 104 122', '#7a5430', 1.2)
+    + line('M106 110V102', '#4f8a32', 1.4) + shape('M106 104C102 100 98 101 97 103C100 105 103 105 106 104Z', '#7cc456', '#3f6b28', .8) + shape('M106 103C109 98 113 98 115 100C112 103 109 104 106 103Z', '#8fd16a', '#3f6b28', .8)
+    + coin(28, 119, 4.5, 'od-gold') + coin(76, 121, 4.5, 'od-gold') + coin(58, 125, 3.6, 'od-gold'));
+  // Lý Thông (thief): the sly villain of the Thạch Sanh tale in a dark green robe and scholar's cap, side-eye and smirk,
+  // rubbing his chin while one hand hides a stolen gold trophy behind his back.
+  const LY_THONG = godSvg(rad('ly-glow', '#f8f4dc', '#b8c48a') + lin('ly-robe', '#557a4a', '#223a26') + lin('ly-gold', '#ffe680', '#d99a1e') + lin('ly-hat', '#3a3a48', '#121218') + lin('ly-ground', '#6e5e3e', '#2e2618'),
+    aura('ly-glow')
+    + `<g transform="rotate(-14 26 78)">` + line('M15 64C8 64 8 73 16 73M37 64C44 64 44 73 36 73', '#c8901e', 2.2)
+    + shape('M14 61H38C38 73 33 80 26 80C19 80 14 73 14 61Z', 'url(#ly-gold)', '#9a6410') + `<ellipse cx="26" cy="61" rx="12" ry="2.6" fill="#fff2b0" stroke="#9a6410"/>`
+    + shape('M26 64.5L27.4 68.1L31.2 68.3L28.2 70.7L29.2 74.4L26 72.3L22.8 74.4L23.8 70.7L20.8 68.3L24.6 68.1Z', '#fff6c8', '#b8801a', .8) + line('M18 64C18 70 20 74 23 77', '#fff8d8', 1.4)
+    + `<rect x="23.5" y="80" width="5" height="8" fill="url(#ly-gold)" stroke="#9a6410"/><rect x="18" y="88" width="16" height="5" rx="1.2" fill="url(#ly-gold)" stroke="#9a6410"/></g>`
+    + twinkle(8, 50, 3) + twinkle(42, 48, 2.4) + twinkle(6, 84, 2.2)
+    + shape('M74 30C84 32 90 40 92 50L87 49C86 42 82 37 74 35Z', '#2a2a36', '#0a0a10', 1) + shape('M74 34C80 38 83 46 82 54L78 52C78 46 77 42 73 38Z', '#2a2a36', '#0a0a10', 1)
+    + shape('M30 112C32 88 42 68 60 66C78 68 88 88 90 112Z', 'url(#ly-robe)', '#14261a', 1.4) + line('M52 67L64 82M68 67L59 75', '#e6d8a6', 2.4) + line('M33 96Q60 102 87 96', '#7a4a24', 3.6)
+    + limb('M42 77C38 81 34 84 31 84', '#456a3e', '#14261a', 8) + hand(28.5, 84, 4.5) + limb('M78 75C88 71 86 63 77 61', '#456a3e', '#14261a')
+    + head(60, 43) + shape('M44 40C42 46 43 51 46 53L48 42Z', '#1e1a1a', '#0a0a10', 1) + shape('M76 40C78 46 77 51 74 53L72 42Z', '#1e1a1a', '#0a0a10', 1)
+    + shape('M43 37L45 21Q60 17 75 21L77 37Q60 33 43 37Z', 'url(#ly-hat)', '#0a0a10', 1.1) + line('M43.8 33.4Q60 29.6 76.2 33.4', '#8a6a3a', 2) + `<rect x="57" y="27.6" width="6" height="3.6" rx="1" fill="#4fd1a5" stroke="#1f7d62" stroke-width=".6"/>`
+    + line('M48.5 39L56.5 41.8', '#1e1a1a', 1.8) + line('M63.5 40.5Q67.5 36.5 72 39', '#1e1a1a', 1.8)
+    + `<g stroke="#2b1d14" stroke-width=".8"><ellipse cx="53" cy="46" rx="3.4" ry="2.3" fill="#fff"/><ellipse cx="67" cy="46" rx="3.4" ry="2.3" fill="#fff"/></g><g fill="#2b1d14"><circle cx="55" cy="46.5" r="1.5"/><circle cx="69" cy="46.5" r="1.5"/></g>`
+    + `<path d="M49 45.8C49.5 42.5 56.5 42.5 57 45.8ZM63 45.8C63.5 42.5 70.5 42.5 71 45.8Z" fill="#f4cfa6"/>` + line('M49 45.8H57M63 45.8H71', '#2b1d14', 1.8)
+    + line('M60 50C57 49 54 49.8 52.4 52M60 50C63 49 66 49.4 68 47.8', '#1e1a1a', 1.3) + line('M54.5 53.5Q59.5 55 66 51.5', '#7a4a2a', 1.4)
+    + shape('M58 58L60 64.5L62 58Q60 59 58 58Z', '#1e1a1a', '#1e1a1a', .6) + hand(71.5, 60, 4.6)
+    + shape('M0 110C18 106 38 110 60 108C82 106 100 110 120 107V130H0Z', 'url(#ly-ground)', '#1e1810', 1.1)
+    + `<g fill="#1e1810" opacity=".5"><ellipse cx="86" cy="122" rx="2.8" ry="1.4"/><ellipse cx="96" cy="117" rx="2.8" ry="1.4"/><ellipse cx="106" cy="123" rx="2.8" ry="1.4"/><ellipse cx="116" cy="118" rx="2.8" ry="1.4"/></g>` + line('M10 110L8 104M14 110L16 103M44 108L42 102M48 108L50 101', '#7a8a4a', 1.4));
+  // Táo Quân (jar): the Kitchen God in a winged official's hat (mũ cánh chuồn) and red-gold robe, holding a clay jar
+  // sealed with red paper; the carp he rides to Heaven leaps from the water beside him.
+  const TAO_QUAN = godSvg(rad('tq2-glow', '#fff4d6', '#ffb85a') + lin('tq2-robe', '#e8463a', '#9a1e1a') + lin('tq2-gold', '#ffe680', '#d99a1e') + lin('tq2-hat', '#3d3d50', '#14141e') + lin('tq2-clay', '#e0a06a', '#8a4a24') + lin('tq2-carp', '#ffd27a', '#f0601e') + lin('tq2-water', '#6cc8e0', '#1f6a9a'),
+    aura('tq2-glow') + twinkle(32, 16, 2.4) + twinkle(106, 58, 3) + twinkle(100, 86, 2.4)
+    + shape('M90 74C90 70 95 68 98 70C100 66 107 66 108 70C112 70 113 75 109 76H92C90 76 89 75 90 74Z', '#fff8ec', '#e0b080', 1)
+    + `<path d="M10 108Q6 98 14 89" ${TRAIL}/><g transform="translate(22 68) rotate(-70) scale(1.5)">` + shape('M-8 0L-15 -5L-13 0L-15 5Z', '#ff8a3d', '#a8461a', .7) + shape('M-1 -4.5L2 -8L4.5 -4Z', '#ff8a3d', '#a8461a', .6)
+    + shape('M-9 0C-4 -6 6 -6 10 0C6 6 -4 6 -9 0Z', 'url(#tq2-carp)', '#a8461a', .8) + line('M-3 -2Q-1 0 -3 2M1 -2.5Q3 0 1 2.5', '#fff2c4', .5) + '<circle cx="5.5" cy="-1.4" r="1.1" fill="#2b1d14"/>' + line('M9.4 1Q11 3 10.5 5.5', '#a8461a', .6) + '</g>'
+    + shape('M28 112C30 86 40 66 60 64C80 66 90 86 92 112Z', 'url(#tq2-robe)', '#6e1010', 1.4) + line('M50 65L60 78L70 65', '#ffd24a', 3)
+    + line('M32 100Q60 107 88 100', '#ffd24a', 3.6) + `<g fill="#4fd1a5" stroke="#1f7d62" stroke-width=".7"><rect x="32.5" y="98" width="5" height="4" rx="1"/><rect x="82.5" y="98" width="5" height="4" rx="1"/></g>`
+    + limb('M40 74C34 82 36 90 45 94', '#d43a2e', '#6e1010', 10) + limb('M80 74C86 82 84 90 75 94', '#d43a2e', '#6e1010', 10)
+    + shape('M52 81C42 84 40 96 45 103C48 107 72 107 75 103C80 96 78 84 68 81Z', 'url(#tq2-clay)', '#5e2e14', 1.3) + `<ellipse cx="51" cy="91" rx="2.6" ry="5" fill="#fff" opacity=".3" transform="rotate(20 51 91)"/>`
+    + `<rect x="50" y="77" width="20" height="5" rx="2" fill="#c07a44" stroke="#5e2e14"/>` + shape('M49 77C52 72 68 72 71 77Q60 79 49 77Z', '#f6e6c0', '#a8875a', 1) + line('M49.5 80.5Q60 83 70.5 80.5', '#7a4a24', 1.2)
+    + `<rect x="56" y="74" width="8" height="24" fill="#e8463a" stroke="#8a1e14" stroke-width=".8"/>` + line('M58 79H62M60 79V85M58 82H62M57.6 89Q60 87.5 62.4 89M60 89V94', '#ffd24a', 1) + hand(45, 94) + hand(75, 94)
+    + line('M46 27L24 31M74 27L96 31', '#14141e', 1.8)
+    + `<ellipse cx="17" cy="32" rx="9" ry="3.6" transform="rotate(8 17 32)" fill="url(#tq2-hat)" stroke="#d9a62a"/><ellipse cx="103" cy="32" rx="9" ry="3.6" transform="rotate(-8 103 32)" fill="url(#tq2-hat)" stroke="#d9a62a"/>`
+    + head(60, 42) + shape('M50 22C50 10 70 10 70 22Z', 'url(#tq2-hat)', '#0a0a10', 1.1) + `<circle cx="60" cy="12" r="2.2" fill="url(#tq2-gold)" stroke="#9a6410" stroke-width=".7"/>`
+    + shape('M43 35C42 22 50 17 60 17C70 17 78 22 77 35Z', 'url(#tq2-hat)', '#0a0a10') + line('M43 33H77', '#ffd24a', 3) + `<circle cx="60" cy="32.5" r="2.4" fill="#4fd1a5" stroke="#1f7d62" stroke-width=".7"/>`
+    + line('M49 37.5Q53 36 57 37.5M63 37.5Q67 36 71 37.5', '#1e1a1a', 1.6) + eye(53.5, 42) + eye(66.5, 42) + blush(49.5, 47) + blush(70.5, 47)
+    + shape('M60 48C56 46.5 51 47.5 48.5 51C52 49.5 56 49.6 60 49.6C64 49.6 68 49.5 71.5 51C69 47.5 64 46.5 60 48Z', '#1e1a1a', '#1e1a1a', .6) + line('M56.5 51.6Q60 53.6 63.5 51.6', '#9c6b45')
+    + shape('M57 54.5C57 59 58.5 62 60 64C61.5 62 63 59 63 54.5Q60 55.6 57 54.5Z', '#1e1a1a', '#1e1a1a', .6)
+    + shape('M0 112C10 108 20 112 30 110C40 108 50 112 60 110C70 108 80 112 90 110C100 108 110 112 120 110V130H0Z', 'url(#tq2-water)', '#0f4f80', 1.1)
+    + line('M4 113C8 110 14 110 18 113M84 113C88 110 94 110 98 113', '#f2ffff', 2) + line('M20 121H40M58 125H82M96 120H114', '#bff0ff', 1.4) + `<g fill="#f2ffff"><circle cx="6" cy="104" r="1.4"/><circle cx="15" cy="102" r="1.2"/><circle cx="11" cy="98" r="1"/></g>`);
+  const GODS = Object.freeze({ chaos: GOD, runes: KIM_QUY, storm: THIEN_LOI, comeback: ONG_BUT, dense: THUY_TINH, games: CHU_CUOI, reverse: TE_THIEN, points2: THAN_TAI, duel2: THANH_GIONG, noskill: NGOC_HOANG, thriller: SON_TINH, wind: THAN_GIO, carp: CA_CHEP, trial: TRANG_QUYNH, toad: CAU_COC, gift: BA_CHUA_KHO, lucky: ONG_DIA, thief: LY_THONG, jar: TAO_QUAN });
   const api = Object.freeze({ look, html, defs: DEFS, looks: Object.freeze(Object.keys(ART)), pools: POOLS, god: GOD, gods: GODS });
   root.DuckLaneArt = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -1,14 +1,14 @@
 (() => {
   'use strict';
-  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
+  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV16, C3v15=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
   // Saved races replay with the engine version they were started on. New races run chaos-v4 (C3: it keeps every chaos-v3 skill).
-  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
+  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3v15.version]:C3v15,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
   // Every page of a room must run the same code. BUILD matches the ?v= on index.html's scripts and styles (a test keeps
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261215-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261215-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -64,7 +64,7 @@
   const lastDealt=()=>current&&!current.active&&current.stage==='picking'&&Object.keys(current.picks).length===participants().length?queue().order.at(-1):null;
   // ⭐×2 when the star doubled the round (×4 on double points: the kì ngộ is a secret at the picks, so a star bets blind),
   // ⭐ when it was played without doubling.
-  const starDoubled=(entry,record)=>entry.points!==T.roundPoints(record.entries.length,entry.rank,false,current.session.version,record.twist||null);
+  const starDoubled=(entry,record)=>entry.points!==T.roundPoints(record.entries.length,entry.rank,false,current.session.version,record.twist||null,{place:record.place??null,jar:record.jar??null,gift:entry.gift??null});
   const starTimes=record=>record.twist==='points2'?'×4':'×2';
   const starMark=(entry,record)=>entry.star?(starDoubled(entry,record)?` ⭐${starTimes(record)}`:' ⭐'):'';
   const amountFor=id=>outcome().contributions?.find(c=>c.playerId===id)?.amount||0;
@@ -109,9 +109,9 @@
     &&(l.luck===undefined||Array.isArray(l.luck)&&l.luck.length===count&&l.luck.every(v=>Number.isInteger(v)&&v>=0&&v<=3))&&(l.rule===undefined||knownRule(l.rule))
     &&(l.casts===undefined||Array.isArray(l.casts)&&l.casts.length===count&&l.casts.every(t=>t===null||Number.isFinite(t)&&t>=0))
     &&(l.targets===undefined||Array.isArray(l.targets)&&l.targets.length===count&&l.targets.every(t=>t===null||duckNo(t,count)||Array.isArray(t)&&t.length>0&&t.every(x=>duckNo(x,count))&&new Set(t).size===t.length))
-    &&(l.pilots===undefined||Array.isArray(l.pilots)&&l.pilots.length===count&&l.pilots.every(p=>typeof p==='boolean'))&&(l.fast===undefined||Array.isArray(l.fast)&&l.fast.length<=count&&l.fast.every(x=>duckNo(x,count))&&new Set(l.fast).size===l.fast.length)&&(l.plays===undefined||Array.isArray(l.plays)&&l.plays.length===count)
+    &&(l.pilots===undefined||Array.isArray(l.pilots)&&l.pilots.length===count&&l.pilots.every(p=>typeof p==='boolean'))&&(l.fast===undefined||Array.isArray(l.fast)&&l.fast.length<=count&&l.fast.every(x=>duckNo(x,count))&&new Set(l.fast).size===l.fast.length)&&(l.plays===undefined||Array.isArray(l.plays)&&l.plays.length===count)&&(l.gifts===undefined||Array.isArray(l.gifts)&&l.gifts.length===count&&l.gifts.every(g=>typeof g==='boolean'))
     &&(l.dodges===undefined||Array.isArray(l.dodges)&&l.dodges.length===count&&l.dodges.every(d=>d===null||Array.isArray(d)&&d.length<=MAX_KEYS&&d.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&p[0]>=0&&DODGE_KEYS.includes(p[1]))));
-  const plainLineup=l=>({skills:[...l.skills],traits:[...l.traits],...(l.luck?{luck:[...l.luck]}:{}),...(l.rule?{rule:l.rule}:{}),...(l.casts?{casts:[...l.casts]}:{}),...(l.targets?{targets:l.targets.map(t=>Array.isArray(t)?[...t]:t)}:{}),...(l.pilots?{pilots:[...l.pilots]}:{}),...(l.dodges?{dodges:l.dodges.map(d=>d&&d.map(p=>[...p]))}:{}),...(l.answers?{answers:l.answers.map(x=>x&&[...x])}:{}),...(l.riddles?{riddles:l.riddles.map(x=>x&&x.map(a=>[...a]))}:{}),...(l.plays?{plays:l.plays.map(x=>x&&x.map(a=>[...a]))}:{}),...(l.fast?{fast:[...l.fast]}:{})});
+  const plainLineup=l=>({skills:[...l.skills],traits:[...l.traits],...(l.luck?{luck:[...l.luck]}:{}),...(l.rule?{rule:l.rule}:{}),...(l.casts?{casts:[...l.casts]}:{}),...(l.targets?{targets:l.targets.map(t=>Array.isArray(t)?[...t]:t)}:{}),...(l.pilots?{pilots:[...l.pilots]}:{}),...(l.dodges?{dodges:l.dodges.map(d=>d&&d.map(p=>[...p]))}:{}),...(l.answers?{answers:l.answers.map(x=>x&&[...x])}:{}),...(l.riddles?{riddles:l.riddles.map(x=>x&&x.map(a=>[...a]))}:{}),...(l.plays?{plays:l.plays.map(x=>x&&x.map(a=>[...a]))}:{}),...(l.fast?{fast:[...l.fast]}:{}),...(l.gifts?{gifts:[...l.gifts]}:{})});
   // Special rule: a new one each round (days made before rules existed have none).
   // chaos-v12: the kì ngộ (C3.dayRules) replaces the day rules; the older ones still rebuild races already played.
   const RULE_BOOK=[...C3.dayRules,...C3v11.dayRules,...C3v11.retiredDayRules];
@@ -125,15 +125,25 @@
   // ?kingo=<id> on the host's page holds one kì ngộ for every race (to show a rule off, and for tests); a big one still
   // skips tiebreaks.
   const FORCED_KI_NGO=roomQuery.get('kingo');
-  // Double points never come in the day's last round: every star still unused is spent there, and each would make it x4.
+  // Double points and the jar (chaos-v16) never come in the day's last round: every star still unused is spent there, and
+  // each would multiply. The gift market needs players' pages, so it never comes while no room is open.
+  const NOT_LAST=['points2','jar'];
   const drawDayRule=(previous=null,session=null,tie=false,played=[])=>{const last=!tie&&!!session&&session.rounds.length===session.roundLimit-1;
-    if(isKiNgo(FORCED_KI_NGO)&&!(tie&&dayRuleOf(FORCED_KI_NGO).big)&&!(last&&FORCED_KI_NGO==='points2'))return FORCED_KI_NGO;
+    if(isKiNgo(FORCED_KI_NGO)&&!(tie&&dayRuleOf(FORCED_KI_NGO).big)&&!(last&&NOT_LAST.includes(FORCED_KI_NGO)))return FORCED_KI_NGO;
     const reversed=!!session?.rounds?.some(r=>r.twist==='reverse'),big=!tie&&roll()<BIG_SHARE,sized=list=>list.filter(r=>!!r.big===big);
-    const fits=C3.dayRules.filter(r=>r.id!==previous&&!(r.id==='reverse'&&reversed)&&!(r.id==='points2'&&last)),fresh=fits.filter(r=>!played.includes(r.id));
+    const fits=C3.dayRules.filter(r=>r.id!==previous&&!(r.id==='reverse'&&reversed)&&!(NOT_LAST.includes(r.id)&&last)&&!(r.id==='gift'&&!room)),fresh=fits.filter(r=>!played.includes(r.id));
     // fresh of the size rolled, then any fresh (a tiebreak: mild only), then a repeat; an engine with no big rules: any
     const from=[sized(fresh),...(tie?[]:[fresh]),sized(fits),fits].find(list=>list.length);return from[Math.floor(roll()*from.length)].id;};
   // A round's twist for the tournament: the kì ngộ that changes its points (regular rounds only).
-  const twistOf=(a,type)=>{const id=type==='regular'?a?.lineup?.rule:null;return id==='reverse'||id==='points2'?id:null;};
+  const TWIST_IDS=['reverse','points2','lucky','thief','jar','gift'],twistOf=(a,type)=>{const id=type==='regular'?a?.lineup?.rule:null;return TWIST_IDS.includes(id)?id:null;};
+  // What the day records for a finished race (host and players alike): with a chaos-v16 twist, its hidden value from the
+  // race (the red or the thief's place, the jar factor) and each buyer's box, by player.
+  function roundInput(a,type){
+    const twist=twistOf(a,type),owner=duck=>Object.keys(current.picks).find(p=>current.picks[p]===duck);
+    const gifts=twist==='gift'&&race.gifts?Object.fromEntries(race.gifts.flatMap((box,duck)=>box?[[owner(duck),box]]:[])):null;
+    return {id:a.id,picks:{...current.picks},order:race.results.map(r=>r.id),completedAt:new Date().toISOString(),...(type==='regular'?{stars:starsOf()}:{}),...(twist?{twist}:{}),
+      ...(twist==='lucky'?{place:race.luckyPlace}:twist==='thief'?{place:race.thiefPlace}:{}),...(twist==='jar'?{jar:race.jarFactor}:{}),...(gifts?{gifts}:{})};
+  }
   // Comeback luck for the players trailing the day's standings (regular rounds only), per duck they picked.
   const luckOf=()=>current&&current.type==='regular'&&!isLegacy()?T.luckLevels(current.session):{};
   // Luck works for the whole trailing half, but only the player(s) dead last get the visible clover.
@@ -262,7 +272,7 @@
   function renderHistory(){
     const regular=current.session.rounds.map(r=>({r,type:'regular'})), ties=current.session.tiebreaks.map(r=>({r,type:'tie'}));
     const records=[...regular,...ties];
-    $('round-history').replaceChildren(...(records.length?records.map(({r,type})=>{const b=node('button','history-card'),winner=topOf(r);b.disabled=!!current.active;b.append(node('span','',type==='tie'?'⚖ LƯỢT PHÂN ĐỊNH':`VÒNG ${String(r.number).padStart(2,'0')}`),node('strong','',`🥇 ${playerName(winner.playerId)}`),node('small','',`${A.name(winner.duckId)}${type==='regular'?` · +${winner.points} điểm`:' · Không cộng điểm'}`));b.onclick=()=>showRound(r,type,false);return b;}):[node('p','empty','Chưa có vòng đua nào. Cả hội sẵn sàng chưa?')]));
+    $('round-history').replaceChildren(...(records.length?records.map(({r,type})=>{const b=node('button','history-card'),winner=topOf(r);b.disabled=!!current.active;b.append(node('span','',type==='tie'?'⚖ LƯỢT PHÂN ĐỊNH':`VÒNG ${String(r.number).padStart(2,'0')}`),node('strong','',`🥇 ${playerName(winner.playerId)}`),node('small','',`${A.name(winner.duckId)}${type==='regular'?` · ${signed(winner.points)} điểm`:' · Không cộng điểm'}`));b.onclick=()=>showRound(r,type,false);return b;}):[node('p','empty','Chưa có vòng đua nào. Cả hội sẵn sàng chưa?')]));
   }
   function focusDuck(id){const target=id===undefined?null:$('duck-grid').querySelector(`[data-duck-id="${id}"]:not(:disabled)`);(target||$('duck-grid').querySelector('button:not(:disabled)'))?.focus({preventScroll:true});}
   // own: the player picked on their own device, so they steer their duck through the obstacles.
@@ -330,7 +340,7 @@
   function eventItem(event,picks){const item=node('li','race-event',`${event.time.toFixed(1)}s · ${eventText(event,picks)}`);item.dataset.eventId=String(event.id);item.dataset.eventTime=String(event.time);return item;}
   // Twist banner: newest twist in big type; simultaneous twists are counted.
   // Colours: red harms, green self-buffs, purple tricks (swaps, traps, lullabies), blue guards.
-  const TWIST_TONE={blocked:'guard',reflected:'guard',immune:'guard',swapped:'swap',dropped:'swap',asleep:'swap',fly:'boost',boost:'boost',jackpot:'boost',mistake:'boost',pull:'boost',ghost:'boost',roll:'boost',giant:'boost',eat:'boost',awake:'boost',ride:'boost',teleport:'swap',startled:'swap',none:'swap',won:'boost'}, TONE_HZ={harm:220,boost:880,swap:660,guard:520};
+  const TWIST_TONE={blocked:'guard',reflected:'guard',immune:'guard',swapped:'swap',dropped:'swap',asleep:'swap',fly:'boost',boost:'boost',jackpot:'boost',mistake:'boost',pull:'boost',ghost:'boost',roll:'boost',giant:'boost',eat:'boost',awake:'boost',ride:'boost',teleport:'swap',startled:'swap',none:'swap',won:'boost',shield:'guard',points:'boost'}, TONE_HZ={harm:220,boost:880,swap:660,guard:520};
   function twistTone(event){return TWIST_TONE[event.outcome]||(event.outcome==='fallback'&&event.skill!=='mirror'?'boost':'harm');}
   // chaos-v3 skill tier (S/A/B/C) of an event; a copycat plays at the tier of what it copied. Older races have none.
   const tierOf=e=>e.type==='skill'&&race?.racers[0]?.skill?.tier?skillOf(e.copied||e.skill)?.tier||null:null;
@@ -352,7 +362,7 @@
     banner.replaceChildren(node('span','twist-icon',icon),letters);banner.className=`twist-banner ${event.finale?'finale':gold?'gold':kind}${high?' low':''}${intro?' after-intro':''}`;void banner.offsetWidth;banner.hidden=false;bannerUntil=event.time+1.2;
     startSlowmo(list,kind,tier);
     if(!playSfx(list,[...(intro?[['drop',event.time]]:[]),...(gold?[['sparkle',event.time+.3*SLOWMO_WINDOW]]:[])]))tone(TONE_HZ[kind],.12);
-    const talk=list.findLast(e=>e.type==='skill')||event;narrate(window.DuckCommentary?.line(talk,id=>owners[id]||A.name(id)),talk.type==='skill'?3:2);
+    const talk=list.findLast(e=>e.type==='skill')||event;narrate(list.every(e=>e.type==='gift')?giftTalk(list):window.DuckCommentary?.line(talk,id=>owners[id]||A.name(id)),talk.type==='skill'?3:2);
   }
   // S-tier intro: the river dims for a beat under a big skill-name card (CSS, real time, inside the slow motion it already has).
   function sIntro(event){
@@ -499,7 +509,7 @@
   function drawEvents(elapsed){
     if(!race.events)return;
     let changed=false;const fresh=[];
-    while(eventCursor<race.events.length&&race.events[eventCursor].time<=elapsed+1e-8){const event=race.events[eventCursor];if(LANE_FX[event.type]){if(phase==='running'&&elapsed-event.time<.3)LANE_FX[event.type](event,elapsed);eventCursor++;continue;}$('event-history').append(eventItem(event));if(phase==='running'&&elapsed-event.time<.3){const pre=race.sample(Math.max(0,event.time-.051));startGlides(event,pre);scheduleGain(event);visuals?.event(event,currentSample,elapsed,pre);if(event.type==='skill'||event.type==='hazard'||event.type==='duel'||event.type==='toad')fresh.push(event);if(event.type==='duel')duelFx(event,elapsed);}eventCursor++;changed=true;}
+    while(eventCursor<race.events.length&&race.events[eventCursor].time<=elapsed+1e-8){const event=race.events[eventCursor];if(LANE_FX[event.type]){if(phase==='running'&&elapsed-event.time<.3)LANE_FX[event.type](event,elapsed);eventCursor++;continue;}$('event-history').append(eventItem(event));if(phase==='running'&&elapsed-event.time<.3){const pre=race.sample(Math.max(0,event.time-.051));startGlides(event,pre);scheduleGain(event);visuals?.event(event,currentSample,elapsed,pre);if(event.type==='skill'||event.type==='hazard'||event.type==='duel'||event.type==='toad'||event.type==='gift'&&event.outcome!=='points')fresh.push(event);if(event.type==='duel')duelFx(event,elapsed);}eventCursor++;changed=true;}
     if(fresh.length)showBanner(fresh);else if(bannerUntil&&elapsed>=bannerUntil)hideBanner();
     if(changed){const recent=race.events.slice(0,eventCursor).filter(e=>!LANE_FX[e.type]).slice(-3);$('event-feed').replaceChildren(...recent.map(e=>node('p','live-event',eventText(e))));}
     const visible=runeSpawns.filter(e=>e.time<=elapsed&&elapsed<e.pickupTime),key=visible.map(e=>e.id).join('|');
@@ -511,7 +521,7 @@
     if(viewer||!current||current.active||current.stage!=='picking'||currentSeason()?.closedAt)return;
     // Last round: any star still unused is spent now (covers random picks and older saves).
     if(current.type==='regular'){const forced=participants().map(p=>p.id).filter(id=>T.starForced(current.session,id)&&!starsOf().includes(id));if(forced.length)current.stars=[...starsOf(),...forced];}
-    try{T.selectionState(current.session,current.type,current.picks);T.validatePicks(participants(),current.picks);ensureLineup();if(!isLegacy()){const luck=luckByDuck();current.lineup={...plainLineup(current.lineup),...(luck.some(Boolean)?{luck}:{}),...(current.rule?{rule:current.rule}:{}),casts:room?Array(participants().length).fill(null):undefined,...(room?obstacleCrew():{})};}race=isLegacy()?DuckRaceEngine.createRace(participants().map((_,i)=>A.name(i)),current.session.duration):C3.createRace(participants().map((_,i)=>A.name(i)),current.session.duration,undefined,current.lineup);}catch(e){toast(e.message);return;}
+    try{T.selectionState(current.session,current.type,current.picks);T.validatePicks(participants(),current.picks);ensureLineup();if(!isLegacy()){const luck=luckByDuck();current.lineup={...plainLineup(current.lineup),...(luck.some(Boolean)?{luck}:{}),...(current.rule?{rule:current.rule}:{}),casts:room?Array(participants().length).fill(null):undefined,...(room?obstacleCrew():{}),...(room&&current.rule==='gift'?{gifts:Array(participants().length).fill(false)}:{})};}race=isLegacy()?DuckRaceEngine.createRace(participants().map((_,i)=>A.name(i)),current.session.duration):C3.createRace(participants().map((_,i)=>A.name(i)),current.session.duration,undefined,current.lineup);}catch(e){toast(e.message);return;}
     const lead=COUNTDOWN+introOf(race);roomStartAt=room?room.now()+lead*1000:0;stop();current.active={id:uuid(),seed:race.seed,elapsed:0,countdownLeft:lead,...(isLegacy()?{}:{engine:C3.version,lineup:plainLineup(current.lineup),...(room?{startAt:roomStartAt,pausedMs:0}:{})})};save();beginRace();
   }
   // The race comes into view at the start: the arena's top; on a player's page as far down as puts the last lane just
@@ -525,18 +535,20 @@
   function beginRace(){
     phase='countdown';lastTime=performance.now();lastSaved=lastTime;lastTick=Math.ceil(current.active.countdownLeft);sprintAnnounced=false;leadersKey='';render();makeTrack();activateAudio();tone(520);
     $('restore-notice').hidden=true;$('arena-title').textContent='Chuẩn bị xuất phát…';$('race-overlay').hidden=false;$('overlay-number').textContent=String(Math.max(1,lastTick));$('overlay-text').textContent=race.weather?`Chuẩn bị nào! · ${race.weather.icon} ${race.weather.name}`:'Chuẩn bị nào!';$('resume-overlay').hidden=true;$('sprint-label').textContent='ĐANG VÀO VỊ TRÍ';$('live-leaders').replaceChildren();
-    introOn=null;showIntro(current.active.countdownLeft>COUNTDOWN);
+    introOn=null;marketKey='';giftSending=null;giftTold='';showIntro(current.active.countdownLeft>COUNTDOWN);
     scrollToRace();
     schedule();
   }
   // Kì ngộ (chaos-v12): before the 3-2-1 the kì ngộ's mascot rises over the river on every page and announces the race's rule (never
   // the duel: that comes as a surprise mid-race, called DUEL_WARN s ahead). Only the countdown grows (startAt moves with it), so the race and the room clock are untouched.
-  const COUNTDOWN=3,INTRO=6,introOf=r=>r?.rule&&engineFor(r.version)?.kiNgo?INTRO:0;let introOn=null;
+  // chaos-v16 Quà bất ngờ: after Bà Chúa Kho's words her gift market opens GIFT_MARKET s, then GIFT_OPEN s of boxes opening.
+  const COUNTDOWN=3,INTRO=6,GIFT_MARKET=8,GIFT_OPEN=3,introOf=r=>r?.rule&&engineFor(r.version)?.kiNgo?INTRO+(r.rule.id==='gift'?GIFT_MARKET+GIFT_OPEN:0):0;let introOn=null;
   // Each kì ngộ has its own mascot who comes to announce it (art: DuckLaneArt.gods): [name, how they arrive, icon].
   const MASCOTS={chaos:['Hà Bá','giáng thế','🌊'],runes:['Rùa Thần Kim Quy','nổi lên','🐢'],storm:['Thiên Lôi','giáng thế','⚡'],comeback:['Ông Bụt','hiện lên','✨'],
     dense:['Thủy Tinh','dâng nước','🌊'],games:['Chú Cuội','xuống trần','🌕'],reverse:['Tề Thiên Đại Thánh','giáng thế','🐒'],points2:['Thần Tài','gõ cửa','💰'],
     duel2:['Thánh Gióng','xuất trận','🔥'],noskill:['Ngọc Hoàng','ban chiếu','📜'],thriller:['Sơn Tinh','dời núi','⛰️'],
-    wind:['Thần Gió','nổi gió','🌬️'],carp:['Cá Chép','vượt Vũ Môn','🐟'],trial:['Trạng Quỳnh','ra đề','🎯'],toad:['Cậu Cóc','kiện trời','🐸']};
+    wind:['Thần Gió','nổi gió','🌬️'],carp:['Cá Chép','vượt Vũ Môn','🐟'],trial:['Trạng Quỳnh','ra đề','🎯'],toad:['Cậu Cóc','kiện trời','🐸'],
+    gift:['Bà Chúa Kho','mở kho','🏮'],lucky:['Ông Địa','chấm số','🧧'],thief:['Lý Thông','cướp công','🦹'],jar:['Táo Quân','mở hũ','🏺']};
   const mascotOf=id=>{const [name,arrives,icon]=MASCOTS[id]||MASCOTS.chaos;return {name,arrives,icon};};
   const duelPairs=r=>(r?.quizzes||[]).filter(q=>q.vs!==undefined&&q.duck<q.vs);
   function showIntro(on){
@@ -588,7 +600,7 @@
     raf=null;if(!current?.active||!['countdown','running'].includes(phase))return;
     let delta=Math.max(0,(now-lastTime)/1000);lastTime=now;const a=current.active;
     if(phase==='countdown'){
-      const consumed=Math.min(delta,a.countdownLeft);a.countdownLeft-=consumed;delta-=consumed;const intro=a.countdownLeft>COUNTDOWN;showIntro(intro);const count=Math.max(1,Math.ceil(a.countdownLeft));if(!intro&&count!==lastTick){$('overlay-number').textContent=count;lastTick=count;tone(520);}
+      const consumed=Math.min(delta,a.countdownLeft);a.countdownLeft-=consumed;delta-=consumed;const intro=a.countdownLeft>COUNTDOWN;showIntro(intro);if(intro)renderMarket(a.countdownLeft);const count=Math.max(1,Math.ceil(a.countdownLeft));if(!intro&&count!==lastTick){$('overlay-number').textContent=count;lastTick=count;tone(520);}
       if(a.countdownLeft<=0){phase='running';showIntro(false);if(viewer)scrollToRace();say(window.DuckCommentary?.start(race));$('race-overlay').hidden=true;$('pause').disabled=false;$('river').classList.add('is-running');$('arena-title').textContent='Quạc quạc… tăng tốc nào!';$('arena-label').textContent=current.type==='tie'?'ĐUA PHỤ · KHÔNG CỘNG ĐIỂM':`LƯỢT ${current.session.rounds.length+1} · ĐANG ĐUA`;$('race-status').textContent=race.events?'Skill tự kích hoạt · Theo dõi rune và nhật ký bên trên.':'Cổ vũ cho vịt của bạn — chờ cú bứt phá 5 giây cuối!';$('sprint-label').textContent='CỔ VŨ CHO CHÚ VỊT CỦA BẠN';tone(820,.25);lastTick=-1;}
     }
     if(phase==='running'){
@@ -609,7 +621,7 @@
   }
   function finish(){
     if(!current.active)return;if(viewer){viewerFinish();return;}stop();const type=current.type,a=current.active;
-    const input={id:a.id,picks:{...current.picks},order:race.results.map(r=>r.id),completedAt:new Date().toISOString(),...(type==='regular'?{stars:starsOf()}:{}),...(twistOf(a,type)?{twist:twistOf(a,type)}:{})};
+    const input=roundInput(a,type);
     try{current.session=type==='tie'?T.recordTiebreak(current.session,input):T.recordRound(current.session,input);}catch(e){phase='paused';toast(`Chưa ghi được điểm: ${e.message}`);return;}
     if(engineFor(a.engine)){current.raceReplays??=[];if(!current.raceReplays.some(r=>r.id===a.id))current.raceReplays.push({id:a.id,seed:a.seed,engine:a.engine,...(a.lineup?{lineup:plainLineup(a.lineup)}:{})});}
     endAmbience();
@@ -626,20 +638,40 @@
     if(status.status==='resolved'){current.stage='complete';save();render();showFinal();return;}
     clearRace();current.type=status.status==='tie'?'tie':'regular';current.stage='picking';current.picks={};current.pilots=[];current.here=[];current.stars=[];delete current.lineup;if(current.rule)current.rule=drawDayRule(current.rule,current.session,current.type==='tie',(current.raceReplays||[]).map(r=>r.lineup?.rule));starArmed=false;selected=participants()[0]?.id;save();render();
   }
-  function table(headers,rows){const wrap=node('div','result-table-wrap'),t=node('table','result-table'),head=node('thead'),tr=node('tr');headers.forEach(h=>tr.append(node('th','',h)));head.append(tr);const body=node('tbody');rows.forEach(row=>{const r=node('tr',row.coffee?'coffee-row':'');row.cells.forEach((cell,i)=>r.append(node('td',i===1?'name':i===row.cells.length-1?'total':'',cell)));body.append(r);});t.append(head,body);wrap.append(t);return wrap;}
+  function table(headers,rows){const wrap=node('div','result-table-wrap'),t=node('table','result-table'),head=node('thead'),tr=node('tr');headers.forEach(h=>tr.append(node('th','',h)));head.append(tr);const body=node('tbody');rows.forEach(row=>{const r=node('tr',[row.coffee&&'coffee-row',row.mark&&'twist-row'].filter(Boolean).join(' '));row.cells.forEach((cell,i)=>r.append(node('td',i===1?'name':i===row.cells.length-1?'total':'',cell)));body.append(r);});t.append(head,body);wrap.append(t);return wrap;}
   const TRIPS=new Set(['hit','boosted']); // chaos-v13: in the reversed round a lane thing met is a speed pad, as bad as a trip
   const obstacleTally=(race,id)=>{const met=race.events.filter(e=>e.type==='obstacle'&&!e.rune&&e.actorId===id);return met.length?` · né ${met.filter(e=>!TRIPS.has(e.outcome)).length}/${met.length} chướng ngại`:'';};
   // A kì ngộ twist changes how a round scores: the reverse pays the last duck most, points2 doubles everyone.
-  const topOf=record=>record.twist==='reverse'?record.entries.at(-1):record.entries[0];
+  // chaos-v16: a hidden value (red number, thief place, jar) or a gift box can lift anyone, so the round's top scorer leads the card.
+  const SECRET_TWISTS=new Set(['lucky','thief','jar','gift']);
+  const topOf=record=>record.twist==='reverse'?record.entries.at(-1):SECRET_TWISTS.has(record.twist)?record.entries.reduce((a,e)=>e.points>a.points?e:a):record.entries[0];
+  const signed=n=>`${n>=0?'+':''}${n}`;
+  const jarText=f=>f>0?`×${f}`:`÷${-f}`;
+  const giftIcon=id=>boxOf(id)?.icon||'🎁';
+  const touched=(record,e)=>record.twist==='lucky'?e.rank===record.place:record.twist==='thief'?e.rank===1||e.rank===record.place:record.twist==='gift'&&!!e.gift;
+  function twistReveal(record){
+    const at=rank=>playerName(record.entries.find(e=>e.rank===rank).playerId);
+    if(record.twist==='lucky')return `🔴 Ông Địa chấm số đỏ: hạng ${record.place} → ${at(record.place)} ăn điểm ×3!`;
+    if(record.twist==='thief')return `🦹 Lý Thông núp ở hạng ${record.place}: ${at(record.place)} cướp công ${at(1)}, hai bên đổi điểm!`;
+    if(record.twist==='jar')return `🏺 Táo Quân mở hũ: ${jarText(record.jar)} điểm cả lượt!`;
+    if(record.twist!=='gift')return '';
+    const bought=record.entries.filter(e=>e.gift);
+    return bought.length?`🎁 Bà Chúa Kho phát quà: ${bought.map(e=>`${playerName(e.playerId)} ${giftIcon(e.gift)} ${boxOf(e.gift)?.name||e.gift}`).join(' · ')}`:'🎁 Bà Chúa Kho mở kho nhưng không ai mua quà.';
+  }
+  const topNote=(record,e)=>record.twist==='reverse'?'về chót, ăn trọn điểm vòng đảo ngược':`về ${e.rank===1?'nhất':`hạng ${e.rank}`}${record.twist==='lucky'&&e.rank===record.place?', trúng số đỏ':record.twist==='thief'&&e.rank===record.place?', được Lý Thông chia điểm nhất':record.twist==='gift'&&e.gift?`, mở quà ${giftIcon(e.gift)}`:''}`;
   function scoreRule(record){const n=record.entries.length;
+    if(record.twist==='lucky')return `🔴 Số đỏ: điểm như thường (nhất ${n} điểm), riêng hạng trúng số đỏ được ×3`;
+    if(record.twist==='thief')return '🦹 Lý Thông cướp công: điểm như thường, hạng bí mật đổi điểm với vịt về nhất';
+    if(record.twist==='jar')return `🏺 Hũ nhân bí ẩn: điểm cả lượt ${jarText(record.jar)}${record.jar<0?' (làm tròn lên)':''}`;
+    if(record.twist==='gift')return '🎁 Quà bất ngờ: điểm như thường, mỗi hộp quà trừ 1 điểm, điểm trong hộp không được ⭐ nhân đôi';
     return record.twist==='reverse'?`🔄 Vòng đảo ngược: về chót được ${n} điểm, mỗi hạng trên bớt 1 điểm`:record.twist==='points2'?`⭐ Nhân đôi điểm: nhất ${2*n} điểm, mỗi hạng sau bớt 2 điểm`:`Điểm lượt theo đúng thứ tự chạm vạch đích trên sông: nhất ${n} điểm, mỗi hạng sau bớt 1 điểm`;}
   function showRound(record,type,advance){
     if(!record||current.active)return;
     $('result-emoji').textContent=type==='tie'?'⚖':'🏆';$('result-label').textContent=type==='tie'?'KẾT QUẢ LƯỢT PHÂN ĐỊNH':`KẾT QUẢ LƯỢT ${record.number}/${current.session.roundLimit}`;
-    const winner=topOf(record);$('result-title').textContent=playerName(winner.playerId);$('result-subtitle').textContent=`${A.name(winner.duckId)} ${record.twist==='reverse'?'về chót, ăn trọn điểm vòng đảo ngược':'về nhất'}${type==='regular'?` · +${winner.points} điểm`:' · Lượt phụ không cộng điểm'}`;
+    const winner=topOf(record);$('result-title').textContent=playerName(winner.playerId);$('result-subtitle').textContent=`${A.name(winner.duckId)} ${topNote(record,winner)}${type==='regular'?` · ${signed(winner.points)} điểm`:' · Lượt phụ không cộng điểm'}`;
     const totals=new Map(T.standings({...current.session,rounds:type==='regular'?current.session.rounds.slice(0,record.number):current.session.rounds}).map(p=>[p.playerId,p.total]));
-    const status=outcome();const rows=record.entries.map(e=>({coffee:type==='tie'&&status.coffeeIds.includes(e.playerId),cells:type==='regular'?[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),`+${e.points}${starMark(e,record)}`,totals.get(e.playerId)]:[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),contributionLabel(e.playerId)]}));
-    $('result-content').replaceChildren(table(type==='regular'?[record.twist==='reverse'?'Về đích':'Hạng','Người chơi','Vịt','Điểm lượt','Tổng sau lượt']:['Hạng','Người chơi','Vịt','Kết quả'],rows));
+    const status=outcome();const rows=record.entries.map(e=>({coffee:type==='tie'&&status.coffeeIds.includes(e.playerId),mark:touched(record,e),cells:type==='regular'?[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),`${signed(e.points)}${starMark(e,record)}${e.gift?` ${giftIcon(e.gift)}`:''}`,totals.get(e.playerId)]:[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),contributionLabel(e.playerId)]}));
+    const reveal=twistReveal(record);$('result-content').replaceChildren(...(reveal?[node('p','twist-reveal',reveal)]:[]),table(type==='regular'?[record.twist==='reverse'?'Về đích':'Hạng','Người chơi','Vịt','Điểm lượt','Tổng sau lượt']:['Hạng','Người chơi','Vịt','Kết quả'],rows));
     if(type==='regular'&&!isLegacy())$('result-content').append(node('p','tie-note score-note',`${scoreRule(record)}${record.entries.some(e=>e.star)?(current.session.version>=5?', ⭐ nhân đôi':', ⭐ nhân đôi khi về nửa trên'):''}.`));
     const replay=current.raceReplays?.find(r=>r.id===record.id);
     if(replay){
@@ -756,12 +788,64 @@
     if(req?.kind==='riddle'){const a=current?.active,duck=a?current.picks[req.player]:undefined;if(Number.isInteger(duck)&&req.race===a.id)riddleFor(duck,req.time,req.choice);return;}
     if(req?.kind==='answer'){const a=current?.active,duck=a?current.picks[req.player]:undefined;if(Number.isInteger(duck)&&req.race===a.id)answerFor(duck,req.time,req.choice);return;}
     if(req?.kind==='play'){const a=current?.active,duck=a?current.picks[req.player]:undefined;if(Number.isInteger(duck)&&req.race===a.id)playFor(duck,req.time,req.value,req.score);return;}
+    if(req?.kind==='gift'){const a=current?.active,duck=a?current.picks[req.player]:undefined;if(Number.isInteger(duck)&&req.race===a.id)giftFor(duck,req.on===true);return;}
     if(req?.kind==='cast'){const a=current?.active,duck=a?current.picks[req.player]:undefined;if(Number.isInteger(duck)&&(req.race===undefined||req.race===a.id))castFor(duck,typeof req.time==='number'?req.time:a.elapsed,req.targets??req.target);return;}
     if(!current||current.active||current.stage!=='picking'||!req||typeof req.player!=='string')return;
     if(req.kind==='star'){setStar(req.player,req.on===true);return;}
     if(req.kind==='here'){if(!participants().some(p=>p.id===req.player))return;if(!(current.here||[]).includes(req.player))current.here=[...(current.here||[]),req.player];if(lastDealt()===req.player&&!(current.pilots||[]).includes(req.player))current.pilots=[...(current.pilots||[]),req.player];save();return;}
     if(queue().nextPlayerId!==req.player)return; // not their turn (or a stale request)
     starArmed=req.star===true&&current.type==='regular'&&T.starAvailable(current.session,req.player);pick(Number(req.duck),true);
+  }
+  // ---- chaos-v16 Quà bất ngờ: the gift market ----
+  // Each player may buy one sealed box (1 point) from their page (its button or G), and un-buy it, while the market is
+  // open. It closes GIFT_OPEN s before GO on the room clock: the host takes what reached it by then (never by its own
+  // frames, so a hidden host tab still takes it) and every page opens the boxes of the lineup the host published, one
+  // after another from GIFT_REVEAL s past the close (time for a buy sent at the last moment to arrive), before the 3-2-1.
+  const GIFT_REVEAL=.8,GIFT_STEP=.25,giftCloseAt=a=>a.startAt-(COUNTDOWN+GIFT_OPEN)*1000;
+  const marketOpen=()=>{const a=current?.active;return !!(room&&a?.startAt&&a.lineup?.gifts&&room.now()<giftCloseAt(a));};
+  const boxOf=id=>C3.giftBoxes?.find(b=>b.id===id);
+  const ownerName=duck=>owners[duck]||A.name(duck);
+  function giftFor(duck,on){
+    const a=current?.active;
+    if(viewer||!a?.lineup?.gifts||a.lineup.rule!=='gift'||!race?.racers[duck]||!marketOpen()||a.lineup.gifts[duck]===on)return false;
+    const lineup={...plainLineup(a.lineup),gifts:a.lineup.gifts.map((g,i)=>i===duck?on:g)};
+    let next;try{next=engineFor(a.engine).createRace(participants().map((_,i)=>A.name(i)),current.session.duration,a.seed,lineup);}catch(e){toast(e.message);return false;}
+    a.lineup=lineup;swapRace(next);save();publishRoom(true);marketKey='';return true;
+  }
+  let marketKey='',giftSending=null,giftTold=''; // giftSending: this page's buy or un-buy on its way to the host
+  function viewerGift(){
+    const a=current?.active,duck=myDuck();if(!viewer||!marketOpen()||!Number.isInteger(duck))return;
+    const base=!!a.lineup.gifts[duck],on=giftSending?.race===a.id?!giftSending.on:!base;giftSending={race:a.id,on,base,at:performance.now()};marketKey='';
+    Promise.resolve(room.send({kind:'gift',player:meId,race:a.id,on,build:BUILD})).catch(e=>toast(e.message));
+  }
+  const giftLine=(duck,box)=>`${box.icon} ${ownerName(duck)}: ${box.name} · ${box.says}`;
+  // One line for the river boxes that open together after GO (and the 🔀 swap mid-race).
+  function giftTalk(list){
+    const said=list.map(e=>e.box==='swap'?`${ownerName(e.actorId)} đổi chỗ với ${ownerName(e.targetId)}`:`${ownerName(e.actorId)} ${boxOf(e.box)?.says||''}`);
+    return `Quà của Bà Chúa Kho: ${said.join(', ')}!`;
+  }
+  // Under the god's words while the countdown runs: the market (open: its seconds left; your button on your page, only a
+  // count on the host's), then the boxes, opening one by one.
+  function renderMarket(cl){
+    const card=$('god-card'),a=current.active;if(!card||card.hidden||race?.rule?.id!=='gift'||!race.gifts)return;
+    const left=room&&a.startAt?(giftCloseAt(a)-room.now())/1000:cl-COUNTDOWN-GIFT_OPEN,since=COUNTDOWN+GIFT_OPEN-cl,mine=myDuck();
+    const state=cl>COUNTDOWN+GIFT_OPEN+GIFT_MARKET?'soon':left>0?'open':'closed',buyers=race.gifts.flatMap((b,d)=>b?[d]:[]);
+    const step=Math.min(GIFT_STEP,(GIFT_OPEN-GIFT_REVEAL-.4)/Math.max(1,buyers.length)),shown=state==='closed'?buyers.filter((_,k)=>since>=GIFT_REVEAL+k*step):[],bought=Number.isInteger(mine)&&!!a.lineup?.gifts?.[mine];
+    if(giftSending&&(giftSending.race!==a.id||giftSending.on===bought&&bought!==giftSending.base||state==='open'&&performance.now()-giftSending.at>2500||state==='closed'&&giftSending.on===false))giftSending=null;
+    const key=[a.id,state,state==='open'?Math.ceil(left):0,buyers.join(','),shown.length,bought,giftSending?.on??''].join('|');if(key===marketKey)return;
+    if(shown.length>marketKey.split('|')[4])tone(620+shown.length*40,.08);marketKey=key;
+    let box=card.querySelector('.gift-market');if(!box){box=node('div','gift-market');box.onclick=e=>{if(e.target.closest('#gift-buy'))viewerGift();};card.querySelector('.god-bubble')?.append(box);}
+    if(state==='soon'){box.replaceChildren(node('strong','gift-market-title','🎁 Chợ quà sắp mở…'));return;}
+    if(state==='open'){
+      const parts=[node('strong','gift-market-title',`🎁 CHỢ QUÀ · còn ${Math.ceil(left)} giây`)];
+      if(Number.isInteger(mine)){const b=node('button','gift-buy',giftSending?(giftSending.on?'Đang gửi: mua quà…':'Đang gửi: trả lại…'):bought?'✅ Đã mua · bấm để trả lại':'🎁 Mua quà – 1 điểm (phím G)');b.id='gift-buy';b.type='button';b.setAttribute('aria-pressed',String(bought));parts.push(b);}
+      else parts.push(node('span','gift-count',`${buyers.length} người đã mua quà`));
+      box.replaceChildren(...parts);return;
+    }
+    const parts=[node('strong','gift-market-title',buyers.length?'🔒 Chợ đóng · mở quà!':'🔒 Chợ đóng · không ai mua quà')];
+    if(giftSending?.on&&!bought)parts.push(node('span','gift-late','⏱ Chợ đóng trước khi máy chủ nhận: bạn không mua quà.'));
+    const list=node('ul','gift-boxes');for(const d of shown)list.append(node('li',d===mine?'mine':'',giftLine(d,boxOf(race.gifts[d]))));parts.push(list);box.replaceChildren(...parts);
+    const told=`${a.id}|${buyers.join(',')}`;if(buyers.length&&shown.length===buyers.length&&giftTold!==told){giftTold=told;narrate(`Bà Chúa Kho mở quà: ${buyers.map(d=>`${ownerName(d)} ${boxOf(race.gifts[d]).name}`).join(', ')}!`,2);}
   }
   // ---- Casting (race room): each player casts their own active skill, and may aim it; the host decides when it lands ----
   const castable=id=>!!race?.racers[id]&&!C3.passive.includes(race.racers[id].skill.id);
@@ -833,7 +917,7 @@
   }
   // Player: the key counts on this page at once (the race swaps in place) and goes to the host, whose race echoes it to
   // every page. Until the host's copy has it, it is merged into what the host sends, so the race never flickers back.
-  function lineupSig(l){return JSON.stringify([l?.casts,l?.targets,l?.dodges,l?.answers,l?.riddles,l?.plays]);}
+  function lineupSig(l){return JSON.stringify([l?.casts,l?.targets,l?.dodges,l?.answers,l?.riddles,l?.plays,l?.gifts]);}
   const PENDING_MS=6000,samePress=(p,q)=>p[0]===q[0]&&p[1]===q[1];
   function withPending(lineup,fromHost){
     const a=current?.active;if(!lineup?.dodges||!a)return lineup;
@@ -1329,10 +1413,10 @@
     delete $('river').dataset.ended;stop();current.active={id:a.id,seed:a.seed,elapsed:0,countdownLeft:Math.max(.05,Math.min(COUNTDOWN+introOf(race),lead)),engine:a.engine,lineup:a.lineup,startAt:a.startAt,pausedMs:Number(a.pausedMs)||0};beginRace();
   }
   // The whole record (order, points, stars, twist), not just the order: any difference means the host's table is shown.
-  let shownRound=null;const recordKey=record=>JSON.stringify([record.twist||null,record.entries]);
+  let shownRound=null;const recordKey=record=>JSON.stringify([record.twist||null,record.place??null,record.jar??null,record.entries]);
   function viewerFinish(){
     stop();const type=current.type,a=current.active;$('river').dataset.ended=lineupSig(a.lineup); // what this page's race held at its end (QA checks it against the host's)
-    const input={id:a.id,picks:{...current.picks},order:race.results.map(r=>r.id),completedAt:new Date().toISOString(),...(type==='regular'?{stars:starsOf()}:{}),...(twistOf(a,type)?{twist:twistOf(a,type)}:{})};
+    const input=roundInput(a,type);
     let record=null;try{current.session=type==='tie'?T.recordTiebreak(current.session,input):T.recordRound(current.session,input);record=(type==='tie'?current.session.tiebreaks:current.session.rounds).at(-1);}catch{}
     current.raceReplays=[...(current.raceReplays||[]).filter(r=>r.id!==a.id),{id:a.id,seed:a.seed,engine:a.engine,...(a.lineup?{lineup:a.lineup}:{})}];
     endAmbience();
@@ -1370,6 +1454,7 @@
   $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.body.requestFullscreen)await document.body.requestFullscreen();else toast('Dùng phím F11 để mở toàn màn hình.');}catch{toast('Dùng phím F11 để mở toàn màn hình.');}};
   document.addEventListener('keydown',e=>{if(!viewer||$('cast').hidden||gameOpen()||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,textarea,select,a,button:not(.cast-target):not(#cast):not(.dodge-key)')||document.querySelector('dialog[open]'))return;
     if(e.code==='Space'){e.preventDefault();if(!e.repeat)viewerCast();return;}const step=raceKeys().length===4?0:{ArrowLeft:-1,ArrowRight:1}[e.key];if(step&&!$('cast-targets').hidden){e.preventDefault();aimStep(step);}});
+  document.addEventListener('keydown',e=>{if(!viewer||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.key.toLowerCase()!=='g'||!marketOpen()||e.target.closest('input,textarea,select')||document.querySelector('dialog[open]'))return;e.preventDefault();viewerGift();});
   // chaos-v11: while a mini game is open, its keys (arrows, SPACE, 1–3) are the game's.
   document.addEventListener('keydown',e=>{if(!viewer||e.ctrlKey||e.altKey||e.metaKey||!gameOpen()||e.target.closest('input,textarea,select')||document.querySelector('dialog[open]'))return;if(gameCtl.key(e,current.active.elapsed-gameCtl.q.at)||ARROW_KEY[e.key]||e.code==='Space')e.preventDefault();});
   document.addEventListener('keyup',e=>{if(!viewer||!gameCtl||!current?.active)return;if(gameCtl.keyup(e,current.active.elapsed-gameCtl.q.at)||gameOpen()&&e.code==='Space')e.preventDefault();});
