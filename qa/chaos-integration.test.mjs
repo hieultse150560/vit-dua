@@ -213,6 +213,30 @@ test('a day never draws the same kì ngộ twice while fresh ones are left', asy
   } finally { await game.close(); }
 });
 
+test('the kì ngộ cycle runs across the season\'s days: none repeats until every one that can come has come', async () => {
+  const game = loadGame({}, { url: 'http://localhost/' });
+  try {
+    setup(game);
+    for (let round = 0; round < 10; round++) { chooseAll(game); runRound(game); game.click('result-next'); }
+    if (current(game).type === 'tie') { chooseAll(game); runRound(game); game.click('result-next'); }
+    const day1 = current(game);
+    game.click('new-day'); game.fill('setup-date', '2026-11-05');
+    game.$('setup-form').dispatchEvent(new game.window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(game.$('setup-error').textContent, '');
+    for (let round = 0; round < 8; round++) { chooseAll(game); runRound(game); if (round < 7) game.click('result-next'); }
+    const ties = new Set(day1.session.tiebreaks.map(t => t.id));
+    const races = [...day1.raceReplays, ...current(game).raceReplays].slice(0, 18); // no room: no gift, 18 kì ngộ can come
+    const seen = new Set();
+    for (const r of races) {
+      // only a tiebreak (mild ones only) may have to repeat early, and that starts the next cycle
+      if (seen.has(r.lineup.rule)) { assert.ok(ties.has(r.id), races.map(x => x.lineup.rule).join(',')); break; }
+      seen.add(r.lineup.rule);
+    }
+    assert.ok(!seen.has('gift'));
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
 // chaos-v16: Số đỏ, Lý Thông and Hũ nhân score the round from the race's hidden value, which the round keeps.
 for (const [rule, key] of [['lucky', 'place'], ['thief', 'place'], ['jar', 'jar']]) {
   test(`kì ngộ ${rule}: the round records its hidden value and scores by it`, async () => {
