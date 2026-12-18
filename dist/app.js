@@ -8,7 +8,7 @@
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261218-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261218-03',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -143,12 +143,15 @@
   // Double points and the jar (chaos-v16) never come in the day's last round: every star still unused is spent there, and
   // each would multiply. The gift market needs players' pages, so it never comes while no room is open.
   const NOT_LAST=['points2','jar'];
+  // Retired from the draw and the rule book (the engine keeps them, so races already played still replay): Thạch Sanh,
+  // too hard to follow (user, 2026-12-18).
+  const RETIRED_KI_NGO=['ogre'],liveKiNgo=C3.dayRules.filter(r=>!RETIRED_KI_NGO.includes(r.id));
   const ruleHistory=seasonId=>(seasonId?store.sessions.filter(e=>e.seasonId===seasonId).sort((a,b)=>a.session.date.localeCompare(b.session.date)):[current].filter(Boolean)).flatMap(e=>(e.raceReplays||[]).map(r=>r.lineup?.rule)).filter(Boolean);
   const cycleOf=history=>history.reduce((seen,id)=>seen.has(id)?new Set([id]):seen.add(id),new Set());
   const drawDayRule=(previous=null,session=null,tie=false,history=[])=>{const last=!tie&&!!session&&session.rounds.length===session.roundLimit-1;
     if(isKiNgo(FORCED_KI_NGO)&&!(tie&&dayRuleOf(FORCED_KI_NGO).big)&&!(last&&NOT_LAST.includes(FORCED_KI_NGO)))return FORCED_KI_NGO;
     const reversed=!!session?.rounds?.some(r=>r.twist==='reverse'),big=!tie&&roll()<BIG_SHARE,sized=list=>list.filter(r=>!!r.big===big),played=cycleOf(history);previous??=history.at(-1)??null;
-    const fits=C3.dayRules.filter(r=>r.id!==previous&&!(r.id==='reverse'&&reversed)&&!(NOT_LAST.includes(r.id)&&last)&&!(r.id==='gift'&&!room)),fresh=fits.filter(r=>!played.has(r.id));
+    const fits=liveKiNgo.filter(r=>r.id!==previous&&!(r.id==='reverse'&&reversed)&&!(NOT_LAST.includes(r.id)&&last)&&!(r.id==='gift'&&!room)),fresh=fits.filter(r=>!played.has(r.id));
     // fresh of the size rolled, then any fresh (a tiebreak: mild only), then a repeat; an engine with no big rules: any
     const from=[sized(fresh),...(tie?[]:[fresh]),sized(fits),fits].find(list=>list.length);return from[Math.floor(roll()*from.length)].id;};
   // A round's twist for the tournament: the kì ngộ that changes its points (regular rounds only).
@@ -178,7 +181,7 @@
     for(const t of ['S','A','B','C']){const list=C3.skills.filter(s=>s.tier===t),h=node('h3');h.append(tierBadge(t),` Hạng ${t} · ${TIER_NOTE[t]} · ${list.length} skill`);f.append(h,ruleList(list));}
     f.append(node('h3','',`${C3.traits.length} đặc tính · Mỗi vịt một cái, tác dụng cả trận`),ruleList(C3.traits));
     f.append(node('h3','',`Bản đồ · Mỗi trận bốc một trong ${C3.maps.length} map`),ruleList(C3.maps));
-    f.append(node('h3','','Kì ngộ · Mỗi vòng một vị thần ban một luật mới (luật lớn ⚡ hiếm hơn, không ra ở lượt phụ)'),ruleList(C3.dayRules.map(r=>({...r,name:`${r.name} · ${mascotOf(r.id).name}${r.big?' ⚡':''}`}))));
+    f.append(node('h3','','Kì ngộ · Mỗi vòng một vị thần ban một luật mới (luật lớn ⚡ hiếm hơn, không ra ở lượt phụ)'),ruleList(liveKiNgo.map(r=>({...r,name:`${r.name} · ${mascotOf(r.id).name}${r.big?' ⚡':''}`}))));
     $('skills-content').replaceChildren(f);open('skills-dialog');
   }
   function ensureLineup(){
