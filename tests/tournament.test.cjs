@@ -380,6 +380,57 @@ test('Quà bất ngờ chaos-v17: a box costs 2, the star doubles the whole roun
   assert.throws(() => T.validateSession({ ...saved, rounds: [{ ...saved.rounds[0], price: 1 }] }), /điểm|kì ngộ/i, 'the price is part of the score');
 });
 
+test('chaos-v18 Ông Tơ: each group scores the rounded-up average of its points, the star doubles its own share', () => {
+  const s = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'thread', { groups: [[0, 3], [1, 2, 4]] }, ['p0']);
+  assert.deepEqual(points(s), [Math.ceil((5 + 2) / 2) * 2, 3, 3, 4, 3]);
+  assert.deepEqual(s.rounds[0].groups, [[0, 3], [1, 2, 4]]);
+  roundTrip(s);
+  assert.equal(T.roundPoints(5, 1, false, 5, 'thread', { mates: [1, 4] }), 4);
+  assert.deepEqual(T.shareFor(s.rounds[0], 4), { mates: [2, 3, 5] });
+  const pairs = v16Round(make(4, { version: 5 }), [3, 2, 1, 0], 'thread', { groups: [[0, 1], [2, 3]] });
+  assert.deepEqual(points(pairs), [4, 4, 2, 2], 'ducks 3 and 2 took 1st and 2nd: 4 and 3 share ⌈3.5⌉');
+});
+
+test('chaos-v18 Sơn Tinh – Thủy Tinh: the side with the higher average gets +2 each, a tie gets nothing', () => {
+  const won = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'sides', { water: [0, 1] }, ['p1']);
+  assert.deepEqual(points(won), [5 + 2, (4 + 2) * 2, 3, 2, 1]);
+  roundTrip(won);
+  const sonWins = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'sides', { water: [3, 4] });
+  assert.deepEqual(points(sonWins), [7, 6, 5, 2, 1], 'Sơn (5+4+3)/3 = 4 beats Thủy (2+1)/2');
+  const tie = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'sides', { water: [1, 3] });
+  assert.deepEqual(points(tie), [5, 4, 3, 2, 1], '(4+2)/2 = (5+3+1)/3: no bonus');
+  assert.deepEqual(T.shareFor(won.rounds[0], 0), { bonus: 2 });
+  assert.deepEqual(T.shareFor(won.rounds[0], 4), { bonus: 0 });
+});
+
+test('chaos-v18 Thạch Sanh: the hero gets +2, the star doubles it', () => {
+  const s = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'ogre', { hero: 3 }, ['p3']);
+  assert.deepEqual(points(s), [5, 4, 3, (2 + 2) * 2, 1]);
+  assert.equal(s.rounds[0].hero, 3);
+  roundTrip(s);
+  assert.deepEqual(T.shareFor(s.rounds[0], 3), { bonus: 2 });
+  assert.deepEqual(T.shareFor(s.rounds[0], 0), { bonus: 0 });
+});
+
+test('chaos-v18 records refuse groups, sides or a hero that do not fit the round', () => {
+  const base = make(5, { version: 5 }), order = [0, 1, 2, 3, 4];
+  for (const groups of [[[0, 1], [2, 3]], [[0, 1, 2, 3, 4]], [[0, 1], [2], [3, 4]], [[0, 1], [1, 2, 3, 4]], [[0, 1], [2, 3, 5]], [[0, 1], [2, 3], [4]], 'x'])
+    assert.throws(() => v16Round(base, order, 'thread', { groups }), /kì ngộ/i, JSON.stringify(groups));
+  assert.throws(() => v16Round(make(4, { version: 5 }), [0, 1, 2, 3], 'thread', { groups: [[0, 1, 2], [3]] }), /kì ngộ/i);
+  assert.throws(() => v16Round(make(4, { version: 5 }), [0, 1, 2, 3], 'thread', { groups: [[0, 1, 2], [3, 0]] }), /kì ngộ/i);
+  for (const water of [[], [0], [0, 1, 2, 3], [0, 0], [5, 1], null])
+    assert.throws(() => v16Round(base, order, 'sides', { water }), /kì ngộ/i, JSON.stringify(water));
+  for (const hero of [5, -1, 1.5, null]) assert.throws(() => v16Round(base, order, 'ogre', { hero }), /kì ngộ/i, String(hero));
+  assert.throws(() => v16Round(base, order, 'thread', { groups: [[0, 1], [2, 3, 4]], hero: 1 }), /kì ngộ/i);
+  assert.throws(() => v16Round(base, order, 'points2', { water: [0, 1] }), /kì ngộ/i);
+  const saved = JSON.parse(JSON.stringify(v16Round(base, order, 'thread', { groups: [[0, 3], [1, 2, 4]] })));
+  assert.throws(() => T.validateSession({ ...saved, rounds: [{ ...saved.rounds[0], groups: [[0, 1], [2, 3, 4]] }] }), /điểm/, 'the groups are part of the score');
+  const stray = { ...saved.rounds[0], entries: saved.rounds[0].entries.map((e, i) => (i ? e : { ...e, duckId: 99 })) };
+  assert.throws(() => T.validateSession({ ...saved, rounds: [stray] }), err => !(err instanceof TypeError), 'a duck outside the groups is refused, not a crash');
+  const hero = JSON.parse(JSON.stringify(v16Round(base, order, 'ogre', { hero: 3 })));
+  assert.throws(() => T.validateSession({ ...hero, rounds: [{ ...hero.rounds[0], hero: 2 }] }), /điểm/);
+});
+
 test('surprise score records refuse values out of range or tampered', () => {
   const base = make(5, { version: 5 }), order = [0, 1, 2, 3, 4];
   assert.throws(() => v16Round(base, order, 'lucky', { place: 0 }), /kì ngộ/i);

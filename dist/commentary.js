@@ -135,6 +135,11 @@
     'duel:missed': ['Đấu trường không ai thắng! {a} và {b} cùng ăn phạt!', 'Cả {a} lẫn {b} đều trượt, trời phạt cả đôi!'],
     // chaos-v14 kì ngộ "cóc kiện trời": {a} was last and takes the lead, {b} led and drops to last.
     'toad:swapped': ['Cậu Cóc kiện trời thành công! {a} từ chót vọt lên đầu, {b} rơi xuống chót!', 'Trời xử rồi! {a} đổi chỗ với {b}, cả sông đảo lộn!'],
+    // chaos-v18 kì ngộ: Thạch Sanh's ogre ({a} bitten, or the hero), Từ Thức ({a} the duck lost in the fairy realm).
+    'ogre:bit': ['Chằn tinh đớp trúng {a}, nhai một cái rồi nhả lại phía sau!', 'Ối! {a} bị chằn tinh tóm, văng ra sau đoàn!', 'Chằn tinh đuổi kịp {a} rồi, đớp một phát!'],
+    'ogre:slain': ['Thạch Sanh vung búa chém chằn tinh! {a} đứng gần nhất, được ghi công!', 'Chằn tinh gục rồi! Công đầu thuộc về {a}!'],
+    'tuthuc:vanished': ['{a} đang dẫn đầu bỗng lạc vào động tiên, biến mất khỏi dòng sông!', 'Động tiên mở cửa mời {a} vào chơi, cả đoàn ngơ ngác!'],
+    'tuthuc:returned': ['{a} từ tiên giới trở về, đáp xuống hạng {n}!', 'Một ngày trên tiên giới, {a} quay lại sông ở hạng {n}!'],
     // Race room: an area skill its owner aimed past the leaders ({c} = the ducks it struck).
     aimed: ['{a} chỉ mặt điểm tên, {c} lãnh trọn!', '{a} bỏ qua tốp đầu, nhắm thẳng {c}!', 'Có thù riêng chăng? {a} nhắm đúng {c}!']
   };
@@ -170,9 +175,11 @@
     // chaos-v16: a gift box from Bà Chúa Kho opens on the river (🔀 swaps with the duck next to it).
     if (event.type === 'gift') return event.box === 'swap' ? `${a} mở quà đổi chỗ với ${nameOf(event.targetId)}!` : `${a} ${event.label.toLocaleLowerCase('vi-VN')}`;
     // chaos-v9: a riddle settled ({a} answered it, {b} threw it), a toll paid ({a} owns the gate, {b} paid); chaos-v12: a duel ({a} won or played first, {b} the other).
-    if (event.type === 'riddle' || event.type === 'toll' || event.type === 'duel' || event.type === 'toad') {
+    // chaos-v18: Sơn Tinh – Thủy Tinh's windows open for a side, not a duck.
+    if (event.type === 'sides') return event.outcome === 'water' ? 'Thủy Tinh dâng nước! Phe Thủy Tinh được sóng đẩy, bơi nhanh hẳn lên!' : 'Sơn Tinh dời núi chặn dòng! Giờ tới lượt phe Sơn Tinh bứt tốc!';
+    if (event.type === 'riddle' || event.type === 'toll' || event.type === 'duel' || event.type === 'toad' || event.type === 'ogre' || event.type === 'tuthuc') {
       const pool = LINES[`${event.type}:${event.outcome}`] || [`${a} ${event.label || ''}`.trim()], b = nameOf(event.type === 'riddle' ? event.byId : event.targetId);
-      return pool[hash(`${event.id}|${event.time}`) % pool.length].replaceAll('{a}', a).replaceAll('{b}', b);
+      return pool[hash(`${event.id}|${event.time}`) % pool.length].replaceAll('{a}', a).replaceAll('{b}', b).replaceAll('{n}', String(event.place ?? ''));
     }
     const hasTarget = Number.isInteger(event.targetId) && event.targetId !== event.actorId;
     const fits = list => (list || []).filter(text => text.includes('{b}') === hasTarget);

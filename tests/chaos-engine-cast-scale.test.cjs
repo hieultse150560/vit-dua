@@ -12,9 +12,9 @@ const fresh = () => { delete require.cache[FILE]; const engine = require(FILE); 
 const D = 65, names = n => Array.from({ length: n }, (_, i) => `V${i}`);
 const view = race => JSON.stringify({ results: race.results, river: Array.from({ length: D * 2 + 1 }, (_, i) => race.sample(i / 2).map(r => [r.id, r.progress, r.currentRank])) });
 
-for (const rule of [undefined, 'toad', 'games']) test(`a page whose cache grew input by input shows the same river as a fresh page (v15${rule ? `, ${rule}` : ''})`, () => {
+for (const [ver, rule] of [['v15'], ['v15', 'toad'], ['v15', 'games'], ['v18', 'ogre'], ['v18', 'tuthuc'], ['v18', 'sides']]) test(`a page whose cache grew input by input shows the same river as a fresh page (${ver}${rule ? `, ${rule}` : ''})`, () => {
   let s = 20261214 + (rule ? rule.length : 0); const rnd = () => { s = (s * 1103515245 + 12345) >>> 0; return s / 2 ** 32; };
-  const pick = list => list[Math.floor(rnd() * list.length)], n = 5, seed = 4242, V = warm.v15;
+  const pick = list => list[Math.floor(rnd() * list.length)], n = 5, seed = 4242, V = warm[ver];
   let lineup = { ...V.deal(n, seed), ...(rule ? { rule } : {}), casts: Array(n).fill(null), pilots: Array(n).fill(true), dodges: Array(n).fill(null), plays: Array(n).fill(null), riddles: Array(n).fill(null) };
   let t = 2, inputs = 0, checks = 0;
   while (t < D - 3) {
@@ -30,7 +30,7 @@ for (const rule of [undefined, 'toad', 'games']) test(`a page whose cache grew i
     let race; try { race = V.createRace(names(n), D, seed, next); } catch { continue; } // an input the race refuses never joins
     lineup = next; inputs++;
     if (inputs % 10) continue;
-    assert.equal(view(race), view(fresh().v15.createRace(names(n), D, seed, lineup)), `after ${inputs} inputs`); checks++;
+    assert.equal(view(race), view(fresh()[ver].createRace(names(n), D, seed, lineup)), `after ${inputs} inputs`); checks++;
   }
   assert.ok(checks >= 5, `compared ${checks} times over ${inputs} inputs`);
 });
