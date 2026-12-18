@@ -350,7 +350,14 @@
     // chaos-v14 kì ngộ: `wind` = extra speed for a duck within `gap`% of the course behind another; `carp` = extra speed of
     // the lineup's fast lanes; `quizScale` = how many times a game's reward and punishment; `toad` = when (share of the race)
     // the last duck may swap places with the leader.
-    wind: { wind: { boost: 0.1, gap: 3 } }, carp: { carp: 0.1 }, trial: { quizScale: 2 }, toad: { toad: { from: 0.4, to: 0.6 } } };
+    wind: { wind: { boost: 0.1, gap: 3 } }, carp: { carp: 0.1 }, trial: { quizScale: 2 }, toad: { toad: { from: 0.4, to: 0.6 } },
+    // chaos-v18 kì ngộ: `sides` = the Thủy side's and the Sơn side's windows (shares of the race) and their extra speed;
+    // `ogre` = when it chases (shares of the race), how far behind the last duck it starts (% of the course), how much
+    // faster than the average duck it runs, its bite (push back %, hold s; once per duck) and its pause after a bite (s); `tuthuc` = when
+    // the leader vanishes and when it returns (shares of the race). Ông Tơ and Chú Cuội leave the river alone.
+    thread: {}, cuoi: {}, sides: { sides: { boost: 0.15, water: [0.3, 0.45], mountain: [0.55, 0.7] } },
+    ogre: { ogre: { from: 0.25, to: 0.75, start: 3, speed: 0.12, push: 3, hold: 1, pause: 2.5 } },
+    tuthuc: { tuthuc: { from: 0.4, to: 0.5, backFrom: 0.75, backTo: 0.85 } } };
   // chaos-v12: the day rule becomes the race's "kì ngộ", which a god announces at the start. Mild ones come up often; big
   // ones (`big`) rarely (the app draws them). `says` is what the god proclaims. Reversed scoring and double points are
   // counted by the day's scoring (tournament.js), not by the river.
@@ -569,6 +576,18 @@
     if (rule === 'lucky') return { luckyPlace: 1 + randomFor(seed, 0x4c55434b).integer(count) };
     if (rule === 'thief') return { thiefPlace: 2 + randomFor(seed, 0x54484946).integer(count - 1) };
     if (rule === 'jar') return { jarFactor: [1, 2, 3, -2, -3][randomFor(seed, 0x4a415252).integer(5)] };
+    // chaos-v18: Ông Tơ's groups (pairs, the last one a trio when the count is odd), the Thủy side (sorted duck ids).
+    const all = Array.from({ length: count }, (_, id) => id);
+    if (rule === 'thread') {
+      const order = shuffled(all, randomFor(seed, 0x54485244)), groups = [];
+      for (let i = 0; i + 1 < count; i += 2) groups.push(order.slice(i, i + 2));
+      if (count % 2) groups[groups.length - 1].push(order[count - 1]);
+      return { groups };
+    }
+    if (rule === 'sides') {
+      const rng = randomFor(seed, 0x53494445), order = shuffled(all, rng), size = count % 2 && rng.unit() < 0.5 ? Math.ceil(count / 2) : Math.floor(count / 2);
+      return { water: order.slice(0, size).sort((a, b) => a - b) };
+    }
     return {};
   }
   // Skills and traits for each duck, dealt before the picks (chaos-v3); the same seed always deals the same lineup.
@@ -827,6 +846,59 @@
         timers.push({ at: swapAt, run: () => { for (const id of swappers) giftSwap(racers[id], swapRng.unit() < 0.5); } });
       }
     }
+    // chaos-v18 Sơn Tinh – Thủy Tinh: the Thủy side (secret.water) swims faster in the water window, the Sơn side in the
+    // mountain one; each window opens with a call.
+    const sides = R.sides ? [R.sides.water, R.sides.mountain].map(([from, to]) => ({ from: tick(duration * from) / HZ, to: tick(duration * to) / HZ })) : null;
+    const thuy = sides ? new Set(secret.water) : null;
+    if (sides) sides.forEach((w, k) => timers.push({ at: w.from, run: () => emit({ type: 'sides', outcome: k ? 'mountain' : 'water', ids: ids.filter(id => thuy.has(id) === !k),
+      icon: k ? '⛰️' : '🌊', label: k ? 'SƠN TINH DỰNG NÚI: PHE SƠN TINH BƠI NHANH!' : 'THỦY TINH DÂNG NƯỚC: PHE THỦY TINH BƠI NHANH!' }) }));
+    // chaos-v18 Từ Thức: the leader vanishes into the fairy cave (`awayUntil`: still, untouchable, hidden: the sample's
+    // `away`), and comes back at a place drawn from its own stream (1 = still leading, N = last).
+    const TT = R.tuthuc, ttRng = TT ? randomFor(seed, 0x54555448) : null;
+    const awayAt = TT ? tick(duration * (TT.from + (TT.to - TT.from) * ttRng.unit())) / HZ : null;
+    const backAt = TT ? tick(duration * (TT.backFrom + (TT.backTo - TT.backFrom) * ttRng.unit())) / HZ : null;
+    if (TT) {
+      let gone = null;
+      timers.push({ at: awayAt, run: () => {
+        const ranks = ranksNow(); gone = ranked()[0]; gone.awayUntil = backAt;
+        emit({ type: 'tuthuc', actorId: gone.id, outcome: 'vanished', icon: '⏳', label: 'LẠC VÀO TIÊN GIỚI, BIẾN MẤT KHỎI SÔNG!', ranksBefore: ranks, before: snapshot([gone]), after: snapshot([gone]) });
+      } });
+      timers.push({ at: backAt, run: () => {
+        const ranks = ranksNow(), before = snapshot([gone]), others = ranked().filter(r => r !== gone), place = 1 + ttRng.integer(count);
+        gone.awayUntil = 0;
+        jump(gone, place === 1 ? others[0].distance + pct(0.5) : place === count ? others.at(-1).distance - pct(0.5) : (others[place - 2].distance + others[place - 1].distance) / 2, true);
+        // it flew over these: landing must not hit them all in one tick
+        for (const line of lines) if (line.at <= gone.distance) line.met[gone.id] = true;
+        for (const item of items) if (item.duck === gone.id && item.at <= gone.distance) item.met = true;
+        emit({ type: 'tuthuc', actorId: gone.id, outcome: 'returned', place, icon: '🌸', label: `TỪ TIÊN GIỚI TRỞ VỀ, ĐÁP XUỐNG HẠNG ${place}!`, ranksBefore: ranks, before, after: snapshot([gone]) });
+      } });
+    }
+    // chaos-v18 Thạch Sanh: from `ogre.from` the ogre chases from behind the last duck, `speed` faster than the average
+    // duck; it bites each duck it catches up with (pushed back, held; a duck spat out is never bitten again), then pauses. A
+    // duck flying, ghosted or away is passed.
+    // At `ogre.to` Thạch Sanh slays it: the duck nearest it is the hero (the day scores it). `ogreTrack`: its distance each
+    // step (NaN while it is not on the river).
+    const OG = R.ogre, ogreFrom = OG ? tick(duration * OG.from) / HZ : null, ogreTo = OG ? tick(duration * OG.to) / HZ : null;
+    const ogreTrack = OG ? new Float64Array(steps + 1).fill(NaN) : null, ogre = OG ? { d: null, pauseUntil: 0, behind: new Set(), bitten: new Set() } : null;
+    let hero = null;
+    function tickOgre(segment) {
+      if (now < ogreFrom - 1e-9 || hero !== null) return;
+      if (ogre.d === null) ogre.d = Math.max(0, Math.min(...racers.map(r => r.distance)) - pct(OG.start));
+      else if (now > ogre.pauseUntil) ogre.d += racers.reduce((sum, r) => sum + r.speeds[segment], 0) / count / HZ * (1 + OG.speed);
+      for (const r of racers) if (r.distance > ogre.d) ogre.behind.delete(r.id); // got ahead again: it has to catch up anew
+      for (const r of racers.filter(x => x.distance <= ogre.d && !ogre.behind.has(x.id)).sort((a, b) => b.distance - a.distance || a.id - b.id)) {
+        ogre.behind.add(r.id);
+        if (ogre.bitten.has(r.id) || now <= ogre.pauseUntil || now < r.flyUntil || now < r.ghostUntil || now < r.awayUntil) continue;
+        ogre.bitten.add(r.id);
+        const ranks = ranksNow(), before = snapshot([r]);
+        jump(r, r.distance - pct(OG.push)); impair(r, 'grabbed', OG.hold);
+        ogre.pauseUntil = tick(now + OG.pause) / HZ;
+        emit({ type: 'ogre', actorId: r.id, outcome: 'bit', icon: '👹', label: 'CHẰN TINH ĐỚP VỊT, NHẢ LẠI PHÍA SAU!', ranksBefore: ranks, before, after: snapshot([r]) });
+      }
+      if (now < ogreTo - 1e-9) return;
+      hero = [...racers].sort((a, b) => Math.abs(a.distance - ogre.d) - Math.abs(b.distance - ogre.d) || a.id - b.id)[0];
+      emit({ type: 'ogre', actorId: hero.id, outcome: 'slain', icon: '🏹', label: 'THẠCH SANH DIỆT CHẰN TINH, GHI CÔNG CON VỊT GẦN NHẤT!', ranksBefore: ranksNow(), before: snapshot([hero]), after: snapshot([hero]) });
+    }
     const bombs = [];
     const jumps = new Map();
     const ranked = () => [...racers].sort(compare);
@@ -850,6 +922,7 @@
     };
 
     function jump(racer, distance, exact = false) {
+      if (now < racer.awayUntil) return; // chaos-v18: lost in the fairy realm
       if (!jumps.has(currentStep)) jumps.set(currentStep, new Map());
       const before = jumps.get(currentStep);
       if (!before.has(racer.id)) before.set(racer.id, racer.distance);
@@ -857,7 +930,7 @@
       racer.distance = Math.max(0, distance);
     }
     function impair(racer, kind, seconds, factor = 0) {
-      if (now < racer.impairUntil || now < racer.immuneUntil || now < racer.awakeUntil) return 'immune';
+      if (now < racer.impairUntil || now < racer.immuneUntil || now < racer.awakeUntil || now < racer.awayUntil) return 'immune';
       const T = tuning.trait, trait = racer.trait?.id;
       if (trait === 'shell' && SHELL_KINDS.has(kind)) return 'immune';
       racer.impairKind = kind;
@@ -925,9 +998,9 @@
     // Returns { outcome: 'blocked' | 'reflected', guard? } or null when the hit lands.
     // Only skill attacks from another duck can be reflected.
     // A guarded or ghosted duck sits out area effects (tornado, rewind, freeze, black hole).
-    const shielded = r => !!r.guard || now < r.ghostUntil;
+    const shielded = r => !!r.guard || now < r.ghostUntil || now < r.awayUntil;
     function defend(victim, attacker, reflectable) {
-      if (now < victim.ghostUntil) return { outcome: 'blocked', guard: 'ghost' };
+      if (now < victim.ghostUntil || now < victim.awayUntil) return { outcome: 'blocked', guard: 'ghost' };
       // Traits (chaos-v3): a dodgy duck slips some skill attacks, a lucky one some river events.
       const trait = victim.trait?.id, T = tuning.trait;
       if (trait === 'dodgy' && attacker && attacker !== victim && traitRng.unit() < T.dodge) return { outcome: 'blocked', guard: 'dodge' };
@@ -1796,7 +1869,7 @@
           | (time < r.swapUntil ? 8 : 0) | (r.skillUsed ? 16 : 0) | (impaired && r.impairKind === 'capsized' ? 32 : 0)
           | (impaired && r.impairKind === 'spinning' ? 64 : 0) | (time < r.flyUntil ? 128 : 0)
           | (impaired && r.impairKind === 'reversed' ? 256 : 0) | (impaired && r.impairKind === 'frozen' ? 512 : 0)
-          | (time < r.ghostUntil ? 1024 : 0) | (impaired && r.impairKind === 'lifted' ? 2048 : 0);
+          | (time < r.ghostUntil ? 1024 : 0) | (impaired && r.impairKind === 'lifted' ? 2048 : 0) | (time < r.awayUntil ? 4096 : 0);
         if (marks) marks[index] = (impaired && r.impairKind === 'asleep' ? 1 : 0) | (impaired && r.impairKind === 'hex' ? 2 : 0)
           | (time < r.giantUntil ? 4 : 0) | (bombs.some(b => b.holder === r) ? 8 : 0) | (r.mirror ? 16 : 0) | (impaired && r.impairKind === 'grabbed' ? 32 : 0)
           | (time < r.holdUntil ? 64 : 0) | (time < r.dodgeUntil ? DODGE_MARK[r.dodgeKey] : 0) | (time < r.cloudUntil ? 512 : 0) | (time < r.awakeUntil ? 1024 : 0)
@@ -1831,11 +1904,12 @@
       for (const b of racer.speedUps) if (start >= b.from && start < b.until) extra += b.extra;
       if (fastLanes?.has(racer.id)) extra += R.carp;
       if (windy?.has(racer.id)) extra += R.wind.boost;
+      if (sides) { const w = sides[thuy.has(racer.id) ? 0 : 1]; if (start >= w.from && start < w.to) extra += R.sides.boost; }
       const pulse = pulseIntegral(racer.boost, end) - pulseIntegral(racer.boost, start);
       let movement = base / HZ * (1 + extra) + pulse;
       for (const s of racer.surges) if (start >= (s.from || 0) && start < s.until) movement += s.rate / HZ;
       if (start < racer.impairUntil) movement *= racer.impairFactor;
-      if (start < racer.holdUntil) movement = 0;
+      if (start < racer.holdUntil || start < racer.awayUntil) movement = 0;
       for (const m of racer.slowMods) if (start >= m.from && start < m.until) movement *= m.factor;
       racer.distance = Math.max(0, racer.distance + movement); // reversed ducks swim backwards
       racer.baseDistance += base / HZ;
@@ -1856,6 +1930,7 @@
       if (bombs.length) tickBombs();
       if (tolls.length) tickTolls();
       for (const timer of [...timers]) if (now >= timer.at - 1e-9) { timers.splice(timers.indexOf(timer), 1); timer.run(); }
+      if (ogre) { tickOgre(segment); ogreTrack[step] = hero === null && ogre.d !== null ? ogre.d : NaN; }
       for (const r of racers) lines.forEach((line, i) => { if (!line.met[r.id] && r.distance >= line.at) { line.met[r.id] = true; crossObstacle(r, i); } });
       // A duck that only gets to its next one in the calm finish just swims past it (nothing happens then).
       // ... and so does one that gets to it around its quiz (chaos-v8).
@@ -1934,6 +2009,13 @@
       version, seed, duration, sprintStart, ...(weather ? { weather } : {}), ...(dealt?.rule ? { rule: dealt.rule } : {}), ...(castWindow ? { castWindow } : {}),
       ...(toadAt !== null ? { toadAt } : {}), ...(fastLanes ? { fast: [...fastLanes] } : {}),
       ...secret, ...(boxes ? { gifts: freeze([...boxes]) } : {}), ...(swapAt !== null ? { swapAt } : {}),
+      ...(sides ? { sides } : {}), ...(TT ? { awayAt, backAt } : {}),
+      // chaos-v18 Thạch Sanh: where the ogre is (share of the course, like a duck's progress), null while it is not there.
+      ...(ogreTrack ? { ogre: { from: ogreFrom, to: ogreTo }, hero: hero.id, ogreAt(elapsedSeconds) {
+        const time = Math.max(0, Math.min(duration, elapsedSeconds)), at = time * HZ, left = Math.min(steps, Math.floor(at + 1e-9)), right = Math.min(steps, left + 1);
+        const a = ogreTrack[left], b = ogreTrack[right];
+        return Number.isNaN(a) ? null : (Number.isNaN(b) ? a : a + (b - a) * (at - left)) / scaleAt(time);
+      } } : {}),
       ...(map ? { map: { id: map.id, name: map.name, icon: map.icon, description: map.description, bend: map.bend, zones: zones.map(z => ({ kind: z.kind, from: z.fromD / courseDistance, to: z.toD / courseDistance })) } } : {}),
       racers: publicRacers, results, boosts: freeze(boosts.map(b => ({ ...b }))), events: freeze(events),
       // chaos-v4 race rooms: where each obstacle line lies (share of the course) and what each lane meets there.
@@ -1982,7 +2064,9 @@
             ...(marks ? { bomb: !!(mark & 8), mirror: !!(mark & 16) } : {}),
             // chaos-v4 only: a jump ('up') or dive ('down') past an obstacle (chaos-v11: a brake 'left' or a dash 'right'),
             // a rain cloud overhead, wide awake on coffee.
-            ...(rules.obstacles ? { dodge: DODGE_KEYS.find(k => mark & DODGE_MARK[k]) || null, clouded: !!(mark & 512), awake: !!(mark & 1024) } : {}) };
+            ...(rules.obstacles ? { dodge: DODGE_KEYS.find(k => mark & DODGE_MARK[k]) || null, clouded: !!(mark & 512), awake: !!(mark & 1024) } : {}),
+            // chaos-v18 Từ Thức races only: lost in the fairy realm.
+            ...(TT ? { away: !!(state & 4096) } : {}) };
         });
       }
     });
@@ -2109,7 +2193,21 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V17_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17,
+  // chaos-v18: chaos-v17 plus five kì ngộ that need no player (numbers in RULE_TWEAKS, hidden values in scoreSecret).
+  const KI_NGO_V18 = freeze([...KI_NGO_V17,
+    { id: 'thread', name: 'Ông Tơ se duyên', icon: '🧶', big: true, description: 'Đầu trận sợi chỉ đỏ buộc các vịt thành từng cặp (lẻ người thì có một nhóm ba). Về đích cả cặp cùng ăn điểm trung bình của cặp, làm tròn lên.', says: 'Ta se chỉ đỏ: cả cặp cùng ăn điểm trung bình, nhớ cổ vũ cả vịt của người ấy!' },
+    { id: 'sides', name: 'Sơn Tinh – Thủy Tinh', icon: '⛰️', big: true, description: 'Đoàn chia hai phe. Giữa trận nước dâng giúp phe Thủy Tinh bơi nhanh, sau đó núi mọc giúp phe Sơn Tinh. Phe nào điểm trung bình cao hơn thì mỗi người trong phe được +2 điểm.', says: 'Sơn Tinh, Thủy Tinh lại giao tranh: phe nào điểm trung bình cao hơn, mỗi người được thêm 2 điểm!' },
+    { id: 'cuoi', name: 'Chú Cuội nói dối', icon: '🌫️', description: 'Một phần ba cuối trận mây cây đa phủ kín sông, chỉ thấy rõ vịt của mình. Chú Cuội bình luận toàn chuyện bịa, về đích mây tan mới biết ai thắng.', says: 'Mây cây đa phủ sông rồi, nghe Cuội kể nhé... thật hay bịa thì về đích mới biết!' },
+    { id: 'ogre', name: 'Thạch Sanh diệt chằn tinh', icon: '👹', big: true, description: 'Chằn tinh trồi lên đuổi từ cuối đoàn, đớp con nào thì nhả lại phía sau. Đến 3/4 trận Thạch Sanh chém chằn tinh: vịt gần nó nhất được ghi công +2 điểm.', says: 'Chằn tinh rình cuối đoàn! Bơi cho nhanh, ai ở gần lúc ta chém được ghi công +2 điểm!' },
+    { id: 'tuthuc', name: 'Từ Thức lạc tiên giới', icon: '⏳', big: true, description: 'Giữa trận con dẫn đầu lạc vào động tiên, biến mất khỏi sông. Gần cuối trận nó trở về ở một chỗ bất ngờ: có khi vẫn dẫn, có khi về bét.', says: 'Động tiên mở cửa: con nào dẫn đầu giữa trận sẽ được mời vào chơi, về lúc nào ở đâu thì trời biết!' }]);
+  const V18_RULES = freeze({ ...V17_RULES, kiNgo: KI_NGO_V18 });
+  const v18 = Object.freeze({ ...v17, version: 'chaos-v18', dayRules: KI_NGO_V18, kiNgo: KI_NGO_V18,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v18', V18_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V18_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -2127,5 +2225,6 @@
   root.DuckChaosEngineV15 = v15;
   root.DuckChaosEngineV16 = v16;
   root.DuckChaosEngineV17 = v17;
+  root.DuckChaosEngineV18 = v18;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

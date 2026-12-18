@@ -524,7 +524,47 @@
     + shape('M57 54.5C57 59 58.5 62 60 64C61.5 62 63 59 63 54.5Q60 55.6 57 54.5Z', '#1e1a1a', '#1e1a1a', .6)
     + shape('M0 112C10 108 20 112 30 110C40 108 50 112 60 110C70 108 80 112 90 110C100 108 110 112 120 110V130H0Z', 'url(#tq2-water)', '#0f4f80', 1.1)
     + line('M4 113C8 110 14 110 18 113M84 113C88 110 94 110 98 113', '#f2ffff', 2) + line('M20 121H40M58 125H82M96 120H114', '#bff0ff', 1.4) + `<g fill="#f2ffff"><circle cx="6" cy="104" r="1.4"/><circle cx="15" cy="102" r="1.2"/><circle cx="11" cy="98" r="1"/></g>`);
-  const GODS = Object.freeze({ chaos: GOD, runes: KIM_QUY, storm: THIEN_LOI, comeback: ONG_BUT, dense: THUY_TINH, games: CHU_CUOI, reverse: TE_THIEN, points2: THAN_TAI, duel2: THANH_GIONG, noskill: NGOC_HOANG, thriller: SON_TINH, wind: THAN_GIO, carp: CA_CHEP, trial: TRANG_QUYNH, toad: CAU_COC, gift: BA_CHUA_KHO, lucky: ONG_DIA, thief: LY_THONG, jar: TAO_QUAN });
+  // chaos-v18 gods. Ông Tơ (Nguyệt Lão): an old man under the moon, a ball of red thread tying a little heart.
+  const ONG_TO = godSvg(rad('ot-glow', '#fff6e8', '#ffb3b8') + lin('ot-robe', '#d8434f', '#7a1424') + lin('ot-cloud', '#ffffff', '#e6d8f0'),
+    aura('ot-glow')
+    + shape('M24 12A14 14 0 1 0 38 32A11 11 0 1 1 24 12Z', '#fff1b0', '#d9b44a', 1) + twinkle(98, 16, 3) + twinkle(106, 38, 2.2) + twinkle(12, 54, 2.4)
+    + shape('M30 112C32 86 42 64 60 62C78 64 88 86 90 112Z', 'url(#ot-robe)', '#5a0e1a', 1.4) + line('M33 96Q60 102 87 96', '#f2c94c', 3)
+    + limb('M44 74C36 80 30 84 26 84', '#c23a46', '#5a0e1a', 8) + hand(24, 84, 4.6) + limb('M76 74C84 80 90 82 94 82', '#c23a46', '#5a0e1a', 8)
+    + line('M24 84C30 102 44 98 50 104C46 96 56 92 60 98C64 92 74 96 70 104C78 100 88 94 95 80', '#e5484d', 1.8)
+    + `<circle cx="96" cy="76" r="7.5" fill="#e5484d" stroke="#8a1a22"/>` + line('M90 73Q96 78 102 73M89 78Q96 83 103 78', '#ff9aa0', 1.1) + hand(96, 84, 4.6)
+    + head(60, 40) + shape('M44 42C42 60 50 84 60 90C70 84 78 60 76 42C72 50 66 52 60 52C54 52 48 50 44 42Z', '#fbfbf6', '#c9c6b8', 1.1)
+    + line('M53 58Q60 66 67 58M55 68Q60 76 65 68', '#dcd9cc', 1.2) + line('M47 33Q52 29 57 33M63 33Q68 29 73 33', '#fbfbf6', 3.2)
+    + line('M50 38Q53 40.5 56 38M64 38Q67 40.5 70 38', '#3b2a1e', 1.6) + blush(51, 44) + blush(69, 44)
+    + `<circle cx="60" cy="22" r="6.5" fill="#fbfbf6" stroke="#c9c6b8"/>` + line('M53 26Q60 23 67 26', '#e5484d', 2.4)
+    + shape('M0 112C10 104 22 106 28 110C34 102 48 104 52 110C60 102 74 104 78 110C86 102 100 104 106 110C112 104 120 106 120 108V130H0Z', 'url(#ot-cloud)', '#c9b8d8', 1));
+  // Thạch Sanh: the young woodcutter, axe raised, his bow across his back.
+  const THACH_SANH = godSvg(rad('ts-glow', '#fff8dc', '#ffcf6a') + lin('ts-tunic', '#6f9a44', '#2c4a1a') + lin('ts-blade', '#f2f6fa', '#8a98a6') + lin('ts-ground', '#5a7a3a', '#22361a'),
+    aura('ts-glow')
+    + line('M30 38Q12 70 30 104', '#8a5a1e', 3) + line('M30 38L30 104', '#f2e6c8', .9) + twinkle(14, 30, 2.6) + twinkle(108, 62, 2.4)
+    + shape('M30 112C32 88 42 68 60 66C78 68 88 88 90 112Z', 'url(#ts-tunic)', '#1a2e10', 1.4) + line('M40 92H80', '#7a4a24', 4) + line('M52 67L60 80L68 67', '#e8d8a8', 2)
+    + limb('M44 76C38 84 36 90 38 96', '#d39a66', '#7a4a24', 8) + hand(38, 98, 4.6)
+    + limb('M76 74C86 66 90 56 92 46', '#d39a66', '#7a4a24', 8) + line('M93 56L101 12', '#7a4a1e', 3.4)
+    + shape('M97 8C110 6 116 15 113 26C107 21 101 21 98 23Z', 'url(#ts-blade)', '#4a5866', 1.1) + line('M100 11C106 10 110 14 110 19', '#ffffff', 1) + hand(92, 46, 4.8)
+    + head(60, 43) + shape('M44 40C44 28 52 25 60 25C68 25 76 28 76 40C72 34 66 32 60 32C54 32 48 34 44 40Z', '#1e1a1a', '#0a0a10', 1)
+    + `<circle cx="60" cy="22" r="5.5" fill="#1e1a1a"/>` + line('M45 36Q60 30 75 36', '#c0392b', 2.6)
+    + line('M49 39.5L56 41.5M64 41.5L71 39.5', '#1e1a1a', 1.9) + eye(53, 46) + eye(67, 46) + blush(50, 51) + blush(70, 51) + line('M55 53Q60 57 65 53', '#7a4a2a', 1.5)
+    + shape('M0 110C18 106 38 110 60 108C82 106 100 110 120 107V130H0Z', 'url(#ts-ground)', '#1a2a10', 1.1) + line('M10 110L8 103M14 110L16 102M104 108L102 101M108 108L110 100', '#9ac45a', 1.4));
+  // Từ Thức: the scholar who wandered into the fairy cave, a peach-blossom branch in hand, petals drifting.
+  const TU_THUC = godSvg(rad('tt-glow', '#fbf0ff', '#d6a8ff') + lin('tt-robe', '#5a7fe0', '#1e2e6a') + lin('tt-cave', '#a898c8', '#4a3a6a') + lin('tt-mist', '#ffffff', '#e8e0f8'),
+    aura('tt-glow')
+    + shape('M0 112C4 70 18 48 32 50C44 52 50 72 52 112Z', 'url(#tt-cave)', '#2e2244', 1) + shape('M16 112C18 90 24 80 31 81C38 82 40 96 40 112Z', '#241838', '#241838', .6)
+    + twinkle(28, 92, 2.4, '#ffd6f2') + twinkle(108, 22, 2.8) + twinkle(14, 40, 2.2, '#ffd6f2')
+    + shape('M40 112C42 88 50 68 66 66C82 68 92 88 94 112Z', 'url(#tt-robe)', '#14204a', 1.4) + line('M66 67L60 112M66 67L72 112', '#f2e6b8', 1.6)
+    + limb('M52 76C48 84 48 90 50 96', '#3f63c4', '#14204a', 8) + hand(51, 98, 4.6)
+    + limb('M80 76C88 72 92 66 94 60', '#3f63c4', '#14204a', 8) + line('M94 62L108 28', '#6a3a1e', 2) + line('M101 45L110 40M104 36L98 30', '#6a3a1e', 1.4)
+    + `<g fill="#ff9ad0" stroke="#c4508a" stroke-width=".7"><circle cx="108" cy="27" r="3.4"/><circle cx="111" cy="40" r="3"/><circle cx="97" cy="29" r="3"/><circle cx="103" cy="50" r="2.8"/></g>` + hand(94, 62, 4.6)
+    + head(66, 43) + shape('M49 38C49 29 56 25 66 25C76 25 83 29 83 38C78 35 72 34 66 34C60 34 54 35 49 38Z', '#1e1a2e', '#0a0a10', 1) + line('M50 35.5Q66 29.5 82 35.5', '#4a4a7a', 1.4)
+    + shut(59, 46) + shut(73, 46) + blush(56, 51) + blush(76, 51) + line('M61 53Q66 57 71 53', '#7a4a2a', 1.4)
+    + `<g fill="#ffb8de" opacity=".9"><ellipse cx="22" cy="30" rx="2.4" ry="1.4" transform="rotate(30 22 30)"/><ellipse cx="88" cy="96" rx="2.4" ry="1.4" transform="rotate(-20 88 96)"/><ellipse cx="48" cy="20" rx="2.2" ry="1.3"/></g>`
+    + shape('M0 114C14 108 30 112 44 110C60 106 76 112 92 108C104 106 112 110 120 108V130H0Z', 'url(#tt-mist)', '#d0c4e8', 1));
+  const GODS = Object.freeze({ chaos: GOD, runes: KIM_QUY, storm: THIEN_LOI, comeback: ONG_BUT, dense: THUY_TINH, games: CHU_CUOI, reverse: TE_THIEN, points2: THAN_TAI, duel2: THANH_GIONG, noskill: NGOC_HOANG, thriller: SON_TINH, wind: THAN_GIO, carp: CA_CHEP, trial: TRANG_QUYNH, toad: CAU_COC, gift: BA_CHUA_KHO, lucky: ONG_DIA, thief: LY_THONG, jar: TAO_QUAN,
+    // chaos-v18: Chú Cuội tells lies under his banyan cloud; Sơn Tinh leads his side against Thủy Tinh's.
+    cuoi: CHU_CUOI, sides: SON_TINH, thread: ONG_TO, ogre: THACH_SANH, tuthuc: TU_THUC });
   const api = Object.freeze({ look, html, defs: DEFS, looks: Object.freeze(Object.keys(ART)), pools: POOLS, god: GOD, gods: GODS });
   root.DuckLaneArt = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

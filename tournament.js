@@ -115,13 +115,20 @@
   // their box's points (💎 godluck: their race points again). Stars double after the twist, never a box. chaos-v17
   // boxes cost 2: the round keeps that `price` (a gift round with none is a v16 one, at GIFT_PRICE), and there a star
   // doubles the whole round, box and price included.
-  const TWISTS = new Set(['reverse', 'points2', 'lucky', 'thief', 'jar', 'gift']);
+  // chaos-v18 adds three whose points need the other ducks too: 'thread' (Ông Tơ) gives every duck of a group (`groups`, duck
+  // ids) the rounded-up average of the group's points; 'sides' (Sơn Tinh – Thủy Tinh) gives each duck of the side with the
+  // higher average points SIDE_BONUS (`water`: the Thủy side's duck ids, the rest is Sơn; a tie: nobody); 'ogre' (Thạch
+  // Sanh) gives the `hero` duck HERO_BONUS. The star doubles the whole round, bonus included.
+  const TWISTS = new Set(['reverse', 'points2', 'lucky', 'thief', 'jar', 'gift', 'thread', 'sides', 'ogre']);
+  const SIDE_BONUS = 2, HERO_BONUS = 2;
   const GIFT_PRICE = 1, GIFT_PRICES = new Set([1, 2]), GIFT_POINTS = { gold: 6, lixi: 4, empty: 0, loss: -2 }, JARS = new Set([1, 2, 3, -2, -3]);
   const GIFT_BOX_IDS = Object.freeze(['gold', 'lixi', 'godluck', 'rocket', 'carp', 'shield', 'clover', 'balloon', 'empty', 'loss', 'doze', 'bolt', 'turtle', 'hook', 'swap']);
-  function roundPoints(count, rank, star, version, twist = null, { place = null, jar = null, gift = null, price = null } = {}) {
+  function roundPoints(count, rank, star, version, twist = null, { place = null, jar = null, gift = null, price = null, mates = null, bonus = 0 } = {}) {
     const finish = twist === 'reverse' ? count - rank + 1 : twist === 'thief' && rank === 1 ? place : twist === 'thief' && rank === place ? 1 : rank;
     let base = (count - finish + 1) * (twist === 'points2' ? 2 : 1) * (twist === 'lucky' && rank === place ? 3 : 1);
     if (twist === 'jar') base = jar > 0 ? base * jar : Math.ceil(base / -jar);
+    if (twist === 'thread' && mates) base = Math.ceil(mates.reduce((sum, r) => sum + count - r + 1, 0) / mates.length);
+    base += bonus;
     const doubled = star && (version >= 5 || finish <= Math.floor(count / 2));
     const box = gift ? (gift === 'godluck' ? base : GIFT_POINTS[gift] ?? 0) - (price ?? GIFT_PRICE) : 0;
     // chaos-v17 (a round with its own price): the star doubles the whole round, box and price included, below zero too.
@@ -129,13 +136,33 @@
   }
   // The hidden value a twist needs, and only that: a place (lucky 1..count, thief 2..count), a jar factor or a gift price
   // other than 1.
-  function twistExtra(twist, count, { place = null, jar = null, price = null } = {}) {
+  function twistExtra(twist, count, { place = null, jar = null, price = null, groups = null, water = null, hero = null } = {}) {
     const placed = twist === 'lucky' || twist === 'thief';
+    const duck = id => Number.isInteger(id) && id >= 0 && id < count, all = list => list.every(duck) && new Set(list).size === list.length;
+    // Ông Tơ: groups of 2, one of 3 when the count is odd, every duck once.
+    const grouped = Array.isArray(groups) && groups.every(g => Array.isArray(g) && (g.length === 2 || g.length === 3)) && groups.filter(g => g.length === 3).length === count % 2
+      && all(groups.flat()) && groups.flat().length === count;
+    if (twist === 'thread' ? !grouped : groups !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
+    const sided = Array.isArray(water) && all(water) && (water.length === Math.floor(count / 2) || water.length === Math.ceil(count / 2));
+    if (twist === 'sides' ? !sided : water !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
+    if (twist === 'ogre' ? !duck(hero) : hero !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
     if (placed ? !(Number.isInteger(place) && place >= (twist === 'thief' ? 2 : 1) && place <= count) : place !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
     if (twist === 'jar' ? !JARS.has(jar) : jar !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
     if (twist === 'gift' ? !(price === null || GIFT_PRICES.has(price)) : price !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
-    return { ...(placed ? { place } : {}), ...(twist === 'jar' ? { jar } : {}), ...(twist === 'gift' && price !== null && price !== GIFT_PRICE ? { price } : {}) };
+    return { ...(placed ? { place } : {}), ...(twist === 'jar' ? { jar } : {}), ...(twist === 'gift' && price !== null && price !== GIFT_PRICE ? { price } : {}),
+      ...(twist === 'thread' ? { groups: groups.map(g => [...g]) } : {}), ...(twist === 'sides' ? { water: [...water] } : {}), ...(twist === 'ogre' ? { hero } : {}) };
   }
+  // chaos-v18: what a duck's points need from the others (`rankOf`: duck id -> rank): its group's ranks or its bonus.
+  function share(twist, { groups = null, water = null, hero = null }, rankOf, count, duckId) {
+    if (twist === 'thread') return { mates: (groups.find(g => g.includes(duckId)) ?? fail('Kì ngộ của lượt đua không hợp lệ.')).map(id => rankOf(id)) };
+    if (twist === 'ogre') return { bonus: duckId === hero ? HERO_BONUS : 0 };
+    if (twist !== 'sides') return {};
+    const mean = list => list.reduce((sum, id) => sum + count - rankOf(id) + 1, 0) / list.length;
+    const thuy = mean(water), son = mean([...Array(count).keys()].filter(id => !water.includes(id)));
+    return { bonus: thuy !== son && water.includes(duckId) === thuy > son ? SIDE_BONUS : 0 };
+  }
+  // The same for a saved round (the app's sums).
+  const shareFor = (record, duckId) => share(record.twist ?? null, record, id => record.entries.find(e => e.duckId === id).rank, record.entries.length, duckId);
   const validBox = (twist, box) => { if (twist !== 'gift' || !GIFT_BOX_IDS.includes(box)) fail('Quà bất ngờ của lượt đua không hợp lệ.'); return box; };
   function validGifts(twist, players, gifts = {}) {
     if (!object(gifts)) fail('Quà bất ngờ của lượt đua không hợp lệ.');
@@ -165,27 +192,27 @@
   function resultEntries(players, picks, order, awardPoints, stars = new Set(), version = 5, twist = null, extra = {}, gifts = {}) {
     validatePicks(players, picks);
     validateOrder(order, players.length);
-    const owners = new Map(players.map(player => [picks[player.id], player.id]));
+    const owners = new Map(players.map(player => [picks[player.id], player.id])), rankOf = id => order.indexOf(id) + 1;
     return order.map((duckId, index) => {
       const playerId = owners.get(duckId), star = stars.has(playerId), gift = has(gifts, playerId) ? gifts[playerId] : null;
       return {
         playerId,
         duckId,
         rank: index + 1,
-        ...(awardPoints ? { points: roundPoints(players.length, index + 1, star, version, twist, { ...extra, gift }) } : {}),
+        ...(awardPoints ? { points: roundPoints(players.length, index + 1, star, version, twist, { ...extra, gift, ...share(twist, extra, rankOf, players.length, duckId) }) } : {}),
         ...(star ? { star: true } : {}),
         ...(gift ? { gift } : {})
       };
     });
   }
 
-  function recordRound(session, { id, picks, order, completedAt, stars = [], twist = null, place = null, jar = null, price = null, gifts = {} } = {}) {
+  function recordRound(session, { id, picks, order, completedAt, stars = [], twist = null, place = null, jar = null, price = null, groups = null, water = null, hero = null, gifts = {} } = {}) {
     identifier(id, 'Mã lượt đua');
     if (twist !== null && !TWISTS.has(twist)) fail('Kì ngộ của lượt đua không hợp lệ.');
     if (session.rounds.some(round => round.id === id)) return session;
     if (session.tiebreaks.some(round => round.id === id)) fail('Mã lượt đua đã được sử dụng.');
     if (session.rounds.length >= session.roundLimit) fail('Đã hoàn tất số lượt của giải đua.');
-    const extra = twistExtra(twist, session.players.length, { place, jar, price }), given = validGifts(twist, session.players, gifts);
+    const extra = twistExtra(twist, session.players.length, { place, jar, price, groups, water, hero }), given = validGifts(twist, session.players, gifts);
     const entries = resultEntries(session.players, picks, order, true, validateStars(session, stars), session.version, twist, extra, given);
     const round = { id, number: session.rounds.length + 1, entries, completedAt: timestamp(completedAt), ...(twist ? { twist } : {}), ...extra };
     return { ...session, rounds: [...session.rounds, round] };
@@ -286,7 +313,8 @@
     }
     const twist = has(record, 'twist') ? record.twist : null;
     if (twist !== null && (!awardPoints || !TWISTS.has(twist))) fail('Dữ liệu kì ngộ đã lưu không hợp lệ.');
-    const extra = twistExtra(twist, players.length, { place: has(record, 'place') ? record.place : null, jar: has(record, 'jar') ? record.jar : null, price: has(record, 'price') ? record.price : null });
+    const kept = key => (has(record, key) ? record[key] : null);
+    const extra = twistExtra(twist, players.length, { place: kept('place'), jar: kept('jar'), price: kept('price'), groups: kept('groups'), water: kept('water'), hero: kept('hero') });
     const playerIds = new Set(players.map(player => player.id));
     const seen = new Set();
     const picks = Object.create(null), order = new Array(players.length);
@@ -295,11 +323,17 @@
         fail('Dữ liệu thứ hạng đã lưu không hợp lệ.');
       }
       if (has(entry, 'star') && (entry.star !== true || !awardPoints || !STAR_VERSIONS.has(version))) fail('Dữ liệu ngôi sao hy vọng đã lưu không hợp lệ.');
-      const gift = has(entry, 'gift') ? validBox(twist, entry.gift) : null;
-      if (awardPoints ? entry.points !== roundPoints(players.length, entry.rank, entry.star === true, version, twist, { ...extra, gift }) : has(entry, 'points')) fail('Dữ liệu điểm đã lưu không khớp thứ hạng.');
+      if (has(entry, 'gift')) validBox(twist, entry.gift);
+      if (!awardPoints && has(entry, 'points')) fail('Dữ liệu điểm đã lưu không khớp thứ hạng.');
       seen.add(entry.playerId);
       picks[entry.playerId] = entry.duckId;
       order[entry.rank - 1] = entry.duckId;
+    }
+    // Points once every rank is known (chaos-v18 shares read the other ducks' ranks).
+    const rankOf = id => order.indexOf(id) + 1;
+    if (awardPoints) for (const entry of record.entries) {
+      const gift = has(entry, 'gift') ? entry.gift : null, more = order.includes(entry.duckId) ? share(twist, extra, rankOf, players.length, entry.duckId) : {};
+      if (entry.points !== roundPoints(players.length, entry.rank, entry.star === true, version, twist, { ...extra, gift, ...more })) fail('Dữ liệu điểm đã lưu không khớp thứ hạng.');
     }
     const stars = record.entries.filter(entry => entry.star === true).map(entry => entry.playerId);
     const gifts = Object.fromEntries(record.entries.filter(entry => has(entry, 'gift')).map(entry => [entry.playerId, entry.gift]));
@@ -334,7 +368,7 @@
     return rebuilt;
   }
 
-  const api = Object.freeze({ createSession, validatePicks, standings, recordRound, coffeeStatus, recordTiebreak, validateSession, selectionOrder, selectionState, starAvailable, starForced, luckLevels, roundPoints, giftBoxIds: GIFT_BOX_IDS });
+  const api = Object.freeze({ createSession, validatePicks, standings, recordRound, coffeeStatus, recordTiebreak, validateSession, selectionOrder, selectionState, starAvailable, starForced, luckLevels, roundPoints, shareFor, giftBoxIds: GIFT_BOX_IDS });
   root.DuckTournament = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

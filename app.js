@@ -1,14 +1,14 @@
 (() => {
   'use strict';
-  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV17, C3v16=DuckChaosEngineV16, C3v15=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
+  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV18, C3v17=DuckChaosEngineV17, C3v16=DuckChaosEngineV16, C3v15=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
   // Saved races replay with the engine version they were started on. New races run chaos-v4 (C3: it keeps every chaos-v3 skill).
-  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3v15.version]:C3v15,[C3v16.version]:C3v16,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
+  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3v15.version]:C3v15,[C3v16.version]:C3v16,[C3v17.version]:C3v17,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
   // Every page of a room must run the same code. BUILD matches the ?v= on index.html's scripts and styles (a test keeps
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261218-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261218-02',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -64,7 +64,7 @@
   const lastDealt=()=>current&&!current.active&&current.stage==='picking'&&Object.keys(current.picks).length===participants().length?queue().order.at(-1):null;
   // ⭐×2 when the star doubled the round (×4 on double points: the kì ngộ is a secret at the picks, so a star bets blind),
   // ⭐ when it was played without doubling.
-  const starDoubled=(entry,record)=>entry.points!==T.roundPoints(record.entries.length,entry.rank,false,current.session.version,record.twist||null,{place:record.place??null,jar:record.jar??null,gift:entry.gift??null,price:record.price??null});
+  const starDoubled=(entry,record)=>entry.points!==T.roundPoints(record.entries.length,entry.rank,false,current.session.version,record.twist||null,{place:record.place??null,jar:record.jar??null,gift:entry.gift??null,price:record.price??null,...T.shareFor(record,entry.duckId)});
   const starTimes=record=>record.twist==='points2'?'×4':'×2';
   const starMark=(entry,record)=>entry.star?(starDoubled(entry,record)?` ⭐${starTimes(record)}`:' ⭐'):'';
   // A box buyer's sum, so the price and the box show: chaos-v17 (the round has a price) "(rank −price ±box)×2", chaos-v16
@@ -74,6 +74,12 @@
     const base=T.roundPoints(n,entry.rank,false,v,record.twist,x),box=T.roundPoints(n,entry.rank,false,v,record.twist,{...x,gift:entry.gift,price:record.price??null})-base+price;
     const tail=`−${price}${box?` ${box>0?'+':'−'}${Math.abs(box)}`:''}`,twice=starDoubled(entry,record);
     return ` = ${record.price?(twice?`(${base} ${tail})×2`:`${base} ${tail}`):`${twice?`${base}×2`:base} ${tail}`}`;
+  };
+  // chaos-v18: Ông Tơ's group average "= ⌈(5+2)/2⌉", a side or hero bonus "= 4 +2"; ×2 when the star doubled the round.
+  const shareMath=(entry,record)=>{
+    const x=T.shareFor(record,entry.duckId),n=record.entries.length,twice=starDoubled(entry,record);
+    const sum=x.mates?`⌈(${x.mates.map(r=>n-r+1).join('+')})/${x.mates.length}⌉`:x.bonus?`${n-entry.rank+1} +${x.bonus}`:'';
+    return sum?` = ${twice?(x.mates?`${sum}×2`:`(${sum})×2`):sum}`:'';
   };
   const amountFor=id=>outcome().contributions?.find(c=>c.playerId===id)?.amount||0;
   const contributionLabel=id=>isLegacy()?(outcome().coffeeIds.includes(id)?'☕ Bao cà phê':'—'):(amountFor(id)?money(amountFor(id)):'—');
@@ -146,14 +152,15 @@
     // fresh of the size rolled, then any fresh (a tiebreak: mild only), then a repeat; an engine with no big rules: any
     const from=[sized(fresh),...(tie?[]:[fresh]),sized(fits),fits].find(list=>list.length);return from[Math.floor(roll()*from.length)].id;};
   // A round's twist for the tournament: the kì ngộ that changes its points (regular rounds only).
-  const TWIST_IDS=['reverse','points2','lucky','thief','jar','gift'],twistOf=(a,type)=>{const id=type==='regular'?a?.lineup?.rule:null;return TWIST_IDS.includes(id)?id:null;};
+  const TWIST_IDS=['reverse','points2','lucky','thief','jar','gift','thread','sides','ogre'],twistOf=(a,type)=>{const id=type==='regular'?a?.lineup?.rule:null;return TWIST_IDS.includes(id)?id:null;};
   // What the day records for a finished race (host and players alike): with a chaos-v16 twist, its hidden value from the
   // race (the red or the thief's place, the jar factor) and each buyer's box, by player.
   function roundInput(a,type){
     const twist=twistOf(a,type),owner=duck=>Object.keys(current.picks).find(p=>current.picks[p]===duck);
     const gifts=twist==='gift'&&race.gifts?Object.fromEntries(race.gifts.flatMap((box,duck)=>box?[[owner(duck),box]]:[])):null;
     return {id:a.id,picks:{...current.picks},order:race.results.map(r=>r.id),completedAt:new Date().toISOString(),...(type==='regular'?{stars:starsOf()}:{}),...(twist?{twist}:{}),
-      ...(twist==='lucky'?{place:race.luckyPlace}:twist==='thief'?{place:race.thiefPlace}:{}),...(twist==='jar'?{jar:race.jarFactor}:{}),...(gifts?{gifts}:{}),...(twist==='gift'&&giftPriceOf(a.engine)!==1?{price:giftPriceOf(a.engine)}:{})};
+      ...(twist==='lucky'?{place:race.luckyPlace}:twist==='thief'?{place:race.thiefPlace}:{}),...(twist==='jar'?{jar:race.jarFactor}:{}),...(gifts?{gifts}:{}),...(twist==='gift'&&giftPriceOf(a.engine)!==1?{price:giftPriceOf(a.engine)}:{}),
+      ...(twist==='thread'?{groups:race.groups}:twist==='sides'?{water:race.water}:twist==='ogre'?{hero:race.hero}:{})};
   }
   // Comeback luck for the players trailing the day's standings (regular rounds only), per duck they picked.
   const luckOf=()=>current&&current.type==='regular'&&!isLegacy()?T.luckLevels(current.session):{};
@@ -310,7 +317,7 @@
     let x;const cap=4294967296-(4294967296%pool.length);do{x=crypto.getRandomValues(new Uint32Array(1))[0];}while(x>=cap);pick(pool[x%pool.length]);
   }
   function makeTrack(){
-    photoActive=false;document.querySelector('.race-water').classList.remove('photo-finish');document.querySelector('.race-water').classList.toggle('windy',race.rule?.id==='wind');endSlowmo();planSlowmo();glides={};gains=[];hitStop=0;cancelSfx();
+    photoActive=false;document.querySelector('.race-water').classList.remove('photo-finish');document.querySelector('.race-water').classList.toggle('windy',race.rule?.id==='wind');document.querySelector('.race-water').classList.remove('cuoi-fog','water-rising','mountain-rising');cuoiSlot=-1;ogreEl=race.ogreAt?node('span','ogre','👹'):null;if(ogreEl)ogreEl.title='Chằn tinh';endSlowmo();planSlowmo();glides={};gains=[];hitStop=0;cancelSfx();
     bombHolder=-1;bombTickAt=0;bombEnds=(race.events||[]).filter(e=>e.outcome==='armed'&&e.fuse).map(e=>e.time+e.fuse);const players=participants();nodes=[];eventCursor=0;hideBanner();photoFinish=closeFinish(race);if($('commentary'))$('commentary').hidden=true;runeMarkerKey='';finaleKey='';skillNodes=[];obstacleNodes.clear();Object.assign(narration,{until:0,rank:0,pending:null});racerViews=[];currentSample=[];lastTimerText='';lastSprintState=false;
     owners=race.racers.map(r=>players.find(p=>current.picks[p.id]===r.id)?.name||A.name(r.id));
     runeSpawns=(race.events||[]).filter(e=>e.type==='rune-spawn');
@@ -323,6 +330,9 @@
       racer.title=`${A.name(r.id)} — ${owners[r.id]}`;
       if(r.skill){const badge=node('span','racer-skill',r.skill.icon);badge.title=`${r.skill.name}: ${r.skill.description}`;racer.append(badge,stateBadge);racer.title+=`${r.talent?` · ${r.talent.name}`:''} · ${r.skill.name}${r.trait?` · ${r.trait.icon} ${r.trait.name}`:''}`;}
       if(r.trait){const t=node('span','racer-trait',r.trait.icon);t.title=`${r.trait.name}: ${r.trait.description}`;racer.append(t);}
+      // chaos-v18: Ông Tơ's red thread (one colour per group), Sơn Tinh – Thủy Tinh's side.
+      if(race.groups){const g=race.groups.findIndex(x=>x.includes(r.id)),t=node('span','racer-tie','🧶');racer.style.setProperty('--tie',TIE_COLORS[g%TIE_COLORS.length]);t.title=`Se duyên với ${race.groups[g].filter(d=>d!==r.id).map(d=>owners[d]).join(', ')}`;racer.classList.add('tied');racer.append(t);}
+      if(race.water){const thuy=race.water.includes(r.id),t=node('span','racer-side',thuy?'🌊':'⛰️');t.title=thuy?'Phe Thủy Tinh':'Phe Sơn Tinh';racer.classList.add(thuy?'side-thuy':'side-son');racer.append(t);}
       if(r.luck&&lastPlaceIds().has(ownerId)){const l=node('span','racer-luck','🍀'.repeat(r.luck));l.title=`Bùa may cấp ${r.luck}: đang ở cuối bảng điểm nên vịt nhanh hơn ${r.luck*2}%, dễ thoát nạn và dễ được giúp hơn.`;racer.append(l);}
       runway.append(racer);lane.append(node('span','lane-number',String(r.id+1).padStart(2,'0')),runway);nodes.push(racer);
       racerViews[r.id]={element:racer,stateBadge,rankBadge,emote,face:'',flags:-1,rank:0};return lane;
@@ -520,12 +530,30 @@
   function drawEvents(elapsed){
     if(!race.events)return;
     let changed=false;const fresh=[];
-    while(eventCursor<race.events.length&&race.events[eventCursor].time<=elapsed+1e-8){const event=race.events[eventCursor];if(LANE_FX[event.type]){if(phase==='running'&&elapsed-event.time<.3)LANE_FX[event.type](event,elapsed);eventCursor++;continue;}$('event-history').append(eventItem(event));if(phase==='running'&&elapsed-event.time<.3){const pre=race.sample(Math.max(0,event.time-.051));startGlides(event,pre);scheduleGain(event);visuals?.event(event,currentSample,elapsed,pre);if(event.type==='skill'||event.type==='hazard'||event.type==='duel'||event.type==='toad'||event.type==='gift'&&event.outcome!=='points')fresh.push(event);if(event.type==='duel')duelFx(event,elapsed);}eventCursor++;changed=true;}
+    while(eventCursor<race.events.length&&race.events[eventCursor].time<=elapsed+1e-8){const event=race.events[eventCursor];if(LANE_FX[event.type]){if(phase==='running'&&elapsed-event.time<.3)LANE_FX[event.type](event,elapsed);eventCursor++;continue;}$('event-history').append(eventItem(event));if(phase==='running'&&elapsed-event.time<.3){const pre=race.sample(Math.max(0,event.time-.051));startGlides(event,pre);scheduleGain(event);if(event.type!=='sides')visuals?.event(event,currentSample,elapsed,pre);if(event.type==='skill'||event.type==='hazard'||event.type==='duel'||event.type==='toad'||event.type==='sides'||event.type==='ogre'||event.type==='tuthuc'||event.type==='gift'&&event.outcome!=='points')fresh.push(event);if(event.type==='duel')duelFx(event,elapsed);}eventCursor++;changed=true;}
     if(fresh.length)showBanner(fresh);else if(bannerUntil&&elapsed>=bannerUntil)hideBanner();
     if(changed){const recent=race.events.slice(0,eventCursor).filter(e=>!LANE_FX[e.type]).slice(-3);$('event-feed').replaceChildren(...recent.map(e=>node('p','live-event',eventText(e))));}
     const visible=runeSpawns.filter(e=>e.time<=elapsed&&elapsed<e.pickupTime),key=visible.map(e=>e.id).join('|');
     if(key!==runeMarkerKey){runeMarkerKey=key;document.querySelectorAll('.rune-marker').forEach(e=>e.remove());for(const rune of visible){const runway=nodes[rune.actorId]?.parentElement;if(!runway)continue;const marker=node('span','rune-marker',rune.icon);marker.title=rune.label;marker.style.left=`${Math.max(0,Math.min(1,rune.progress))*100}%`;marker.style.translate=`0 ${bendAt(rune.progress).toFixed(1)}px`;runway.append(marker);}}
     renderObstacles(elapsed);renderQuiz(elapsed);toadCall(elapsed);renderSpecials(elapsed);renderFinaleRock(elapsed);flushNarration();
+  }
+  // chaos-v18 kì ngộ on the river: Sơn Tinh – Thủy Tinh's windows, Thạch Sanh's ogre, Chú Cuội's fog and lies.
+  const TIE_COLORS=['#e5484d','#f76b15','#d6409f','#8e4ec6','#0090ff','#30a46c','#ffb224','#12a594'];
+  const CUOI_FROM=2/3,CUOI_EVERY=4,CUOI_LIES=['{a} đang bỏ xa cả đoàn, chắc thắng rồi!','{a} vừa bị cá đớp mất, tụt xuống chót!','{a} và {b} đang song song dẫn đầu!','{a} đang ngủ gật giữa dòng kìa!','Tin nóng: {a} vừa đi đường tắt qua gốc đa!','{a} bơi nhanh nhất từ đầu trận tới giờ!','{b} vừa vượt {a} một đoạn dài!'];
+  const cuoiFog=elapsed=>race?.rule?.id==='cuoi'&&phase==='running'&&elapsed>=race.duration*CUOI_FROM&&elapsed<race.duration;
+  // The same lie on every page: picked from the race seed and the time slot.
+  const seeded=k=>{let x=(race.seed^Math.imul(k+1,0x9e3779b1))>>>0;x=Math.imul(x^x>>>16,0x45d9f3b)>>>0;return (x^x>>>16)>>>0;};
+  let cuoiSlot=-1,ogreEl=null;
+  function renderKiNgo(elapsed,sample){
+    const water=document.querySelector('.race-water');
+    if(race.sides){const [w,m]=race.sides;water.classList.toggle('water-rising',elapsed>=w.from&&elapsed<w.to);water.classList.toggle('mountain-rising',elapsed>=m.from&&elapsed<m.to);}
+    if(ogreEl){const p=race.ogreAt(elapsed);ogreEl.hidden=p===null;
+      // It swims in the lane of the duck it chases (the nearest one ahead), at its own place on the course.
+      if(p!==null){const prey=sample.filter(r=>r.progress>=p).sort((a,b)=>a.progress-b.progress)[0]||sample.reduce((a,b)=>b.progress>a.progress?b:a),runway=nodes[prey.id]?.parentElement;
+        if(runway&&ogreEl.parentElement!==runway)runway.append(ogreEl);ogreEl.style.transform=`translate3d(${(p*runwayWidth).toFixed(1)}px,${bendAt(p).toFixed(1)}px,0)`;}}
+    const fog=cuoiFog(elapsed);water.classList.toggle('cuoi-fog',fog);
+    if(fog){const slot=Math.floor(elapsed/CUOI_EVERY),n=owners.length;if(slot!==cuoiSlot&&n>1){cuoiSlot=slot;const a=seeded(slot)%n,b=(a+1+seeded(slot+99)%(n-1))%n;
+      narrate(`🌫️ Chú Cuội: ${CUOI_LIES[seeded(slot+7)%CUOI_LIES.length].replace('{a}',owners[a]).replace('{b}',owners[b])}`,2);}}
   }
   function measure(){runwayWidth=$('lanes').querySelector('.runway')?.getBoundingClientRect().width||0;visuals?.resize();if(race&&current?.active)draw(race.sample(current.active.elapsed));}
   function start(){
@@ -561,7 +589,11 @@
     dense:['Thủy Tinh','dâng nước','🌊'],games:['Chú Cuội','xuống trần','🌕'],reverse:['Tề Thiên Đại Thánh','giáng thế','🐒'],points2:['Thần Tài','gõ cửa','💰'],
     duel2:['Thánh Gióng','xuất trận','🔥'],noskill:['Ngọc Hoàng','ban chiếu','📜'],thriller:['Sơn Tinh','dời núi','⛰️'],
     wind:['Thần Gió','nổi gió','🌬️'],carp:['Cá Chép','vượt Vũ Môn','🐟'],trial:['Trạng Quỳnh','ra đề','🎯'],toad:['Cậu Cóc','kiện trời','🐸'],
-    gift:['Bà Chúa Kho','mở kho','🏮'],lucky:['Ông Địa','chấm số','🧧'],thief:['Lý Thông','cướp công','🦹'],jar:['Táo Quân','mở hũ','🏺']};
+    gift:['Bà Chúa Kho','mở kho','🏮'],lucky:['Ông Địa','chấm số','🧧'],thief:['Lý Thông','cướp công','🦹'],jar:['Táo Quân','mở hũ','🏺'],
+    thread:['Ông Tơ','se duyên','🧶'],sides:['Sơn Tinh – Thủy Tinh','giao tranh','⛰️'],cuoi:['Chú Cuội','nói dối','🌫️'],ogre:['Thạch Sanh','xuất trận','🏹'],tuthuc:['Từ Thức','lạc tiên giới','🌸']};
+  // chaos-v18: who Ông Tơ ties together, who stands on which side (the god card names them).
+  const kiNgoTeams=id=>id==='thread'&&race.groups?`🧶 ${race.groups.map(g=>g.map(d=>owners[d]).join(' ❤ ')).join(' · ')}`
+    :id==='sides'&&race.water?`🌊 Thủy Tinh: ${race.water.map(d=>owners[d]).join(', ')} · ⛰️ Sơn Tinh: ${race.racers.map(r=>r.id).filter(d=>!race.water.includes(d)).map(d=>owners[d]).join(', ')}`:'';
   const mascotOf=id=>{const [name,arrives,icon]=MASCOTS[id]||MASCOTS.chaos;return {name,arrives,icon};};
   const duelPairs=r=>(r?.quizzes||[]).filter(q=>q.vs!==undefined&&q.duck<q.vs);
   function showIntro(on){
@@ -572,6 +604,7 @@
     art.innerHTML=window.DuckLaneArt?.gods?.[rule.id]||window.DuckLaneArt?.god||'';
     bubble.append(node('small','god-eyebrow',`${m.icon} ${m.name} ${m.arrives} · kì ngộ vòng này`.toLocaleUpperCase('vi-VN')),node('strong','god-rule',`${rule.icon} ${rule.name}`),node('p','god-says',`“${rule.says}”`));
     if(race.weather)bubble.append(node('span','god-weather',`${race.weather.icon} ${race.weather.name}`));
+    const teams=kiNgoTeams(rule.id);if(teams)bubble.append(node('p','god-teams',teams));
     card.classList.toggle('big',!!rule.big);card.classList.remove('opening');card.replaceChildren(art,bubble);card.hidden=false;
     say(`${m.name} ${m.arrives}! ${rule.says}`);
   }
@@ -597,17 +630,18 @@
       // on this transform: easing chases a moving target and makes overtakes lag.
       const p=glided(r,current.active?.elapsed??race.duration);e.style.transform=`translate3d(${(p*runwayWidth).toFixed(3)}px,${bendAt(p).toFixed(2)}px,0)`;
       const boosting=!!r.boosting&&phase==='running',leading=current.active.elapsed>0&&r.currentRank===1;
-      const flags=(boosting?1:0)|(leading?2:0)|(r.slowed?4:0)|(r.shielded?8:0)|(r.swapping?16:0)|(r.skillUsed?32:0)|(r.pose==='capsized'?64:0)|(r.pose==='spinning'?128:0)|(r.flying?256:0)|(r.pose==='reversed'?512:0)|(r.pose==='frozen'?1024:0)|(r.pose==='ghost'?2048:0)|(r.pose==='lifted'?4096:0)|(r.pose==='asleep'?8192:0)|(r.pose==='hex'?16384:0)|(r.pose==='giant'?32768:0)|(r.bomb?65536:0)|(r.mirror?131072:0)|(r.pose==='grabbed'?262144:0)|(r.pose==='eating'?1<<19:0)|(r.pose==='greedy'?1<<20:0)|(r.pose==='netted'?1<<21:0)|(r.pose==='startled'?1<<22:0)|(r.dodge==='up'?1<<23:0)|(r.dodge==='down'?1<<24:0)|(r.dodge==='left'?1<<27:0)|(r.dodge==='right'?1<<28:0)|(r.clouded?1<<25:0)|(r.awake?1<<26:0);
-      if(flags!==view.flags){view.flags=flags;e.classList.toggle('boosting',boosting);e.classList.toggle('leading',leading);e.classList.toggle('slowed',!!r.slowed);e.classList.toggle('shielded',!!r.shielded);e.classList.toggle('swapping',!!r.swapping);e.classList.toggle('skill-used',!!r.skillUsed);e.classList.toggle('stunned',!!r.stunned);e.classList.toggle('capsized',r.pose==='capsized');e.classList.toggle('spinning',r.pose==='spinning');e.classList.toggle('flying',!!r.flying);e.classList.toggle('reversed',r.pose==='reversed');e.classList.toggle('frozen',r.pose==='frozen');e.classList.toggle('ghost',r.pose==='ghost');e.classList.toggle('lifted',r.pose==='lifted');e.classList.toggle('asleep',r.pose==='asleep');e.classList.toggle('hex',r.pose==='hex');e.classList.toggle('giant',r.pose==='giant');e.classList.toggle('grabbed',r.pose==='grabbed');for(const c of ['eating','greedy','netted','startled'])e.classList.toggle(c,r.pose===c);for(const k of DODGE_KEYS)e.classList.toggle(`dodge-${k}`,r.dodge===k);e.classList.toggle('clouded',!!r.clouded);e.classList.toggle('awake',!!r.awake);e.classList.toggle('has-bomb',!!r.bomb);e.classList.toggle('has-mirror',!!r.mirror);view.stateBadge.textContent=r.pose==='eating'?'🍜':r.pose==='greedy'?'💸':r.pose==='netted'?'🕸️':r.pose==='startled'?'📣':r.clouded?'⛈️':r.awake?'☕':r.pose==='grabbed'?'🐙':r.pose==='asleep'?'💤':r.pose==='hex'?'🐸':r.pose==='giant'?'🍄':r.pose==='lifted'?'🎈':r.pose==='ghost'?'👻':r.pose==='reversed'?'↩️':r.pose==='frozen'?'🧊':r.pose==='capsized'?'🙃':r.pose==='spinning'?'💫':r.flying?'🪽':r.swapping?'🔄':r.shielded?'🛟':r.mirror?'🪞':r.slowed?'💫':boosting?'⚡':'';skillNodes[r.id]?.classList.toggle('skill-used',!!r.skillUsed);}
+      const flags=(boosting?1:0)|(leading?2:0)|(r.slowed?4:0)|(r.shielded?8:0)|(r.swapping?16:0)|(r.skillUsed?32:0)|(r.pose==='capsized'?64:0)|(r.pose==='spinning'?128:0)|(r.flying?256:0)|(r.pose==='reversed'?512:0)|(r.pose==='frozen'?1024:0)|(r.pose==='ghost'?2048:0)|(r.pose==='lifted'?4096:0)|(r.pose==='asleep'?8192:0)|(r.pose==='hex'?16384:0)|(r.pose==='giant'?32768:0)|(r.bomb?65536:0)|(r.mirror?131072:0)|(r.pose==='grabbed'?262144:0)|(r.pose==='eating'?1<<19:0)|(r.pose==='greedy'?1<<20:0)|(r.pose==='netted'?1<<21:0)|(r.pose==='startled'?1<<22:0)|(r.dodge==='up'?1<<23:0)|(r.dodge==='down'?1<<24:0)|(r.dodge==='left'?1<<27:0)|(r.dodge==='right'?1<<28:0)|(r.clouded?1<<25:0)|(r.awake?1<<26:0)|(r.away?1<<29:0);
+      if(flags!==view.flags){view.flags=flags;e.classList.toggle('boosting',boosting);e.classList.toggle('leading',leading);e.classList.toggle('slowed',!!r.slowed);e.classList.toggle('shielded',!!r.shielded);e.classList.toggle('swapping',!!r.swapping);e.classList.toggle('skill-used',!!r.skillUsed);e.classList.toggle('stunned',!!r.stunned);e.classList.toggle('capsized',r.pose==='capsized');e.classList.toggle('spinning',r.pose==='spinning');e.classList.toggle('flying',!!r.flying);e.classList.toggle('reversed',r.pose==='reversed');e.classList.toggle('frozen',r.pose==='frozen');e.classList.toggle('ghost',r.pose==='ghost');e.classList.toggle('lifted',r.pose==='lifted');e.classList.toggle('asleep',r.pose==='asleep');e.classList.toggle('hex',r.pose==='hex');e.classList.toggle('giant',r.pose==='giant');e.classList.toggle('grabbed',r.pose==='grabbed');for(const c of ['eating','greedy','netted','startled'])e.classList.toggle(c,r.pose===c);for(const k of DODGE_KEYS)e.classList.toggle(`dodge-${k}`,r.dodge===k);e.classList.toggle('clouded',!!r.clouded);e.classList.toggle('awake',!!r.awake);e.classList.toggle('away',!!r.away);e.classList.toggle('has-bomb',!!r.bomb);e.classList.toggle('has-mirror',!!r.mirror);view.stateBadge.textContent=r.pose==='eating'?'🍜':r.pose==='greedy'?'💸':r.pose==='netted'?'🕸️':r.pose==='startled'?'📣':r.clouded?'⛈️':r.awake?'☕':r.pose==='grabbed'?'🐙':r.pose==='asleep'?'💤':r.pose==='hex'?'🐸':r.pose==='giant'?'🍄':r.pose==='lifted'?'🎈':r.pose==='ghost'?'👻':r.pose==='reversed'?'↩️':r.pose==='frozen'?'🧊':r.pose==='capsized'?'🙃':r.pose==='spinning'?'💫':r.flying?'🪽':r.swapping?'🔄':r.shielded?'🛟':r.mirror?'🪞':r.slowed?'💫':boosting?'⚡':'';skillNodes[r.id]?.classList.toggle('skill-used',!!r.skillUsed);}
       // Faces: dizzy when knocked over, silly when spun, cool when flying, grumpy when slowed, party when winning.
       const face=r.pose==='eating'?'😋':r.pose==='greedy'?'🤑':r.pose==='netted'?'😫':r.pose==='startled'?'😳':r.dodge?'😤':r.clouded?'😩':r.awake?'🤩':r.pose==='grabbed'?'😖':r.pose==='asleep'?'😴':r.pose==='hex'?'🐸':r.pose==='giant'?'😈':r.bomb?'😰':r.pose==='lifted'?'😨':r.pose==='ghost'?'😇':r.pose==='reversed'?'😱':r.pose==='frozen'?'🥶':r.pose==='capsized'?'😵':r.pose==='spinning'?'🤪':r.flying?'😎':r.slowed?'😣':current.active.elapsed>=race.duration&&r.rank===1?'🥳':'';
       if(face!==view.face){view.face=face;view.emote.textContent=face;view.emote.classList.toggle('show',!!face);}
       const shown=race.rule?.id==='reverse'?sample.length+1-r.currentRank:r.currentRank;if(view.rank!==shown){view.rank=shown;view.rankBadge.textContent=String(shown);view.rankBadge.title=race.rule?.id==='reverse'?`Vòng đảo ngược · đang tính điểm hạng ${shown}`:`Đang hạng ${shown}`;}
     }
     drawEvents(current.active.elapsed);bombFx(holder,current.active.elapsed);
-    visuals?.draw(sample,current.active.elapsed,{running:phase==='running'});
+    visuals?.draw(sample,current.active.elapsed,{running:phase==='running'});renderKiNgo(current.active.elapsed,sample);
     const back=race.rule?.id==='reverse',ordered=[...sample].sort((a,b)=>back?b.currentRank-a.currentRank:a.currentRank-b.currentRank).slice(0,3), key=ordered.map(r=>r.id).join(',');
-    if(key!==leadersKey){leadersKey=key;$('live-leaders').replaceChildren(...ordered.map((r,i)=>node('span','',`${['🥇','🥈','🥉'][i]} ${owners[r.id]}`)));}
+    if(cuoiFog(current.active.elapsed)){if(leadersKey!=='fog'){leadersKey='fog';$('live-leaders').replaceChildren(node('span','','🌫️ Mây cây đa che kín sông… ai dẫn thì hỏi Chú Cuội!'));}}
+    else if(key!==leadersKey){leadersKey=key;$('live-leaders').replaceChildren(...ordered.map((r,i)=>node('span','',`${['🥇','🥈','🥉'][i]} ${owners[r.id]}`)));}
   }
   function frame(now){
     raf=null;if(!current?.active||!['countdown','running'].includes(phase))return;
@@ -656,26 +690,35 @@
   const obstacleTally=(race,id)=>{const met=race.events.filter(e=>e.type==='obstacle'&&!e.rune&&e.actorId===id);return met.length?` · né ${met.filter(e=>!TRIPS.has(e.outcome)).length}/${met.length} chướng ngại`:'';};
   // A kì ngộ twist changes how a round scores: the reverse pays the last duck most, points2 doubles everyone.
   // chaos-v16: a hidden value (red number, thief place, jar) or a gift box can lift anyone, so the round's top scorer leads the card.
-  const SECRET_TWISTS=new Set(['lucky','thief','jar','gift']);
+  const SECRET_TWISTS=new Set(['lucky','thief','jar','gift','thread','sides','ogre']);
   const topOf=record=>record.twist==='reverse'?record.entries.at(-1):SECRET_TWISTS.has(record.twist)?record.entries.reduce((a,e)=>e.points>a.points?e:a):record.entries[0];
   const signed=n=>`${n>=0?'+':''}${n}`;
   const jarText=f=>f>0?`×${f}`:`÷${-f}`;
   const giftIcon=id=>boxOf(id)?.icon||'🎁';
-  const touched=(record,e)=>record.twist==='lucky'?e.rank===record.place:record.twist==='thief'?e.rank===1||e.rank===record.place:record.twist==='gift'&&!!e.gift;
+  const touched=(record,e)=>record.twist==='sides'||record.twist==='ogre'?T.shareFor(record,e.duckId).bonus>0:record.twist==='lucky'?e.rank===record.place:record.twist==='thief'?e.rank===1||e.rank===record.place:record.twist==='gift'&&!!e.gift;
   function twistReveal(record){
     const at=rank=>playerName(record.entries.find(e=>e.rank===rank).playerId);
     if(record.twist==='lucky')return `🔴 Ông Địa chấm số đỏ: hạng ${record.place} → ${at(record.place)} ăn điểm ×3!`;
     if(record.twist==='thief')return `🦹 Lý Thông núp ở hạng ${record.place}: ${at(record.place)} cướp công ${at(1)}, hai bên đổi điểm!`;
     if(record.twist==='jar')return `🏺 Táo Quân mở hũ: ${jarText(record.jar)} điểm cả lượt!`;
+    const by=id=>playerName(record.entries.find(e=>e.duckId===id).playerId),n=record.entries.length,pts=id=>n-record.entries.find(e=>e.duckId===id).rank+1;
+    const avg=ids=>String(Math.round(ids.reduce((sum,id)=>sum+pts(id),0)/ids.length*10)/10).replace('.',',');
+    if(record.twist==='thread')return `🧶 Ông Tơ se duyên: ${record.groups.map(g=>g.map(by).join(' ❤ ')).join(' · ')}, mỗi cặp ăn điểm trung bình!`;
+    if(record.twist==='sides'){const son=record.entries.map(e=>e.duckId).filter(id=>!record.water.includes(id)),bonus=T.shareFor(record,record.water[0]).bonus,won=bonus?'Thủy Tinh':T.shareFor(record,son[0]).bonus?'Sơn Tinh':null;
+      return `🌊 Thủy Tinh (${record.water.map(by).join(', ')}) trung bình ${avg(record.water)} · ⛰️ Sơn Tinh (${son.map(by).join(', ')}) trung bình ${avg(son)} → ${won?`phe ${won} thắng, mỗi người +2`:'hòa, không phe nào được cộng'}!`;}
+    if(record.twist==='ogre')return `🏹 Thạch Sanh diệt chằn tinh: ${by(record.hero)} đứng gần nhất, được ghi công +2!`;
     if(record.twist!=='gift')return '';
     const bought=record.entries.filter(e=>e.gift);
     return bought.length?`🎁 Bà Chúa Kho phát quà: ${bought.map(e=>`${playerName(e.playerId)} ${giftIcon(e.gift)} ${boxOf(e.gift)?.name||e.gift}`).join(' · ')}`:'🎁 Bà Chúa Kho mở kho nhưng không ai mua quà.';
   }
-  const topNote=(record,e)=>record.twist==='reverse'?'về chót, ăn trọn điểm vòng đảo ngược':`về ${e.rank===1?'nhất':`hạng ${e.rank}`}${record.twist==='lucky'&&e.rank===record.place?', trúng số đỏ':record.twist==='thief'&&e.rank===record.place?', được Lý Thông chia điểm nhất':record.twist==='gift'&&e.gift?`, mở quà ${giftIcon(e.gift)}`:''}`;
+  const topNote=(record,e)=>record.twist==='reverse'?'về chót, ăn trọn điểm vòng đảo ngược':`về ${e.rank===1?'nhất':`hạng ${e.rank}`}${record.twist==='lucky'&&e.rank===record.place?', trúng số đỏ':record.twist==='thief'&&e.rank===record.place?', được Lý Thông chia điểm nhất':record.twist==='ogre'&&e.duckId===record.hero?', được Thạch Sanh ghi công':record.twist==='sides'&&T.shareFor(record,e.duckId).bonus?', phe thắng +2':record.twist==='thread'?', ăn điểm chung với cặp':record.twist==='gift'&&e.gift?`, mở quà ${giftIcon(e.gift)}`:''}`;
   function scoreRule(record){const n=record.entries.length;
     if(record.twist==='lucky')return `🔴 Số đỏ: điểm như thường (nhất ${n} điểm), riêng hạng trúng số đỏ được ×3`;
     if(record.twist==='thief')return '🦹 Lý Thông cướp công: điểm như thường, hạng bí mật đổi điểm với vịt về nhất';
     if(record.twist==='jar')return `🏺 Hũ nhân bí ẩn: điểm cả lượt ${jarText(record.jar)}${record.jar<0?' (làm tròn lên)':''}`;
+    if(record.twist==='thread')return '🧶 Ông Tơ se duyên: mỗi cặp cùng ăn điểm trung bình của cặp (làm tròn lên)';
+    if(record.twist==='sides')return '⛰️ Sơn Tinh – Thủy Tinh: điểm như thường, phe có điểm trung bình cao hơn mỗi người +2';
+    if(record.twist==='ogre')return '🏹 Thạch Sanh: điểm như thường, vịt được ghi công +2';
     if(record.twist==='gift')return record.price?`🎁 Quà bất ngờ: điểm như thường, mỗi hộp quà trừ ${record.price} điểm rồi cộng điểm trong hộp, ⭐ nhân đôi cả lượt (âm cũng nhân đôi)`:'🎁 Quà bất ngờ: điểm như thường, mỗi hộp quà trừ 1 điểm, điểm trong hộp không được ⭐ nhân đôi';
     return record.twist==='reverse'?`🔄 Vòng đảo ngược: về chót được ${n} điểm, mỗi hạng trên bớt 1 điểm`:record.twist==='points2'?`⭐ Nhân đôi điểm: nhất ${2*n} điểm, mỗi hạng sau bớt 2 điểm`:`Điểm lượt theo đúng thứ tự chạm vạch đích trên sông: nhất ${n} điểm, mỗi hạng sau bớt 1 điểm`;}
   function showRound(record,type,advance){
@@ -683,7 +726,7 @@
     $('result-emoji').textContent=type==='tie'?'⚖':'🏆';$('result-label').textContent=type==='tie'?'KẾT QUẢ LƯỢT PHÂN ĐỊNH':`KẾT QUẢ LƯỢT ${record.number}/${current.session.roundLimit}`;
     const winner=topOf(record);$('result-title').textContent=playerName(winner.playerId);$('result-subtitle').textContent=`${A.name(winner.duckId)} ${topNote(record,winner)}${type==='regular'?` · ${signed(winner.points)} điểm`:' · Lượt phụ không cộng điểm'}`;
     const totals=new Map(T.standings({...current.session,rounds:type==='regular'?current.session.rounds.slice(0,record.number):current.session.rounds}).map(p=>[p.playerId,p.total]));
-    const status=outcome();const rows=record.entries.map(e=>({coffee:type==='tie'&&status.coffeeIds.includes(e.playerId),mark:touched(record,e),cells:type==='regular'?[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),`${signed(e.points)}${starMark(e,record)}${e.gift?` ${giftIcon(e.gift)}`:''}${giftMath(e,record)}`,totals.get(e.playerId)]:[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),contributionLabel(e.playerId)]}));
+    const status=outcome();const rows=record.entries.map(e=>({coffee:type==='tie'&&status.coffeeIds.includes(e.playerId),mark:touched(record,e),cells:type==='regular'?[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),`${signed(e.points)}${starMark(e,record)}${e.gift?` ${giftIcon(e.gift)}`:''}${giftMath(e,record)}${shareMath(e,record)}`,totals.get(e.playerId)]:[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),contributionLabel(e.playerId)]}));
     const reveal=twistReveal(record);$('result-content').replaceChildren(...(reveal?[node('p','twist-reveal',reveal)]:[]),table(type==='regular'?[record.twist==='reverse'?'Về đích':'Hạng','Người chơi','Vịt','Điểm lượt','Tổng sau lượt']:['Hạng','Người chơi','Vịt','Kết quả'],rows));
     if(type==='regular'&&!isLegacy())$('result-content').append(node('p','tie-note score-note',`${scoreRule(record)}${record.entries.some(e=>e.star)?(current.session.version>=5?', ⭐ nhân đôi':', ⭐ nhân đôi khi về nửa trên'):''}.`));
     const replay=current.raceReplays?.find(r=>r.id===record.id);
