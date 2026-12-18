@@ -2097,7 +2097,19 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V16_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16,
+  // chaos-v17: chaos-v16's races; Bà Chúa Kho's boxes cost `giftPrice` points (the day scores it) and open on a treasure
+  // stage for `giftOpen` s before the 3-2-1 (the app's timeline). chaos-v16 has neither: 1 point, 3 s.
+  const KI_NGO_V17 = freeze(KI_NGO_V16.map(r => r.id !== 'gift' ? r : freeze({ ...r,
+    description: 'Lúc xuất phát mở chợ quà 8 giây: ai muốn thì bỏ 2 điểm mua một hộp quà bí mật, có thể tốt có thể xấu.',
+    says: 'Ta mở kho phát quà: 2 điểm một hộp, hên xui tự chịu!' })));
+  const V17_RULES = freeze({ ...V16_RULES, kiNgo: KI_NGO_V17 });
+  const v17 = Object.freeze({ ...v16, version: 'chaos-v17', dayRules: KI_NGO_V17, kiNgo: KI_NGO_V17, giftPrice: 2, giftOpen: 8,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v17', V17_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V17_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -2114,5 +2126,6 @@
   root.DuckChaosEngineV14 = v14;
   root.DuckChaosEngineV15 = v15;
   root.DuckChaosEngineV16 = v16;
+  root.DuckChaosEngineV17 = v17;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

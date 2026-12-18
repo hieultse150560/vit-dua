@@ -1,14 +1,14 @@
 (() => {
   'use strict';
-  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV16, C3v15=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
+  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV17, C3v16=DuckChaosEngineV16, C3v15=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
   // Saved races replay with the engine version they were started on. New races run chaos-v4 (C3: it keeps every chaos-v3 skill).
-  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3v15.version]:C3v15,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
+  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3v15.version]:C3v15,[C3v16.version]:C3v16,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
   // Every page of a room must run the same code. BUILD matches the ?v= on index.html's scripts and styles (a test keeps
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261216-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261218-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -64,9 +64,17 @@
   const lastDealt=()=>current&&!current.active&&current.stage==='picking'&&Object.keys(current.picks).length===participants().length?queue().order.at(-1):null;
   // ⭐×2 when the star doubled the round (×4 on double points: the kì ngộ is a secret at the picks, so a star bets blind),
   // ⭐ when it was played without doubling.
-  const starDoubled=(entry,record)=>entry.points!==T.roundPoints(record.entries.length,entry.rank,false,current.session.version,record.twist||null,{place:record.place??null,jar:record.jar??null,gift:entry.gift??null});
+  const starDoubled=(entry,record)=>entry.points!==T.roundPoints(record.entries.length,entry.rank,false,current.session.version,record.twist||null,{place:record.place??null,jar:record.jar??null,gift:entry.gift??null,price:record.price??null});
   const starTimes=record=>record.twist==='points2'?'×4':'×2';
   const starMark=(entry,record)=>entry.star?(starDoubled(entry,record)?` ⭐${starTimes(record)}`:' ⭐'):'';
+  // A box buyer's sum, so the price and the box show: chaos-v17 (the round has a price) "(rank −price ±box)×2", chaos-v16
+  // "rank×2 −1 ±box" (its star never doubled a box).
+  const giftMath=(entry,record)=>{
+    if(!entry.gift)return '';const v=current.session.version,n=record.entries.length,x={place:record.place??null,jar:record.jar??null},price=record.price??1;
+    const base=T.roundPoints(n,entry.rank,false,v,record.twist,x),box=T.roundPoints(n,entry.rank,false,v,record.twist,{...x,gift:entry.gift,price:record.price??null})-base+price;
+    const tail=`−${price}${box?` ${box>0?'+':'−'}${Math.abs(box)}`:''}`,twice=starDoubled(entry,record);
+    return ` = ${record.price?(twice?`(${base} ${tail})×2`:`${base} ${tail}`):`${twice?`${base}×2`:base} ${tail}`}`;
+  };
   const amountFor=id=>outcome().contributions?.find(c=>c.playerId===id)?.amount||0;
   const contributionLabel=id=>isLegacy()?(outcome().coffeeIds.includes(id)?'☕ Bao cà phê':'—'):(amountFor(id)?money(amountFor(id)):'—');
   const playerName=id=>current.session.players.find(p=>p.id===id)?.name||'—';
@@ -145,7 +153,7 @@
     const twist=twistOf(a,type),owner=duck=>Object.keys(current.picks).find(p=>current.picks[p]===duck);
     const gifts=twist==='gift'&&race.gifts?Object.fromEntries(race.gifts.flatMap((box,duck)=>box?[[owner(duck),box]]:[])):null;
     return {id:a.id,picks:{...current.picks},order:race.results.map(r=>r.id),completedAt:new Date().toISOString(),...(type==='regular'?{stars:starsOf()}:{}),...(twist?{twist}:{}),
-      ...(twist==='lucky'?{place:race.luckyPlace}:twist==='thief'?{place:race.thiefPlace}:{}),...(twist==='jar'?{jar:race.jarFactor}:{}),...(gifts?{gifts}:{})};
+      ...(twist==='lucky'?{place:race.luckyPlace}:twist==='thief'?{place:race.thiefPlace}:{}),...(twist==='jar'?{jar:race.jarFactor}:{}),...(gifts?{gifts}:{}),...(twist==='gift'&&giftPriceOf(a.engine)!==1?{price:giftPriceOf(a.engine)}:{})};
   }
   // Comeback luck for the players trailing the day's standings (regular rounds only), per duck they picked.
   const luckOf=()=>current&&current.type==='regular'&&!isLegacy()?T.luckLevels(current.session):{};
@@ -544,8 +552,10 @@
   }
   // Kì ngộ (chaos-v12): before the 3-2-1 the kì ngộ's mascot rises over the river on every page and announces the race's rule (never
   // the duel: that comes as a surprise mid-race, called DUEL_WARN s ahead). Only the countdown grows (startAt moves with it), so the race and the room clock are untouched.
-  // chaos-v16 Quà bất ngờ: after Bà Chúa Kho's words her gift market opens GIFT_MARKET s, then GIFT_OPEN s of boxes opening.
-  const COUNTDOWN=3,INTRO=6,GIFT_MARKET=8,GIFT_OPEN=3,introOf=r=>r?.rule&&engineFor(r.version)?.kiNgo?INTRO+(r.rule.id==='gift'?GIFT_MARKET+GIFT_OPEN:0):0;let introOn=null;
+  // chaos-v16 Quà bất ngờ: after Bà Chúa Kho's words her gift market opens GIFT_MARKET s, then the boxes open for the race's
+  // engine's giftOpen s (chaos-v17: 8, on a treasure stage; chaos-v16: 3), each at its giftPrice points (chaos-v16: 1).
+  const giftOpenOf=version=>engineFor(version)?.giftOpen??3,giftPriceOf=version=>engineFor(version)?.giftPrice??1;
+  const COUNTDOWN=3,INTRO=6,GIFT_MARKET=8,introOf=r=>r?.rule&&engineFor(r.version)?.kiNgo?INTRO+(r.rule.id==='gift'?GIFT_MARKET+giftOpenOf(r.version):0):0;let introOn=null;
   // Each kì ngộ has its own mascot who comes to announce it (art: DuckLaneArt.gods): [name, how they arrive, icon].
   const MASCOTS={chaos:['Hà Bá','giáng thế','🌊'],runes:['Rùa Thần Kim Quy','nổi lên','🐢'],storm:['Thiên Lôi','giáng thế','⚡'],comeback:['Ông Bụt','hiện lên','✨'],
     dense:['Thủy Tinh','dâng nước','🌊'],games:['Chú Cuội','xuống trần','🌕'],reverse:['Tề Thiên Đại Thánh','giáng thế','🐒'],points2:['Thần Tài','gõ cửa','💰'],
@@ -562,7 +572,7 @@
     art.innerHTML=window.DuckLaneArt?.gods?.[rule.id]||window.DuckLaneArt?.god||'';
     bubble.append(node('small','god-eyebrow',`${m.icon} ${m.name} ${m.arrives} · kì ngộ vòng này`.toLocaleUpperCase('vi-VN')),node('strong','god-rule',`${rule.icon} ${rule.name}`),node('p','god-says',`“${rule.says}”`));
     if(race.weather)bubble.append(node('span','god-weather',`${race.weather.icon} ${race.weather.name}`));
-    card.classList.toggle('big',!!rule.big);card.replaceChildren(art,bubble);card.hidden=false;
+    card.classList.toggle('big',!!rule.big);card.classList.remove('opening');card.replaceChildren(art,bubble);card.hidden=false;
     say(`${m.name} ${m.arrives}! ${rule.says}`);
   }
   // Hot-potato bomb (chaos-v3): a tick and a flash when it hops to a new leader; in its last second the ticks speed up.
@@ -666,14 +676,14 @@
     if(record.twist==='lucky')return `🔴 Số đỏ: điểm như thường (nhất ${n} điểm), riêng hạng trúng số đỏ được ×3`;
     if(record.twist==='thief')return '🦹 Lý Thông cướp công: điểm như thường, hạng bí mật đổi điểm với vịt về nhất';
     if(record.twist==='jar')return `🏺 Hũ nhân bí ẩn: điểm cả lượt ${jarText(record.jar)}${record.jar<0?' (làm tròn lên)':''}`;
-    if(record.twist==='gift')return '🎁 Quà bất ngờ: điểm như thường, mỗi hộp quà trừ 1 điểm, điểm trong hộp không được ⭐ nhân đôi';
+    if(record.twist==='gift')return record.price?`🎁 Quà bất ngờ: điểm như thường, mỗi hộp quà trừ ${record.price} điểm rồi cộng điểm trong hộp, ⭐ nhân đôi cả lượt (âm cũng nhân đôi)`:'🎁 Quà bất ngờ: điểm như thường, mỗi hộp quà trừ 1 điểm, điểm trong hộp không được ⭐ nhân đôi';
     return record.twist==='reverse'?`🔄 Vòng đảo ngược: về chót được ${n} điểm, mỗi hạng trên bớt 1 điểm`:record.twist==='points2'?`⭐ Nhân đôi điểm: nhất ${2*n} điểm, mỗi hạng sau bớt 2 điểm`:`Điểm lượt theo đúng thứ tự chạm vạch đích trên sông: nhất ${n} điểm, mỗi hạng sau bớt 1 điểm`;}
   function showRound(record,type,advance){
     if(!record||current.active)return;
     $('result-emoji').textContent=type==='tie'?'⚖':'🏆';$('result-label').textContent=type==='tie'?'KẾT QUẢ LƯỢT PHÂN ĐỊNH':`KẾT QUẢ LƯỢT ${record.number}/${current.session.roundLimit}`;
     const winner=topOf(record);$('result-title').textContent=playerName(winner.playerId);$('result-subtitle').textContent=`${A.name(winner.duckId)} ${topNote(record,winner)}${type==='regular'?` · ${signed(winner.points)} điểm`:' · Lượt phụ không cộng điểm'}`;
     const totals=new Map(T.standings({...current.session,rounds:type==='regular'?current.session.rounds.slice(0,record.number):current.session.rounds}).map(p=>[p.playerId,p.total]));
-    const status=outcome();const rows=record.entries.map(e=>({coffee:type==='tie'&&status.coffeeIds.includes(e.playerId),mark:touched(record,e),cells:type==='regular'?[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),`${signed(e.points)}${starMark(e,record)}${e.gift?` ${giftIcon(e.gift)}`:''}`,totals.get(e.playerId)]:[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),contributionLabel(e.playerId)]}));
+    const status=outcome();const rows=record.entries.map(e=>({coffee:type==='tie'&&status.coffeeIds.includes(e.playerId),mark:touched(record,e),cells:type==='regular'?[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),`${signed(e.points)}${starMark(e,record)}${e.gift?` ${giftIcon(e.gift)}`:''}${giftMath(e,record)}`,totals.get(e.playerId)]:[`#${e.rank}`,playerName(e.playerId),A.name(e.duckId),contributionLabel(e.playerId)]}));
     const reveal=twistReveal(record);$('result-content').replaceChildren(...(reveal?[node('p','twist-reveal',reveal)]:[]),table(type==='regular'?[record.twist==='reverse'?'Về đích':'Hạng','Người chơi','Vịt','Điểm lượt','Tổng sau lượt']:['Hạng','Người chơi','Vịt','Kết quả'],rows));
     if(type==='regular'&&!isLegacy())$('result-content').append(node('p','tie-note score-note',`${scoreRule(record)}${record.entries.some(e=>e.star)?(current.session.version>=5?', ⭐ nhân đôi':', ⭐ nhân đôi khi về nửa trên'):''}.`));
     const replay=current.raceReplays?.find(r=>r.id===record.id);
@@ -800,11 +810,13 @@
     starArmed=req.star===true&&current.type==='regular'&&T.starAvailable(current.session,req.player);pick(Number(req.duck),true);
   }
   // ---- chaos-v16 Quà bất ngờ: the gift market ----
-  // Each player may buy one sealed box (1 point) from their page (its button or G), and un-buy it, while the market is
-  // open. It closes GIFT_OPEN s before GO on the room clock: the host takes what reached it by then (never by its own
-  // frames, so a hidden host tab still takes it) and every page opens the boxes of the lineup the host published, one
-  // after another from GIFT_REVEAL s past the close (time for a buy sent at the last moment to arrive), before the 3-2-1.
-  const GIFT_REVEAL=.8,GIFT_STEP=.25,giftCloseAt=a=>a.startAt-(COUNTDOWN+GIFT_OPEN)*1000;
+  // Each player may buy one sealed box (giftPrice points) from their page (its button or G), and un-buy it, while the
+  // market is open. It closes giftOpen s before the 3-2-1 on the room clock: the host takes what reached it by then (never
+  // by its own frames, so a hidden host tab still takes it) and every page opens the boxes of the lineup the host
+  // published, one after another from GIFT_REVEAL s past the close (time for a buy sent at the last moment to arrive):
+  // the window past that, less GIFT_TAIL s left to look at the last one, is shared out: each box gets a slot (at most
+  // GIFT_SLOT s), shakes for 60% of it (GIFT_SHAKE..GIFT_SHAKE_MAX s, a longer drum roll when few bought), then pops open.
+  const GIFT_REVEAL=.8,GIFT_SLOT=2.4,GIFT_SHAKE=.6,GIFT_SHAKE_MAX=1.4,GIFT_TAIL=1.2,giftCloseAt=a=>a.startAt-(COUNTDOWN+giftOpenOf(a.engine))*1000;
   const marketOpen=()=>{const a=current?.active;return !!(room&&a?.startAt&&a.lineup?.gifts&&room.now()<giftCloseAt(a));};
   const boxOf=id=>C3.giftBoxes?.find(b=>b.id===id);
   const ownerName=duck=>owners[duck]||A.name(duck);
@@ -821,34 +833,55 @@
     const base=!!a.lineup.gifts[duck],on=giftSending?.race===a.id?!giftSending.on:!base;giftSending={race:a.id,on,base,at:performance.now()};marketKey='';
     Promise.resolve(room.send({kind:'gift',player:meId,race:a.id,on,build:BUILD})).catch(e=>toast(e.message));
   }
-  const giftLine=(duck,box)=>`${box.icon} ${ownerName(duck)}: ${box.name} · ${box.says}`;
   // One line for the river boxes that open together after GO (and the 🔀 swap mid-race).
   function giftTalk(list){
     const said=list.map(e=>e.box==='swap'?`${ownerName(e.actorId)} đổi chỗ với ${ownerName(e.targetId)}`:`${ownerName(e.actorId)} ${boxOf(e.box)?.says||''}`);
     return `Quà của Bà Chúa Kho: ${said.join(', ')}!`;
   }
   // Under the god's words while the countdown runs: the market (open: its seconds left; your button on your page, only a
-  // count on the host's), then the boxes, opening one by one.
+  // count on the host's), then Bà Chúa Kho's treasure stage (giftStage): every buyer's sealed box, yours last on your page.
   function renderMarket(cl){
     const card=$('god-card'),a=current.active;if(!card||card.hidden||race?.rule?.id!=='gift'||!race.gifts)return;
-    const left=room&&a.startAt?(giftCloseAt(a)-room.now())/1000:cl-COUNTDOWN-GIFT_OPEN,since=COUNTDOWN+GIFT_OPEN-cl,mine=myDuck();
-    const state=cl>COUNTDOWN+GIFT_OPEN+GIFT_MARKET?'soon':left>0?'open':'closed',buyers=race.gifts.flatMap((b,d)=>b?[d]:[]);
-    const step=Math.min(GIFT_STEP,(GIFT_OPEN-GIFT_REVEAL-.4)/Math.max(1,buyers.length)),shown=state==='closed'?buyers.filter((_,k)=>since>=GIFT_REVEAL+k*step):[],bought=Number.isInteger(mine)&&!!a.lineup?.gifts?.[mine];
+    const open=giftOpenOf(a.engine),left=room&&a.startAt?(giftCloseAt(a)-room.now())/1000:cl-COUNTDOWN-open,since=COUNTDOWN+open-cl,mine=myDuck();
+    const state=cl>COUNTDOWN+open+GIFT_MARKET?'soon':left>0?'open':'closed',buyers=race.gifts.flatMap((b,d)=>b?[d]:[]),bought=Number.isInteger(mine)&&!!a.lineup?.gifts?.[mine];
+    const order=[...buyers.filter(d=>d!==mine),...buyers.filter(d=>d===mine)],slot=Math.min(GIFT_SLOT,(open-GIFT_REVEAL-GIFT_TAIL)/Math.max(1,order.length)),shake=Math.min(GIFT_SHAKE_MAX,Math.max(GIFT_SHAKE,slot*.6));
+    const phases=state==='closed'?order.map((_,k)=>{const t=since-GIFT_REVEAL-k*slot;return t<0?'sealed':t<shake?'shaking':'open';}):[];
     if(giftSending&&(giftSending.race!==a.id||giftSending.on===bought&&bought!==giftSending.base||state==='open'&&performance.now()-giftSending.at>2500||state==='closed'&&giftSending.on===false))giftSending=null;
-    const key=[a.id,state,state==='open'?Math.ceil(left):0,buyers.join(','),shown.length,bought,giftSending?.on??''].join('|');if(key===marketKey)return;
-    if(shown.length>marketKey.split('|')[4])tone(620+shown.length*40,.08);marketKey=key;
+    const key=[a.id,state,state==='open'?Math.ceil(left):0,buyers.join(','),phases.join(','),bought,giftSending?.on??''].join('|');if(key===marketKey)return;marketKey=key;
     let box=card.querySelector('.gift-market');if(!box){box=node('div','gift-market');box.onclick=e=>{if(e.target.closest('#gift-buy'))viewerGift();};card.querySelector('.god-bubble')?.append(box);}
+    if(state!=='closed')giftStage(card,a.id,[],[],mine,0);
     if(state==='soon'){box.replaceChildren(node('strong','gift-market-title','🎁 Chợ quà sắp mở…'));return;}
     if(state==='open'){
       const parts=[node('strong','gift-market-title',`🎁 CHỢ QUÀ · còn ${Math.ceil(left)} giây`)];
-      if(Number.isInteger(mine)){const b=node('button','gift-buy',giftSending?(giftSending.on?'Đang gửi: mua quà…':'Đang gửi: trả lại…'):bought?'✅ Đã mua · bấm để trả lại':'🎁 Mua quà – 1 điểm (phím G)');b.id='gift-buy';b.type='button';b.setAttribute('aria-pressed',String(bought));parts.push(b);}
+      if(Number.isInteger(mine)){const b=node('button','gift-buy',giftSending?(giftSending.on?'Đang gửi: mua quà…':'Đang gửi: trả lại…'):bought?'✅ Đã mua · bấm để trả lại':`🎁 Mua quà – ${giftPriceOf(a.engine)} điểm (phím G)`);b.id='gift-buy';b.type='button';b.setAttribute('aria-pressed',String(bought));parts.push(b);}
       else parts.push(node('span','gift-count',`${buyers.length} người đã mua quà`));
       box.replaceChildren(...parts);return;
     }
     const parts=[node('strong','gift-market-title',buyers.length?'🔒 Chợ đóng · mở quà!':'🔒 Chợ đóng · không ai mua quà')];
     if(giftSending?.on&&!bought)parts.push(node('span','gift-late','⏱ Chợ đóng trước khi máy chủ nhận: bạn không mua quà.'));
-    const list=node('ul','gift-boxes');for(const d of shown)list.append(node('li',d===mine?'mine':'',giftLine(d,boxOf(race.gifts[d]))));parts.push(list);box.replaceChildren(...parts);
-    const told=`${a.id}|${buyers.join(',')}`;if(buyers.length&&shown.length===buyers.length&&giftTold!==told){giftTold=told;narrate(`Bà Chúa Kho mở quà: ${buyers.map(d=>`${ownerName(d)} ${boxOf(race.gifts[d]).name}`).join(', ')}!`,2);}
+    box.replaceChildren(...parts);giftStage(card,a.id,order,phases,mine,shake);
+    const told=`${a.id}|${buyers.join(',')}`;if(buyers.length&&phases.every(p=>p==='open')&&giftTold!==told){giftTold=told;narrate(`Bà Chúa Kho mở quà: ${buyers.map(d=>`${ownerName(d)} ${boxOf(race.gifts[d]).name}`).join(', ')}!`,2);}
+  }
+  // The treasure stage: built once per race and buyer list; a box's phase then only switches its classes (so an opened
+  // box's pop never replays), with a drum tick as it shakes, and what it held, with a chime or a sigh, as it opens.
+  const giftKind=box=>box.good===true?'good':box.good===false?'bad':'swap';
+  function giftStage(card,raceId,order,phases,mine,shake){
+    let stage=card.querySelector('.gift-stage');const id=`${raceId}|${order.join(',')}`;
+    card.classList.toggle('opening',order.length>0);if(!order.length){stage?.remove();return;}
+    if(stage?.dataset.id!==id){
+      stage?.remove();stage=node('div','gift-stage');stage.dataset.id=id;card.append(stage);
+      for(const d of order){const slot=node('div','gift-slot');slot.append(node('span','gift-lid','🎁'),node('span','gift-prize'),node('small','gift-owner',ownerName(d)),node('span','gift-what'));stage.append(slot);}
+    }
+    order.forEach((d,k)=>{
+      const slot=stage.children[k],phase=phases[k],box=boxOf(race.gifts[d]),kind=giftKind(box),was=slot.className;
+      const cls=`gift-slot ${phase}${phase==='open'?` ${kind}`:''}${d===mine?' mine':''}`;if(was===cls)return;slot.className=cls;
+      const late=!was.includes('sealed')&&!was.includes('shaking')&&!/ open/.test(was); // first shown already past sealed: no tones
+      if(phase==='shaking'&&!late)for(let i=0;i*.14<shake;i++)tone(240+i*14,.05,i*.14); // the drum roll quickens in pitch
+      if(phase==='open'&&!/ open/.test(was)){
+        slot.querySelector('.gift-prize').textContent=box.icon;slot.querySelector('.gift-what').textContent=`${box.name} · ${box.says}`;
+        if(!late)({good:()=>{tone(880,.1);tone(1320,.16,.09);},bad:()=>{tone(330,.16);tone(247,.28,.14);},swap:()=>{tone(660,.1);tone(440,.12,.1);}})[kind]();
+      }
+    });
   }
   // ---- Casting (race room): each player casts their own active skill, and may aim it; the host decides when it lands ----
   const castable=id=>!!race?.racers[id]&&!C3.passive.includes(race.racers[id].skill.id);
