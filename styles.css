@@ -424,11 +424,11 @@ body{background:radial-gradient(ellipse at 80% 0%,#e9f0df 0,transparent 38%),#fa
 @keyframes twist-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(2.8) rotate(-7deg);filter:blur(12px)}45%{opacity:1;transform:translate(-50%,-50%) scale(.9) rotate(1deg);filter:blur(0)}70%{transform:translate(-50%,-50%) scale(1.07)}100%{transform:translate(-50%,-50%) scale(1)}}
 @media(prefers-reduced-motion:reduce){.twist-banner{animation:none!important}}
 
-/* Twist slow motion: vignette, desaturated river, spotlighted ducks, shake on hits */
+/* Twist slow motion: vignette, spotlighted ducks, shake on hits */
 .twist-banner .twist-icon{font-size:1.6em;line-height:1;animation:twist-icon .7s cubic-bezier(.2,1.8,.4,1)}
 @keyframes twist-icon{0%{transform:scale(.2) rotate(-25deg)}60%{transform:scale(1.25) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
-.race-water.slowmo::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgba(8,18,38,.6) 100%);animation:slowmo-in .25s ease-out}
-.race-water.slowmo .river,.race-water.slowmo .race-ground{filter:saturate(.7) brightness(.9);transition:filter .25s}
+.race-water.slowmo::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,rgba(8,18,38,.1) 40%,rgba(8,18,38,.6) 100%);animation:slowmo-in .25s ease-out}
+/* slow motion dims through that overlay: a filter on the whole river re-drew it every frame (about 15% fewer frames on slow laptops) */
 @keyframes slowmo-in{from{opacity:0}to{opacity:1}}
 /* --shake: 1 in fast effects, under .5 for the soft shake of S/A-tier skills in slow effects. */
 .race-water.shake{animation:twist-shake .34s cubic-bezier(.36,.07,.19,.97)}
@@ -979,9 +979,9 @@ body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px re
 .racer.away{opacity:0;transition:opacity .8s}
 .ogre{position:absolute;left:0;top:50%;margin-top:-28px;z-index:3;font-size:46px;line-height:1;pointer-events:none;will-change:transform;filter:drop-shadow(0 0 6px rgba(255,50,30,.9)) drop-shadow(0 3px 4px rgba(60,10,0,.55))}
 .ogre[hidden]{display:none}
-.race-water.cuoi-fog:after{content:'';position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(60% 45% at 25% 35%,#eef1f6cc,transparent 70%),radial-gradient(55% 50% at 75% 65%,#e4e8f0cc,transparent 70%),#dfe3eb8c;animation:cuoi-drift 7s ease-in-out infinite alternate}
-.race-water.cuoi-fog .racer:not(.mine){opacity:.5;filter:blur(3px) grayscale(.6)}
+.race-water.cuoi-fog:after{content:'';position:absolute;inset:0 -48px;z-index:4;pointer-events:none;will-change:transform;background:radial-gradient(60% 45% at 25% 35%,#eef1f6cc,transparent 70%),radial-gradient(55% 50% at 75% 65%,#e4e8f0cc,transparent 70%),#dfe3eb8c;animation:cuoi-drift 7s ease-in-out infinite alternate}
+.race-water.cuoi-fog .racer:not(.mine){opacity:.35}
 .race-water.cuoi-fog .racer-rank,.race-water.cuoi-fog .racer:not(.mine) .racer-label{visibility:hidden}
 .race-water.cuoi-fog .racer.mine{z-index:5}
-@keyframes cuoi-drift{to{background-position:40px 0,-30px 0,0 0}}
+@keyframes cuoi-drift{from{transform:translate3d(-24px,0,0)}to{transform:translate3d(24px,0,0)}}
 @media (prefers-reduced-motion:reduce){.race-water.cuoi-fog:after,.racer-side{animation:none!important}}
