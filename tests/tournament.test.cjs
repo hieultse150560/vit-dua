@@ -357,6 +357,29 @@ test('Quà bất ngờ: a box costs 1, points boxes add theirs, the star never d
   assert.equal(T.giftBoxIds.length, 15);
 });
 
+test('Quà bất ngờ chaos-v17: a box costs 2, the star doubles the whole round (below zero too); a round with no price is a v16 one', () => {
+  const gifts = { p4: 'loss', p0: 'godluck', p1: 'gold', p2: 'doze' };
+  const s = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'gift', { gifts, price: 2 }, ['p0']);
+  assert.deepEqual(points(s), [(5 - 2 + 5) * 2, 4 - 2 + 6, 3 - 2, 2, 1 - 2 - 2]);
+  assert.equal(s.rounds[0].price, 2);
+  roundTrip(s);
+  assert.equal(T.roundPoints(5, 5, false, 5, 'gift', { gift: 'loss', price: 2 }), -3);
+  assert.equal(T.roundPoints(5, 5, true, 5, 'gift', { gift: 'loss', price: 2 }), -6, 'a starred round below zero doubles too');
+  assert.equal(T.roundPoints(5, 2, true, 5, 'gift', { gift: 'gold', price: 2 }), (4 - 2 + 6) * 2);
+  assert.equal(T.roundPoints(5, 2, true, 5, 'gift', { gift: null, price: 2 }), 8, 'no box: the star doubles as always');
+  const neg = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'gift', { gifts, price: 2 }, ['p4']);
+  assert.equal(points(neg)[4], -6);
+  roundTrip(neg);
+  const one = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'gift', { gifts, price: 1 });
+  assert.ok(!('price' in one.rounds[0]), 'price 1 is the v16 default and is not stored');
+  assert.deepEqual(points(one), points(v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'gift', { gifts })));
+  const base = make(5, { version: 5 }), order = [0, 1, 2, 3, 4];
+  assert.throws(() => v16Round(base, order, 'gift', { gifts, price: 3 }), /kì ngộ/i);
+  assert.throws(() => v16Round(base, order, 'lucky', { place: 2, price: 2 }), /kì ngộ/i);
+  const saved = JSON.parse(JSON.stringify(s));
+  assert.throws(() => T.validateSession({ ...saved, rounds: [{ ...saved.rounds[0], price: 1 }] }), /điểm|kì ngộ/i, 'the price is part of the score');
+});
+
 test('surprise score records refuse values out of range or tampered', () => {
   const base = make(5, { version: 5 }), order = [0, 1, 2, 3, 4];
   assert.throws(() => v16Round(base, order, 'lucky', { place: 0 }), /kì ngộ/i);

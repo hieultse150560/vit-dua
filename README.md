@@ -144,6 +144,20 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v17`: quà của Bà Chúa Kho đắt hơn, mở trên sân khấu
+
+Trận mới chạy `chaos-v17`. Đường đua giống hệt `chaos-v16` với cùng seed và đội hình, chỉ khác **🎁 Quà bất ngờ**:
+
+- **Mỗi hộp giá 2 điểm** (`giftPrice`). Lượt đua ghi giá vào `round.price`. Lượt `chaos-v16` đã lưu không có trường này, nên vẫn tính giá 1 như cũ.
+- **Ngôi sao nhân đôi cả lượt**: (điểm hạng − 2 + điểm trong hộp) × 2, kể cả khi âm. Ví dụ hạng chót 1 điểm mở 💸 có ⭐ thì (1 − 2 − 2) × 2 = −6.
+- **Bảng kết quả hiện phép tính** của người mua quà, ví dụ `+16 ⭐×2 💎 = (5 −2 +5)×2`.
+- **Sân khấu mở quà 8 giây** (`giftOpen`, `chaos-v16` là 3 giây):
+  - Mỗi người mua có một hộp 🎁 niêm phong ghi tên.
+  - Từng hộp rung kèm tiếng trống, rồi bật nắp: quà tốt tỏa tia vàng, hộp xui phụt khói xám, 🔀 xoáy tím. Món quà phóng to hiện lên kèm tên và tác dụng.
+  - Hộp của mình có viền cam và mở cuối cùng trên máy mình.
+- Chợ vẫn mở 8 giây và đóng **11 giây trước GO** (8 giây mở quà, rồi 3-2-1).
+- Mọi máy trong phòng lấy giá và thời gian theo phiên bản engine của trận, không theo bản app của máy.
+
 ### `chaos-v16`: điểm bất ngờ, bốn kì ngộ mới
 
 Trận mới chạy `chaos-v16`: giống hệt `chaos-v15` (15 kì ngộ cũ và trận không có kì ngộ chạy y như cũ), thêm 4 luật lớn ⚡ đổi cách tính điểm của lượt. Giá trị bí mật sinh từ seed của trận, được ghi vào lượt đua (`round.place`, `round.jar`, `entry.gift`), nên tải lại hay xem lại vẫn ra đúng điểm. Màn kết quả lượt có thẻ của vị thần lộ bí mật, các hàng bị ảnh hưởng được tô vàng.
