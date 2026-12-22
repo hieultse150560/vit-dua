@@ -114,15 +114,16 @@
   // or divides (negative: ÷, rounded up) every points by `jar`; 'gift' (Quà bất ngờ) charges each buyer GIFT_PRICE and adds
   // their box's points (💎 godluck: their race points again). Stars double after the twist, never a box. chaos-v17
   // boxes cost 2: the round keeps that `price` (a gift round with none is a v16 one, at GIFT_PRICE), and there a star
-  // doubles the whole round, box and price included.
+  // doubles the whole round, box and price included. chaos-v20 adds 💰 vault +8, 💎 fortune +12, 💸 bust −4 and 🐉 dragon (a
+  // river box: no points of its own), at price 2.
   // chaos-v18 adds three whose points need the other ducks too: 'thread' (Ông Tơ) gives every duck of a group (`groups`, duck
   // ids) the rounded-up average of the group's points; 'sides' (Sơn Tinh – Thủy Tinh) gives each duck of the side with the
   // higher average points SIDE_BONUS (`water`: the Thủy side's duck ids, the rest is Sơn; a tie: nobody); 'ogre' (Thạch
   // Sanh) gives the `hero` duck HERO_BONUS. The star doubles the whole round, bonus included.
   const TWISTS = new Set(['reverse', 'points2', 'lucky', 'thief', 'jar', 'gift', 'thread', 'sides', 'ogre']);
   const SIDE_BONUS = 2, HERO_BONUS = 2;
-  const GIFT_PRICE = 1, GIFT_PRICES = new Set([1, 2]), GIFT_POINTS = { gold: 6, lixi: 4, empty: 0, loss: -2 }, JARS = new Set([1, 2, 3, -2, -3]);
-  const GIFT_BOX_IDS = Object.freeze(['gold', 'lixi', 'godluck', 'rocket', 'carp', 'shield', 'clover', 'balloon', 'empty', 'loss', 'doze', 'bolt', 'turtle', 'hook', 'swap']);
+  const GIFT_PRICE = 1, GIFT_PRICES = new Set([1, 2]), GIFT_POINTS = { gold: 6, lixi: 4, empty: 0, loss: -2, vault: 8, fortune: 12, bust: -4 }, JARS = new Set([1, 2, 3, -2, -3]);
+  const GIFT_BOX_IDS = Object.freeze(['gold', 'lixi', 'godluck', 'rocket', 'carp', 'shield', 'clover', 'balloon', 'empty', 'loss', 'doze', 'bolt', 'turtle', 'hook', 'swap', 'vault', 'fortune', 'dragon', 'bust']);
   function roundPoints(count, rank, star, version, twist = null, { place = null, jar = null, gift = null, price = null, mates = null, bonus = 0 } = {}) {
     const finish = twist === 'reverse' ? count - rank + 1 : twist === 'thief' && rank === 1 ? place : twist === 'thief' && rank === place ? 1 : rank;
     let base = (count - finish + 1) * (twist === 'points2' ? 2 : 1) * (twist === 'lucky' && rank === place ? 3 : 1);
