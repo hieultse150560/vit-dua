@@ -257,3 +257,65 @@ test('chaos-v4 skills from real races paint their own scenes; a clouded duck car
     assert.deepEqual(game.errors.map(String), []);
   } finally { await game.close(); }
 });
+
+// Long river: a canvas stand-in that records each call with its arguments.
+const recordingCanvas = `
+  globalThis.__log = [];
+  const fake = new Proxy({}, { get(target, key) {
+      if (key in target) return target[key];
+      if (key === 'measureText') return () => ({ width: 10 });
+      if (key === 'createLinearGradient' || key === 'createRadialGradient' || key === 'createPattern') return () => ({ addColorStop() {} });
+      return (...args) => { __log.push([key, ...args]); };
+    }, set(target, key, value) { target[key] = value; return true; } });
+  HTMLCanvasElement.prototype.getContext = () => fake;`;
+// Each call with whether it was drawn inside the camera's translate(-cam, 0).
+function panned(log, cam) {
+  const stack = [];
+  return log.map(call => {
+    if (call[0] === 'save') stack.push(false);
+    else if (call[0] === 'restore') stack.pop();
+    else if (call[0] === 'translate' && call[1] === -cam && call[2] === 0 && stack.length) stack[stack.length - 1] = true;
+    return { call, inside: stack.includes(true) };
+  });
+}
+
+test('the effects canvas pans river layers with the camera and keeps screen layers fixed', async () => {
+  const game = loadGame(saved(1, 2), { beforeScripts(window) { window.eval(recordingCanvas); } });
+  try {
+    const w = game.window, doc = w.document, race = V3.createRace(ducks, 25, 1), t = 5;
+    const map = { id: 'rapids-test', zones: [{ kind: 'rapids', from: .4, to: .5 }] };
+    const paint = camera => {
+      const visuals = w.DuckRaceVisuals.create({ container: doc.querySelector('.race-water'), river: game.$('river'), nodes: [...doc.querySelectorAll('.racer')], seed: 1, weather: 'night', map, ...(camera ? { camera } : {}) });
+      w.__log.length = 0; visuals.draw(race.sample(t), t); const log = w.__log.slice(); visuals.destroy(); return log;
+    };
+    const calls = panned(paint(() => 300), 300);
+    assert.ok(calls.some(c => c.call[0] === 'translate' && c.call[1] === -300 && c.call[2] === 0), 'river layers drawn under translate(-300, 0)');
+    const clips = calls.filter(c => c.call[0] === 'rect' && c.call[2] === 30 && c.call[3] === 800);
+    assert.ok(clips.length && clips.every(c => c.inside && c.call[1] === 300), `the rapids' water clip covers the screen: ${JSON.stringify(clips)}`);
+    const dark = calls.filter(c => c.call[0] === 'fillRect' && c.call[3] === 800 && c.call[4] === 500);
+    assert.ok(dark.some(c => !c.inside && c.call[1] === 0), 'the night stays fixed to the screen');
+    assert.ok(dark.every(c => c.call[1] === (c.inside ? 300 : 0)), `full-frame fills cover the screen: ${JSON.stringify(dark)}`);
+    // Without a camera: as before, nothing shifts.
+    const still = panned(paint(null), 300);
+    assert.ok(!still.some(c => c.call[0] === 'translate' && c.call[1] === -300));
+    assert.ok(still.filter(c => c.call[0] === 'rect' && c.call[2] === 30 && c.call[3] === 800).every(c => c.call[1] === 0));
+    assert.deepEqual(game.errors.map(String), []);
+  } finally { await game.close(); }
+});
+
+// Review (long river): the rewind's ◀◀ label is a screen label — it must stay at the screen's top-left while panned.
+test('the rewind label stays on screen while the camera is panned', async () => {
+  const game = loadGame(saved(1, 2), { beforeScripts(window) { window.eval(recordingCanvas); } });
+  try {
+    const w = game.window, doc = w.document, race = V3.createRace(ducks, 25, 1), t = 5;
+    const visuals = w.DuckRaceVisuals.create({ container: doc.querySelector('.race-water'), river: game.$('river'), nodes: [...doc.querySelectorAll('.racer')], seed: 1, camera: () => 300 });
+    visuals.event({ id: 'rw', type: 'skill', skill: 'rewind', actorId: 0, time: t, affectedIds: [1] }, race.sample(t), t);
+    w.__log.length = 0;
+    for (let s = t; s < t + 1.6; s += .05) visuals.draw(race.sample(t), s);
+    const labels = panned(w.__log.slice(), 300).filter(c => c.call[0] === 'fillText' && c.call[1] === '◀◀ TUA NGƯỢC');
+    visuals.destroy();
+    assert.ok(labels.length, 'the label blinks');
+    assert.deepEqual([...new Set(labels.map(c => c.call[2] - (c.inside ? 300 : 0)))], [18], 'at screen x 18');
+    assert.deepEqual(game.errors.map(String), []);
+  } finally { await game.close(); }
+});

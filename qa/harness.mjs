@@ -80,6 +80,17 @@ export function loadGame(saved = {}, options = {}) {
   return { window, $, click, fill, advance, errors, storage, raf, timers, now: () => now, close: () => window.happyDOM.abort() };
 }
 
+// Long river: happy-dom lays nothing out, so give the river a view and the strip map a width (clientWidth), the world a width (offsetWidth) and,
+// optionally, the runway a rect width. The stubs land on HTMLElement.prototype, which happy-dom shares between windows:
+// call the returned restore once the pages are closed.
+export function sizeRiver(window, { view = 800, world = 2080, runway = 0, map = view - 24 } = {}) {
+  const P = window.HTMLElement.prototype, saved = ['offsetWidth', 'clientWidth'].map(k => [k, Object.getOwnPropertyDescriptor(P, k)]);
+  Object.defineProperty(P, 'offsetWidth', { configurable: true, get() { return this.classList?.contains('river-world') ? world : 0; } });
+  Object.defineProperty(P, 'clientWidth', { configurable: true, get() { return this.id === 'river' ? view : this.classList?.contains('race-map') ? map : 0; } });
+  if (runway) { const rect = P.getBoundingClientRect; P.getBoundingClientRect = function () { const r = rect.call(this); return this.classList?.contains('runway') ? { ...r, width: runway, right: r.left + runway } : r; }; }
+  return () => saved.forEach(([k, d]) => d ? Object.defineProperty(P, k, d) : delete P[k]);
+}
+
 // chaos-v11: a player at the mini game open on their page, playing one step of it, sometimes well and sometimes not:
 // arrows and SPACE for the Audition code, 1–3 for the cups, taps on the frogs, SPACE held then let go for the throw.
 // Returns false when no game is open there.

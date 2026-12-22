@@ -409,6 +409,14 @@ Mỗi vòng đua (kể cả đua phụ) bốc ngẫu nhiên một luật, luôn 
 - **Photo finish:** khi con về nhì cách vạch đích dưới 1,5% đường đua, 1,2 giây cuối chiếu chậm với camera zoom vào vạch đích; bảng kết quả có thẻ 📸 PHOTO FINISH.
 - Vịt có biểu cảm: 😵 khi bị lật, 🤪 khi quay tròn, 😎 khi bay, 😣 khi bị làm chậm.
 
+### Sông dài
+
+- Dòng sông dài gấp 2,6 lần khung nhìn, nên lúc xuất phát chưa thấy vạch đích. Tranh sông được ghép nối tiếp, cứ một tấm lại lật gương để chỗ nối khớp nhau; nước có gợn sóng trôi nhẹ (tắt khi bật giảm chuyển động).
+- Camera trượt mềm theo vịt của mình (vịt nằm ở khoảng 40% khung nhìn). Máy chủ phòng không có vịt riêng nên theo con dẫn đầu. Từ lúc nước rút, mọi máy đều theo con dẫn đầu. Khi chiếu chậm vạch đích, camera nhảy về đích.
+- Dải bản đồ trên cùng là cả khúc sông: mỗi vịt một chấm màu, chấm của mình có viền, khung sáng là phần đang nhìn. Pha lật kèo xảy ra ngoài màn hình thì không zoom tới đó: banner vẫn hiện và dải bản đồ nháy một vòng ở chỗ xảy ra.
+- Khi Chú Cuội phủ mây, chỉ vịt của mình và chấm của mình còn rõ. Sương mù thời tiết cũng giấu chấm của vịt khác cho tới lúc tan sương.
+- Chỉ là hiển thị: luật đua, thời gian, kết quả, điểm và dữ liệu phòng không đổi, không cần phiên bản engine mới.
+
 ### Bình luận viên và âm thanh
 
 - Mỗi pha có một câu bình luận tiếng Việt hiện trên thanh nhỏ ngay dưới mặt sông, không che vịt (`dist/commentary.js`), kèm câu mở màn theo thời tiết và câu chốt khi về đích.

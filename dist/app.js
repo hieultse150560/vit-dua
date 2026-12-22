@@ -8,7 +8,7 @@
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261222-03',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261222-04',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -42,6 +42,9 @@
   const CAST_WINDUP=1,CAST_WAIT=3;let castSentAt=0,castAim=null,targetsKey='';
   let store={version:3,currentId:null,currentSeasonId:null,seasons:[],sessions:[]}, current=null, selected=null, setupMode='season', starArmed=false;
   let race=null, phase='idle', raf=null, lastTime=0, lastSaved=0, nodes=[], runwayWidth=0;
+  // Long river: the camera (world px) and the sizes it frames with, all from measure(); display only.
+  let camX=0, camAt=0, camShown='', viewW=0, worldW=0, runwayLeft=0, duckHalf=0, measurePending=false, sceneryKey='';
+  let mapDots=[], dotShown=[], shownP=[], mapW=0, viewShown=''; // the strip map: a dot per duck, its last transform, each duck's shown progress
   let audio=null, sound=soundPref(), lastTick=-1, sprintAnnounced=false, leadersKey='', toastTimer;
   let dialogAction=()=>{}, storageBlocked=false;
   let eventCursor=0, runeMarkerKey='', skillNodes=[], obstacleNodes=new Map(), obstacleMeets=null, quizAnswer=null, quizMeets=null, pendingDodges=[], pendingRiddles=[], specialsKey='', hostLineup=null, obstacleSfxAt=0;
@@ -242,7 +245,7 @@
   function tone(f,d=.12,delay=0){if(!sound||!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.10,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+d+.02);o.onended=()=>{o.disconnect();g.disconnect();};}
   function stop(){if(raf!==null)cancelAnimationFrame(raf);raf=null;}
   function schedule(){raf=requestAnimationFrame(frame);}
-  function clearRace(){stop();cancelSfx();visuals?.destroy();visuals=null;race=null;phase='idle';eventCursor=0;runeMarkerKey='';obstacleNodes.clear();pendingDodges=[];pendingRiddles=[];quizAnswer=null;gameCtl=null;specialsKey='';$('river').classList.remove('upside');document.querySelectorAll('.toll-gate').forEach(e=>e.remove());finaleKey='';document.querySelectorAll('.finale-rock').forEach(e=>e.remove());['quiz-card','quiz-board','camera-pill'].forEach(id=>{const n=$(id);if(n){n.hidden=true;delete n.dataset.key;}});hostLineup=null;document.querySelectorAll('.obstacle-marker').forEach(e=>e.remove());skillNodes=[];if($('dodge-pad'))$('dodge-pad').hidden=true;racerViews=[];currentSample=[];checkpoint=null;lastTimerText='';lastSprintState=false;$('river').classList.remove('is-running');$('race-overlay').hidden=true;$('timer').classList.remove('sprint');$('skill-reveal').replaceChildren();$('event-history').replaceChildren();$('event-feed').replaceChildren();}
+  function clearRace(){stop();cancelSfx();visuals?.destroy();visuals=null;race=null;camX=0;showCamera();clearMap();phase='idle';eventCursor=0;runeMarkerKey='';obstacleNodes.clear();pendingDodges=[];pendingRiddles=[];quizAnswer=null;gameCtl=null;specialsKey='';$('river').classList.remove('upside');document.querySelectorAll('.toll-gate').forEach(e=>e.remove());finaleKey='';document.querySelectorAll('.finale-rock').forEach(e=>e.remove());['quiz-card','quiz-board','camera-pill'].forEach(id=>{const n=$(id);if(n){n.hidden=true;delete n.dataset.key;}});hostLineup=null;document.querySelectorAll('.obstacle-marker').forEach(e=>e.remove());skillNodes=[];if($('dodge-pad'))$('dodge-pad').hidden=true;racerViews=[];currentSample=[];checkpoint=null;lastTimerText='';lastSprintState=false;$('river').classList.remove('is-running');$('race-overlay').hidden=true;$('timer').classList.remove('sprint');$('skill-reveal').replaceChildren();$('event-history').replaceChildren();$('event-feed').replaceChildren();}
 
   function render(){
     if(!current)return;
@@ -331,7 +334,7 @@
     let x;const cap=4294967296-(4294967296%pool.length);do{x=crypto.getRandomValues(new Uint32Array(1))[0];}while(x>=cap);pick(pool[x%pool.length]);
   }
   function makeTrack(){
-    photoActive=false;document.querySelector('.race-water').classList.remove('photo-finish');document.querySelector('.race-water').classList.toggle('windy',race.rule?.id==='wind');document.querySelector('.race-water').classList.remove('cuoi-fog','water-rising','mountain-rising');cuoiSlot=-1;ogreEl=race.ogreAt?node('span','ogre','👹'):null;if(ogreEl)ogreEl.title='Chằn tinh';endSlowmo();planSlowmo();glides={};gains=[];hitStop=0;cancelSfx();
+    photoActive=false;document.querySelector('.race-water').classList.remove('photo-finish');document.querySelector('.race-water').classList.toggle('windy',race.rule?.id==='wind');document.querySelector('.race-water').classList.remove('cuoi-fog','water-rising','mountain-rising');cuoiSlot=-1;camX=0;showCamera();ogreEl=race.ogreAt?node('span','ogre','👹'):null;if(ogreEl)ogreEl.title='Chằn tinh';endSlowmo();planSlowmo();glides={};gains=[];hitStop=0;cancelSfx();
     bombHolder=-1;bombTickAt=0;bombEnds=(race.events||[]).filter(e=>e.outcome==='armed'&&e.fuse).map(e=>e.time+e.fuse);const players=participants();nodes=[];eventCursor=0;hideBanner();photoFinish=closeFinish(race);if($('commentary'))$('commentary').hidden=true;runeMarkerKey='';finaleKey='';skillNodes=[];obstacleNodes.clear();Object.assign(narration,{until:0,rank:0,pending:null});racerViews=[];currentSample=[];lastTimerText='';lastSprintState=false;
     owners=race.racers.map(r=>players.find(p=>current.picks[p.id]===r.id)?.name||A.name(r.id));
     runeSpawns=(race.events||[]).filter(e=>e.type==='rune-spawn');
@@ -359,8 +362,8 @@
     $('skill-reveal').replaceChildren(...(chaotic?race.racers.map(r=>{const owner=players.find(p=>current.picks[p.id]===r.id),chip=node('div','skill-chip');chip.dataset.duckId=String(r.id);chip.dataset.skillId=r.skill.id;chip.title=r.talent?`${r.skill.description} · Thiên phú: ${r.talent.description}`:r.skill.description;chip.append(node('strong','skill-owner',`${owner?.name||A.name(r.id)} · #${r.id+1}`),node('span','skill-name',`${r.skill.icon} ${r.skill.name}`));skillNodes[r.id]=chip;return chip;}):[]));
     castAim=null;targetsKey='';const casting=!!current.active?.lineup?.casts;$('skill-mode').textContent=`Mỗi vịt một skill · ${!casting?'Tự kích hoạt':viewer?'Chủ vịt tự bấm tung':'Chủ vịt tự bấm · bấm ô để tung hộ'}`;
     if(!viewer&&casting)skillNodes.forEach((chip,id)=>{chip.tabIndex=0;chip.setAttribute('role','button');chip.title=`Bấm để tung skill hộ ${owners[id]}`;chip.onclick=()=>{if(!castFor(id))toast('Chưa tung được skill này lúc này.');};});
-    visuals?.destroy();showWeather();visuals=window.DuckRaceVisuals?.create({lite:slowFx,container:document.querySelector('.race-water'),river:$('river'),nodes,reduced:()=>reduced.matches,seed:race.seed,weather:race.weather?.id,duration:race.duration,bend:bendAt,map:race.map||null})||null;
-    if(viewer&&meId&&current.picks[meId]!==undefined)racerViews[current.picks[meId]]?.element.classList.add('mine');
+    buildMap();visuals?.destroy();showWeather();visuals=window.DuckRaceVisuals?.create({lite:slowFx,container:document.querySelector('.race-water'),river:$('river'),nodes,reduced:()=>reduced.matches,seed:race.seed,weather:race.weather?.id,duration:race.duration,bend:bendAt,map:race.map||null,camera:()=>camX})||null;
+    if(viewer&&meId&&current.picks[meId]!==undefined){racerViews[current.picks[meId]]?.element.classList.add('mine');mapDots[current.picks[meId]]?.classList.add('mine');}
     // A player's river is cut to fit above their control bar: it opens on their own lane.
     const river=$('river'),lane=viewer&&meId?nodes[current.picks[meId]]?.closest('.lane'):null;river.scrollTop=0;
     if(lane)river.scrollTop=Math.max(0,lane.getBoundingClientRect().top-river.getBoundingClientRect().top-(river.clientHeight-lane.offsetHeight)/2);
@@ -439,13 +442,18 @@
     // Camera: zoom toward the centre of the ducks involved (river and effects canvas share the origin).
     const focus=nodes.filter(n=>n.classList.contains('twist-focus')),box=water.getBoundingClientRect(),soft=slowFx&&SOFT_CAMERA[tier];
     // Slow effects: full zoom and shake repaint the whole frame and stutter on Teams, so only a soft one for big skills.
-    if(focus.length&&!reduced.matches&&(!slowFx||soft)){const c=focus.map(n=>n.getBoundingClientRect()).reduce((s,r)=>({x:s.x+(r.left+r.width/2-box.left)/focus.length,y:s.y+(r.top+r.height/2-box.top)/focus.length}),{x:0,y:0});
+    const ids=[...new Set(list.flatMap(e=>[e.actorId,e.targetId,...(e.affectedIds||[])]))].filter(id=>Number.isInteger(id)&&Number.isFinite(shownP[id]));
+    // Off screen = none of its ducks in view (not their mean): then ping the strip; else zoom on the ducks in view.
+    const on=new Set(ids.filter(id=>{const x=worldX(shownP[id]);return x>=camX&&x<=camX+viewW;})),away=viewW>0&&ids.length>0&&!on.size;
+    const aim=viewW>0&&on.size?focus.filter(n=>on.has(nodes.indexOf(n))):focus;
+    if(away){water.classList.remove('zoom');pingMap(ids.reduce((s,id)=>s+worldX(shownP[id]),0)/ids.length);}
+    else if(aim.length&&!reduced.matches&&(!slowFx||soft)){const c=aim.map(n=>n.getBoundingClientRect()).reduce((s,r)=>({x:s.x+(r.left+r.width/2-box.left)/aim.length,y:s.y+(r.top+r.height/2-box.top)/aim.length}),{x:0,y:0});
       water.style.setProperty('--zx',`${Math.round(c.x)}px`);water.style.setProperty('--zy',`${Math.round(c.y)}px`);water.style.setProperty('--zoom',soft?String(soft[0]):'1.45');water.style.setProperty('--zoom-in',soft?soft[1]:'.16s');water.classList.add('zoom');}
     const shake=!reduced.matches&&(soft?tier==='S'||kind==='harm':!slowFx&&(kind==='harm'||tier==='S'));
     if(shake){water.style.setProperty('--shake',soft?String(soft[2]):'1');void water.offsetWidth;water.classList.add('shake');if(!slowFx&&kind==='harm')hitStop=HIT_STOP_MS;} // reflow restarts the shake
     slowmoUntil=current.active.elapsed+SLOWMO_WINDOW;
   }
-  function endSlowmo(){slowmoUntil=0;document.querySelector('.race-water')?.classList.remove('slowmo','shake','flash',...(photoActive?[]:['zoom']));$('twist-banner')?.classList.add('settled');nodes.forEach(n=>n.classList.remove('twist-focus'));}
+  function endSlowmo(){slowmoUntil=0;document.querySelector('.race-water')?.classList.remove('slowmo','shake','flash',...(photoActive?[]:['zoom']));$('twist-banner')?.classList.add('settled');nodes.forEach(n=>n.classList.remove('twist-focus'));if(measurePending)setTimeout(measure,500);} // after the .45s zoom-out
   function showWeather(){
     const water=document.querySelector('.race-water'),w=race?.weather;
     water.classList.remove('weather-sunny','weather-rain','weather-wind','weather-storm','weather-fog','weather-night','fog-lifted');
@@ -487,7 +495,7 @@
     return rate;
   }
   function startPhoto(){
-    photoActive=true;const water=document.querySelector('.race-water'),box=water.getBoundingClientRect(),line=document.querySelector('.finish-line')?.getBoundingClientRect();
+    photoActive=true;snapCamera();const water=document.querySelector('.race-water'),box=water.getBoundingClientRect(),line=document.querySelector('.finish-line')?.getBoundingClientRect();
     const top=[...race.results.slice(0,2)].map(r=>nodes[r.id]?.getBoundingClientRect()).filter(Boolean);
     if(line&&top.length&&!reduced.matches){water.style.setProperty('--zoom','1.45');water.style.setProperty('--zoom-in','.16s');water.style.setProperty('--zx',`${Math.round(line.left+line.width/2-box.left)}px`);water.style.setProperty('--zy',`${Math.round(top.reduce((s,r)=>s+r.top+r.height/2-box.top,0)/top.length)}px`);water.classList.add('zoom');}
     water.classList.add('photo-finish');
@@ -569,7 +577,14 @@
     if(fog){const slot=Math.floor(elapsed/CUOI_EVERY),n=owners.length;if(slot!==cuoiSlot&&n>1){cuoiSlot=slot;const a=seeded(slot)%n,b=(a+1+seeded(slot+99)%(n-1))%n;
       narrate(`🌫️ Chú Cuội: ${CUOI_LIES[seeded(slot+7)%CUOI_LIES.length].replace('{a}',owners[a]).replace('{b}',owners[b])}`,2);}}
   }
-  function measure(){runwayWidth=$('lanes').querySelector('.runway')?.getBoundingClientRect().width||0;visuals?.resize();if(race&&current?.active)draw(race.sample(current.active.elapsed));}
+  function measure(){
+    // Rects are scaled while zoomed: measure again once the zoom is over (endSlowmo).
+    if(document.querySelector('.race-water')?.classList.contains('zoom')){measurePending=true;return;}measurePending=false;
+    const world=document.querySelector('.river-world'),runway=$('lanes').querySelector('.runway');
+    runwayWidth=runway?.getBoundingClientRect().width||0;viewW=$('river').clientWidth;worldW=world?.offsetWidth||0;
+    runwayLeft=runway&&world?runway.getBoundingClientRect().left-world.getBoundingClientRect().left:0;duckHalf=(nodes[0]?.offsetWidth||0)/2;
+    mapW=document.querySelector('.race-map')?.clientWidth||0;const box=document.querySelector('.map-view');if(box)box.style.width=`${worldW?(viewW/worldW*mapW).toFixed(1):0}px`;
+    layScenery();visuals?.resize();if(race&&current?.active)draw(race.sample(current.active.elapsed));}
   function start(){
     if(viewer||!current||current.active||current.stage!=='picking'||currentSeason()?.closedAt)return;
     // Last round: any star still unused is spent now (covers random picks and older saves).
@@ -635,14 +650,47 @@
     const left=Math.min(...bombEnds.filter(end=>end>t))-t;
     if(left<1&&t-bombTickAt>=.06+.2*left){bombTickAt=t;sfx('tick');}
   }
+  // Long river: one eased camera pans the world (start, lanes, finish) and the painted strip together; the effects canvas
+  // reads camX too. A player follows their own duck, the host the leader, and from the sprint every page the leader —
+  // except in Chú Cuội's fog, where the own duck must stay in view (the leader is hidden).
+  function moveCamera(ownP,leadP,elapsed){
+    const RC=window.DuckRiverCamera;if(!RC)return;
+    const now=performance.now(),dt=phase==='running'||phase==='countdown'?(now-camAt)/1000:0;camAt=now;
+    if(photoActive||elapsed>=race.duration){snapCamera();return;}
+    const at=p=>Number.isFinite(p)?worldX(p):NaN;
+    camX=RC.ease(camX,RC.target({ownX:at(ownP),leadX:at(leadP),sprint:elapsed>=race.sprintStart&&!cuoiFog(elapsed),view:viewW,world:worldW}),dt);showCamera();
+  }
+  function snapCamera(){camX=Math.max(0,worldW-viewW)||0;showCamera();}
+  function showCamera(){const t=`translate3d(${(-camX).toFixed(1)}px,0,0)`;if(t===camShown)return;camShown=t;document.querySelectorAll('.river-world,.scenery-strip').forEach(e=>{e.style.transform=t;});}
+  const worldX=p=>runwayLeft+p*runwayWidth+duckHalf;
+  function buildMap(){
+    const map=document.querySelector('.race-map');shownP=[];dotShown=[];viewShown='';if(!map)return;map.querySelectorAll('.map-dot,.map-ping').forEach(e=>e.remove());
+    mapDots=race.racers.map(r=>{const d=node('i','map-dot');d.style.setProperty('--c',A.colors[r.id%A.colors.length]);return d;});map.append(...mapDots);map.hidden=false;
+  }
+  function clearMap(){const map=document.querySelector('.race-map');if(map){map.hidden=true;map.querySelectorAll('.map-dot,.map-ping').forEach(e=>e.remove());}mapDots=[];dotShown=[];shownP=[];}
+  function placeDots(){
+    if(!mapW||!worldW)return;const k=mapW/worldW;
+    mapDots.forEach((d,id)=>{const p=shownP[id];if(!Number.isFinite(p))return;const t=`translate3d(${(worldX(p)*k).toFixed(1)}px,0,0)`;if(dotShown[id]!==t){dotShown[id]=t;d.style.transform=t;}});
+    const v=`translate3d(${(camX*k).toFixed(1)}px,0,0)`,box=document.querySelector('.map-view');if(box&&v!==viewShown){viewShown=v;box.style.transform=v;}
+  }
+  // Twist focus A: a twist off screen is pinged on the strip at the ducks' mean world x (the camera stays on its duck).
+  function pingMap(x){const map=document.querySelector('.race-map');if(!map||map.hidden||!worldW)return;const ping=node('i','map-ping');ping.style.left=`${(x/worldW*100).toFixed(1)}%`;map.append(ping);setTimeout(()=>ping.remove(),1500);}
+  // The painting, tiled along the world plus one screen (2:1 tiles as tall as the strip), every other one mirrored.
+  function layScenery(){
+    const strip=document.querySelector('.scenery-strip'),water=document.querySelector('.race-water'),RC=window.DuckRiverCamera;if(!strip||!water||!RC)return;
+    const tileW=2*(water.clientHeight+120),n=RC.tiles(worldW+viewW,tileW),key=`${n}:${tileW}`;if(key===sceneryKey)return;sceneryKey=key;
+    strip.style.width=`${Math.max(0,n*tileW-(n-1))}px`;
+    strip.replaceChildren(...Array.from({length:n},(_,i)=>{const t=node('i',i%2?'scenery-tile flip':'scenery-tile');t.style.left=`${i*tileW-i}px`;t.style.width=`${tileW}px`;return t;}));
+  }
   function draw(sample){
-    currentSample=sample;let holder=-1;
+    currentSample=sample;let holder=-1,ownP,leadP;const own=myDuck();
     for(const r of sample){
       if(r.bomb)holder=r.id;
       const view=racerViews[r.id];if(!view)continue;const e=view.element;
       // Exact engine interpolation at the display refresh rate. No CSS easing
       // on this transform: easing chases a moving target and makes overtakes lag.
       const p=glided(r,current.active?.elapsed??race.duration);e.style.transform=`translate3d(${(p*runwayWidth).toFixed(3)}px,${bendAt(p).toFixed(2)}px,0)`;
+      shownP[r.id]=p;if(r.id===own)ownP=p;if(r.currentRank===1)leadP=p;
       const boosting=!!r.boosting&&phase==='running',leading=current.active.elapsed>0&&r.currentRank===1;
       const flags=(boosting?1:0)|(leading?2:0)|(r.slowed?4:0)|(r.shielded?8:0)|(r.swapping?16:0)|(r.skillUsed?32:0)|(r.pose==='capsized'?64:0)|(r.pose==='spinning'?128:0)|(r.flying?256:0)|(r.pose==='reversed'?512:0)|(r.pose==='frozen'?1024:0)|(r.pose==='ghost'?2048:0)|(r.pose==='lifted'?4096:0)|(r.pose==='asleep'?8192:0)|(r.pose==='hex'?16384:0)|(r.pose==='giant'?32768:0)|(r.bomb?65536:0)|(r.mirror?131072:0)|(r.pose==='grabbed'?262144:0)|(r.pose==='eating'?1<<19:0)|(r.pose==='greedy'?1<<20:0)|(r.pose==='netted'?1<<21:0)|(r.pose==='startled'?1<<22:0)|(r.dodge==='up'?1<<23:0)|(r.dodge==='down'?1<<24:0)|(r.dodge==='left'?1<<27:0)|(r.dodge==='right'?1<<28:0)|(r.clouded?1<<25:0)|(r.awake?1<<26:0)|(r.away?1<<29:0);
       if(flags!==view.flags){view.flags=flags;e.classList.toggle('boosting',boosting);e.classList.toggle('leading',leading);e.classList.toggle('slowed',!!r.slowed);e.classList.toggle('shielded',!!r.shielded);e.classList.toggle('swapping',!!r.swapping);e.classList.toggle('skill-used',!!r.skillUsed);e.classList.toggle('stunned',!!r.stunned);e.classList.toggle('capsized',r.pose==='capsized');e.classList.toggle('spinning',r.pose==='spinning');e.classList.toggle('flying',!!r.flying);e.classList.toggle('reversed',r.pose==='reversed');e.classList.toggle('frozen',r.pose==='frozen');e.classList.toggle('ghost',r.pose==='ghost');e.classList.toggle('lifted',r.pose==='lifted');e.classList.toggle('asleep',r.pose==='asleep');e.classList.toggle('hex',r.pose==='hex');e.classList.toggle('giant',r.pose==='giant');e.classList.toggle('grabbed',r.pose==='grabbed');for(const c of ['eating','greedy','netted','startled'])e.classList.toggle(c,r.pose===c);for(const k of DODGE_KEYS)e.classList.toggle(`dodge-${k}`,r.dodge===k);e.classList.toggle('clouded',!!r.clouded);e.classList.toggle('awake',!!r.awake);e.classList.toggle('away',!!r.away);e.classList.toggle('has-bomb',!!r.bomb);e.classList.toggle('has-mirror',!!r.mirror);view.stateBadge.textContent=r.pose==='eating'?'🍜':r.pose==='greedy'?'💸':r.pose==='netted'?'🕸️':r.pose==='startled'?'📣':r.clouded?'⛈️':r.awake?'☕':r.pose==='grabbed'?'🐙':r.pose==='asleep'?'💤':r.pose==='hex'?'🐸':r.pose==='giant'?'🍄':r.pose==='lifted'?'🎈':r.pose==='ghost'?'👻':r.pose==='reversed'?'↩️':r.pose==='frozen'?'🧊':r.pose==='capsized'?'🙃':r.pose==='spinning'?'💫':r.flying?'🪽':r.swapping?'🔄':r.shielded?'🛟':r.mirror?'🪞':r.slowed?'💫':boosting?'⚡':'';skillNodes[r.id]?.classList.toggle('skill-used',!!r.skillUsed);}
@@ -651,7 +699,7 @@
       if(face!==view.face){view.face=face;view.emote.textContent=face;view.emote.classList.toggle('show',!!face);}
       const shown=race.rule?.id==='reverse'?sample.length+1-r.currentRank:r.currentRank;if(view.rank!==shown){view.rank=shown;view.rankBadge.textContent=String(shown);view.rankBadge.title=race.rule?.id==='reverse'?`Vòng đảo ngược · đang tính điểm hạng ${shown}`:`Đang hạng ${shown}`;}
     }
-    drawEvents(current.active.elapsed);bombFx(holder,current.active.elapsed);
+    drawEvents(current.active.elapsed);bombFx(holder,current.active.elapsed);moveCamera(ownP,leadP,current.active.elapsed);placeDots();
     visuals?.draw(sample,current.active.elapsed,{running:phase==='running'});renderKiNgo(current.active.elapsed,sample);
     const back=race.rule?.id==='reverse',ordered=[...sample].sort((a,b)=>back?b.currentRank-a.currentRank:a.currentRank-b.currentRank).slice(0,3), key=ordered.map(r=>r.id).join(',');
     if(cuoiFog(current.active.elapsed)){if(leadersKey!=='fog'){leadersKey='fog';$('live-leaders').replaceChildren(node('span','','🌫️ Mây cây đa che kín sông… ai dẫn thì hỏi Chú Cuội!'));}}

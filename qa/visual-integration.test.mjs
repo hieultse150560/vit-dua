@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { loadGame } from './harness.mjs';
+import { loadGame, sizeRiver } from './harness.mjs';
 
 const require = createRequire(import.meta.url);
 const T = require('../dist/tournament.js');
@@ -496,4 +496,87 @@ test('fog hides the rankings until the last 5 seconds', async () => {
     assert.ok(water.classList.contains('fog-lifted'), 'fog lifts for the final sprint');
     assert.deepEqual(game.errors.map(String), []);
   } finally { await game.close(); }
+});
+
+// Long river (display only): the start, the finish and the lanes ride one world the camera pans; the painted river is
+// tiled along it, every other copy mirrored.
+test('the start line, finish line and lanes live inside the river world, with mirrored painted tiles under it', async () => {
+  let restore = () => {};
+  const game = loadGame({ [KEY]: JSON.stringify(fixture()) }, { beforeScripts: window => { restore = sizeRiver(window); } });
+  try {
+    const doc = game.window.document, world = doc.querySelector('#river > .river-world');
+    assert.ok(world, 'the world sits in the river');
+    for (const sel of ['.start-line', '.finish-line', '#lanes']) assert.ok(world.querySelector(sel), `${sel} rides the world`);
+    assert.ok(doc.querySelector('.race-water > .race-scenery'), 'the painting lies under the river, outside it');
+    const tiles = [...doc.querySelectorAll('.race-scenery .scenery-strip .scenery-tile')];
+    assert.ok(tiles.length >= 2, `tiles: ${tiles.length}`);
+    tiles.forEach((t, i) => assert.equal(t.classList.contains('flip'), i % 2 === 1, `tile ${i}`));
+    assert.match(world.style.transform, /^translate3d\(-?[\d.]+px, ?0(px)?, ?0(px)?\)$/, 'a finite pan');
+    game.click('resume-overlay'); game.advance(3000, 50);
+    assert.ok(!/NaN/.test(world.style.transform + doc.querySelector('.scenery-strip').style.transform));
+    assert.deepEqual(game.errors.map(String), []);
+  } finally { await game.close(); restore(); }
+});
+
+test('without sizes (a page not laid out yet) the camera stays at the start', async () => {
+  const game = loadGame({ [KEY]: JSON.stringify(fixture()) });
+  try {
+    game.click('resume-overlay'); game.advance(2000, 50);
+    const t = game.window.document.querySelector('.river-world')?.style.transform;
+    assert.match(t || '', /^translate3d\(-?0(\.0+)?px/, `stays at 0: ${t}`);
+    assert.deepEqual(game.errors.map(String), []);
+  } finally { await game.close(); }
+});
+
+// Twist focus A (user, 2026-12-21): the camera never leaves its duck; a twist off screen gets the banner and a ping on the
+// strip, never a zoom toward a point nobody can see. A 200px view makes most twists off screen on the host page.
+test('an off-screen twist pings the strip instead of zooming', async () => {
+  let restore = () => {};
+  const game = loadGame({ [KEY]: JSON.stringify(fixture()), 'vit-dua-slow-fx': '0' }, { beforeScripts: window => { restore = sizeRiver(window, { view: 200, runway: 1900 }); } });
+  try {
+    const doc = game.window.document, water = doc.querySelector('.race-water');
+    game.click('resume-overlay');
+    let pings = 0, zoomedOnPing = 0, seen = new Set();
+    for (let i = 0; i < 400 && current(game).active; i++) {
+      game.advance(50, 50);
+      for (const p of doc.querySelectorAll('.race-map .map-ping')) if (!seen.has(p)) { seen.add(p); pings++; if (water.classList.contains('zoom')) zoomedOnPing++; }
+    }
+    assert.ok(pings > 0, 'some twist fell off screen and pinged');
+    assert.equal(zoomedOnPing, 0, 'no zoom toward an off-screen twist');
+    assert.equal(doc.querySelector('.race-map').hidden, false, 'the strip shows during the race');
+    assert.deepEqual(game.errors.map(String), []);
+  } finally { await game.close(); restore(); }
+});
+
+// Chú Cuội (user, 2026-12-21/22): the own duck and its dot stay clear above the fog; the others, their lanes and dots do not.
+test('Chú Cuội fog lifts the river world over the fog but dims every other lane and hides the other dots', () => {
+  const css = readFileSync(new URL('../dist/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.race-water\.cuoi-fog \.river-world\{z-index:5\}/);
+  assert.match(css, /\.race-water\.cuoi-fog \.lane:not\(:has\(\.racer\.mine\)\)\{opacity:\.06\}/);
+  assert.match(css, /\.race-water\.cuoi-fog \.map-dot:not\(\.mine\)[^{]*\{opacity:0\}/);
+  // Review: a ping marks where hidden ducks are, so none while either fog hides them.
+  assert.match(css, /\.race-water\.cuoi-fog \.map-ping,\.race-water\.weather-fog:not\(\.fog-lifted\) \.map-ping\{display:none\}/);
+  assert.doesNotMatch(css, /\.lane:has\(\.racer\.mine\)\{z-index:5\}/, 'the 20261222-03 lane lift is gone (the world is its own stacking context now)');
+});
+
+// Review (long river): "off screen" means none of the twist's ducks is in view — not their mean. A twist from far behind
+// onto a duck in view zooms there; one between ducks off both edges pings instead of zooming at the empty middle.
+test('a twist pings only when none of its ducks is in view, and zooms only when one is', async () => {
+  let restore = () => {};
+  const game = loadGame({ [KEY]: JSON.stringify(fixture()), 'vit-dua-slow-fx': '0' }, { beforeScripts: window => { restore = sizeRiver(window, { view: 200, runway: 1900 }); } });
+  try {
+    const doc = game.window.document, water = doc.querySelector('.race-water'), shift = el => parseFloat(/translate3d\((-?[\d.]+)px/.exec(el.style.transform)?.[1] ?? 'NaN');
+    const inView = () => { const cam = -shift(doc.querySelector('.river-world')); return [...doc.querySelectorAll('.racer.twist-focus')].map(r => shift(r) >= cam && shift(r) <= cam + 200); };
+    game.click('resume-overlay');
+    let seen = new Set(), zoomed = water.classList.contains('zoom'), pings = 0, zooms = 0;
+    for (let i = 0; i < 400 && current(game).active; i++) {
+      game.advance(50, 50);
+      for (const p of doc.querySelectorAll('.race-map .map-ping')) if (!seen.has(p)) { seen.add(p); pings++; assert.deepEqual(inView().filter(Boolean), [], 'pinged while one of its ducks is in view'); }
+      const z = water.classList.contains('zoom');
+      if (z && !zoomed) { zooms++; assert.ok(inView().some(Boolean), `zoomed with none of its ducks in view: ${JSON.stringify(inView())}`); }
+      zoomed = z;
+    }
+    assert.ok(pings > 0 && zooms > 0, `both happen in this race (pings ${pings}, zooms ${zooms})`);
+    assert.deepEqual(game.errors.map(String), []);
+  } finally { await game.close(); restore(); }
 });

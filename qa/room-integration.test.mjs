@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { loadGame, playMiniGame } from './harness.mjs';
+import { loadGame, playMiniGame, sizeRiver } from './harness.mjs';
 
 // Two pages talk through Node's BroadcastChannel, the same transport room.js uses between tabs.
 const KEY = 'vit-dua-seasons-v3';
@@ -1143,4 +1143,66 @@ test('chaos-v19 gift market over a slow line: a buy the host gets before the clo
     pages.forEach(g => assert.deepEqual(tableOf(g), table));
     assert.deepEqual([...host.errors, ...pages.flatMap(g => g.errors)].map(String), []);
   } finally { for (const g of all) await g.close(); }
+});
+
+// Long river (display only): pages sized like a laptop (view 800 px, world 2080 px, runway 1900 px).
+const unsizes = []; // one per page (each stubs the shared prototype); undone last-first
+const sizedRoom = { beforeScripts(window) { window.BroadcastChannel = Channel; unsizes.push(sizeRiver(window, { runway: 1900 })); } };
+const shiftOf = el => parseFloat(/translate3d\((-?[\d.]+)px/.exec(el?.style.transform || '')?.[1] ?? 'NaN');
+const camOf = game => -shiftOf(game.window.document.querySelector('.river-world'));
+const framed = (x, share) => Math.max(0, Math.min(2080 - 800, x - 800 * share));
+
+test("long river: a player's camera follows their own duck, the host's the leader, and from the sprint every page the leader", async () => {
+  const host = loadGame({}, sizedRoom); let viewer;
+  try {
+    host.fill('setup-season-name', 'Mùa'); host.fill('setup-names', 'Phú\nAn\nBình'); host.fill('setup-date', '2026-11-04'); host.fill('setup-rounds', '2'); host.fill('setup-duration', '55');
+    submit(host, 'setup-form'); await settle(); host.click('room-close'); host.click('skills-close');
+    const code = host.storage()['vit-dua-room'];
+    viewer = loadGame({}, { ...sizedRoom, url: `http://localhost/?phong=${code}&ten=an` }); await sync(host, viewer);
+    duck(host, 0).click(); await sync(host, viewer); duck(viewer, 1).click(); await sync(host, viewer);
+    host.click('start'); await sync(host, viewer, 100);
+    const elapsed = () => current(host).active?.elapsed ?? 0, a = current(host).active;
+    const sprint = host.window.DuckChaosEngineV19.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).sprintStart;
+    for (let i = 0; i < 400 && elapsed() < 20; i++) await sync(host, viewer, 500);
+    const doc = page => page.window.document, lead = page => doc(page).querySelector('.racer.leading');
+    const mine = doc(viewer).querySelector('.racer.mine');
+    assert.ok(mine && lead(host) && lead(viewer));
+    // The strip: one dot per duck on every page, the own one marked only on the player's page.
+    const dots = page => [...doc(page).querySelectorAll('.race-map .map-dot')];
+    for (const page of [host, viewer]) { assert.equal(doc(page).querySelector('.race-map').hidden, false); assert.equal(dots(page).length, 3); }
+    assert.deepEqual(dots(viewer).map(d => d.classList.contains('mine')), [false, true, false], 'the player sees their own dot');
+    assert.equal(dots(host).filter(d => d.classList.contains('mine')).length, 0, 'the host has no own dot');
+    assert.ok(dots(viewer).every(d => /^translate3d\(-?[\d.]+px/.test(d.style.transform)), 'every dot placed');
+    assert.ok(Math.abs(camOf(viewer) - framed(shiftOf(mine), .4)) < 40, `player: own duck at 40% (cam ${camOf(viewer)}, duck ${shiftOf(mine)})`);
+    assert.ok(Math.abs(camOf(host) - framed(shiftOf(lead(host)), .62)) < 40, `host: leader at 62% (cam ${camOf(host)}, leader ${shiftOf(lead(host))})`);
+    for (let i = 0; i < 400 && elapsed() < sprint + 2; i++) await sync(host, viewer, 250);
+    assert.ok(elapsed() < 55, 'still racing');
+    // (a round that drew Chú Cuội keeps the own duck framed through the sprint — see the next test)
+    const fogged = doc(viewer).querySelector('.race-water').classList.contains('cuoi-fog');
+    const want = fogged ? framed(shiftOf(mine), .4) : framed(shiftOf(lead(viewer)), .62);
+    assert.ok(Math.abs(camOf(viewer) - want) < 40, `sprint: the player follows the ${fogged ? 'own duck in the fog' : 'leader'} (cam ${camOf(viewer)}, want ${want}, leader ${shiftOf(lead(viewer))}, rule ${current(host).active?.lineup?.rule})`);
+    assert.deepEqual([...host.errors, ...viewer.errors].map(String), []);
+  } finally { await host.close(); await viewer?.close(); while (unsizes.length) unsizes.pop()(); }
+});
+
+// Review (long river): Chú Cuội's fog runs through the sprint, and in it the own duck must stay in view — so in the fog the
+// sprint does not switch a player's camera to the (hidden) leader.
+test("long river: in Chú Cuội's fog the sprint keeps a player's camera on their own duck", async () => {
+  const host = loadGame({}, { ...sizedRoom, url: 'http://localhost/?kingo=cuoi' }); let viewer;
+  try {
+    host.fill('setup-season-name', 'Mùa'); host.fill('setup-names', 'Phú\nAn\nBình'); host.fill('setup-date', '2026-11-04'); host.fill('setup-rounds', '2'); host.fill('setup-duration', '55');
+    submit(host, 'setup-form'); await settle(); host.click('room-close'); host.click('skills-close');
+    const code = host.storage()['vit-dua-room'];
+    viewer = loadGame({}, { ...sizedRoom, url: `http://localhost/?phong=${code}&ten=an` }); await sync(host, viewer);
+    duck(host, 0).click(); await sync(host, viewer); duck(viewer, 1).click(); await sync(host, viewer);
+    host.click('start'); await sync(host, viewer, 100);
+    const elapsed = () => current(host).active?.elapsed ?? 0, a = current(host).active;
+    const sprint = host.window.DuckChaosEngineV19.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).sprintStart;
+    for (let i = 0; i < 600 && elapsed() < sprint + 2; i++) await sync(host, viewer, 250);
+    const doc = viewer.window.document, mine = doc.querySelector('.racer.mine');
+    assert.ok(elapsed() < 55, 'still racing');
+    assert.ok(doc.querySelector('.race-water').classList.contains('cuoi-fog'), "Chú Cuội's fog is up");
+    assert.ok(Math.abs(camOf(viewer) - framed(shiftOf(mine), .4)) < 40, `fog sprint: the player still frames their own duck (cam ${camOf(viewer)}, duck ${shiftOf(mine)})`);
+    assert.deepEqual([...host.errors, ...viewer.errors].map(String), []);
+  } finally { await host.close(); await viewer?.close(); while (unsizes.length) unsizes.pop()(); }
 });
