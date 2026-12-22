@@ -571,11 +571,11 @@
   const TUNING_V16 = freeze(merged(TUNING_V15, { gift: { at: 1, surge: 1.5, surgeTime: 1, carp: 0.25, carpTime: 3, turtle: 0.3, turtleTime: 3, doze: 1.2, bolt: 1,
     hook: 1.5, clover: 2, flyTime: 0.8, swapFrom: 0.4, swapTo: 0.6 } }));
   const V16_RULES = freeze({ ...V15_RULES, tuning: TUNING_V16, kiNgo: KI_NGO_V16, gifts: true });
-  // The hidden value of a score kì ngộ, from its own stream.
-  function scoreSecret(rule, seed, count) {
+  // The hidden value of a score kì ngộ, from its own stream. `jars`: the factors the jar can hold (chaos-v19 drops ×1).
+  function scoreSecret(rule, seed, count, jars = [1, 2, 3, -2, -3]) {
     if (rule === 'lucky') return { luckyPlace: 1 + randomFor(seed, 0x4c55434b).integer(count) };
     if (rule === 'thief') return { thiefPlace: 2 + randomFor(seed, 0x54484946).integer(count - 1) };
-    if (rule === 'jar') return { jarFactor: [1, 2, 3, -2, -3][randomFor(seed, 0x4a415252).integer(5)] };
+    if (rule === 'jar') return { jarFactor: jars[randomFor(seed, 0x4a415252).integer(jars.length)] };
     // chaos-v18: Ông Tơ's groups (pairs, the last one a trio when the count is odd), the Thủy side (sorted duck ids).
     const all = Array.from({ length: count }, (_, id) => id);
     if (rule === 'thread') {
@@ -834,7 +834,7 @@
       emit({ type: 'toad', actorId: last.id, targetId: first.id, outcome: 'swapped', icon: '🐸', label: 'CÓC KIỆN TRỜI: CON CHÓT ĐỔI CHỖ CON ĐẦU!', ranksBefore: ranks, before, after: snapshot([first, last]) });
     } });
     // chaos-v16: a score kì ngộ's hidden value; under Quà bất ngờ each buyer's box, the river ones acting `gift.at` s after GO.
-    const secret = rules.gifts && dealt?.rule ? scoreSecret(dealt.rule.id, seed, count) : {};
+    const secret = rules.gifts && dealt?.rule ? scoreSecret(dealt.rule.id, seed, count, rules.jars) : {};
     const boxes = rules.gifts && dealt?.rule?.id === 'gift' ? ids.map(id => (dealt.gifts?.[id] ? giftBoxFor(seed, id) : null)) : null;
     let swapAt = null;
     if (boxes?.some(Boolean)) {
@@ -2207,7 +2207,17 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V18_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18,
+  // chaos-v19: chaos-v18 where Táo Quân's jar never holds ×1 (user, 2026-12-21: "x1 thì có ý nghĩa gì").
+  const KI_NGO_V19 = freeze(KI_NGO_V18.map(r => r.id !== 'jar' ? r : freeze({ ...r,
+    description: 'Điểm cả ván nhân 2, nhân 3 hoặc chia 2, chia 3 (làm tròn lên), mở hũ ở vạch đích.' })));
+  const V19_RULES = freeze({ ...V18_RULES, kiNgo: KI_NGO_V19, jars: freeze([2, 3, -2, -3]) });
+  const v19 = Object.freeze({ ...v18, version: 'chaos-v19', dayRules: KI_NGO_V19, kiNgo: KI_NGO_V19,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v19', V19_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V19_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -2226,5 +2236,6 @@
   root.DuckChaosEngineV16 = v16;
   root.DuckChaosEngineV17 = v17;
   root.DuckChaosEngineV18 = v18;
+  root.DuckChaosEngineV19 = v19;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
