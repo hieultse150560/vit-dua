@@ -144,6 +144,10 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v19`: hũ của Táo Quân bỏ ×1
+
+Trận mới chạy `chaos-v19`: giống hệt `chaos-v18` với cùng seed và đội hình, chỉ khác **🏺 Hũ nhân bí ẩn**: hũ chỉ còn **×2, ×3, ÷2, ÷3** (bỏ ×1 vì mở ra ×1 thì như không có gì). Các lượt `chaos-v16`–`chaos-v18` đã chơi vẫn xem lại và tính điểm như cũ, kể cả hũ ×1.
+
 ### `chaos-v18`: năm kì ngộ mới chạy theo seed
 
 Trận mới chạy `chaos-v18`: giống hệt `chaos-v17` (các kì ngộ cũ và trận không có kì ngộ chạy y như cũ), thêm 5 kì ngộ (Thạch Sanh đã nghỉ, còn 4 được bốc). Cả năm chỉ dựa vào seed của trận, không cần ai bấm gì, nên mọi máy trong phòng tự tính ra cùng một kết quả.
@@ -176,7 +180,7 @@ Trận mới chạy `chaos-v16`: giống hệt `chaos-v15` (15 kì ngộ cũ và
 
 - **🔴 Số đỏ** (Ông Địa): một hạng bí mật từ 1 tới số vịt. Vịt về đúng hạng đó được điểm lượt **×3**. Có thể ra ở vòng cuối.
 - **🦹 Lý Thông cướp công** (Lý Thông): một hạng bí mật từ 2 tới số vịt, lộ lúc về đích. Vịt ở hạng đó **đổi điểm lượt với vịt về nhất**.
-- **🏺 Hũ nhân bí ẩn** (Táo Quân): cả lượt nhân **×1, ×2, ×3** hoặc chia **÷2, ÷3** (chia thì làm tròn lên). Không ra ở vòng cuối, như Nhân đôi điểm.
+- **🏺 Hũ nhân bí ẩn** (Táo Quân): cả lượt nhân **×1, ×2, ×3** hoặc chia **÷2, ÷3** (chia thì làm tròn lên; từ `chaos-v19` không còn ×1). Không ra ở vòng cuối, như Nhân đôi điểm.
 - **🎁 Quà bất ngờ** (Bà Chúa Kho): chỉ có khi chơi theo phòng. Sau lời vị thần, **chợ quà mở 8 giây**: mỗi người bấm **Mua quà – 1 điểm** (hoặc phím G) trên máy mình, bấm lại để trả. Chợ đóng 6 giây trước GO theo đồng hồ phòng (3 giây mở quà, rồi 3-2-1); lượt mua tới máy chủ sau lúc đóng thì không tính và máy người mua báo rõ. Các hộp mở lần lượt trên mọi máy trước 3-2-1; hộp trên sông có tác dụng ở giây 1 (🔀 ở khoảng 40–60% trận).
 
 Ngôi sao nhân đôi sau cùng (sau ×3, đổi điểm, hũ) nhưng **không bao giờ nhân điểm trong hộp quà**. Mỗi hộp quà trừ 1 điểm rồi cộng điểm của hộp. 15 loại hộp (tỉ lệ ở `GIFT_BOXES` trong engine, khoảng 58% là quà tốt):
