@@ -261,7 +261,7 @@ test('each duck shows its dealt skill and trait before the picks; the race, a re
     setup(game, 2);
     const lineup = current(game).lineup;
     assert.equal(lineup.skills.length, 3); assert.equal(lineup.traits.length, 3);
-    const V3 = game.window.DuckChaosEngineV20;
+    const V3 = game.window.DuckChaosEngineV21;
     for (let id = 0; id < 3; id++) {
       const card = duck(game, id), sk = V3.skills.find(s => s.id === lineup.skills[id]), tr = V3.traits.find(t => t.id === lineup.traits[id]);
       assert.ok(card.querySelector('.skill-tag').textContent.includes(sk.name), 'skill on the card');
@@ -274,7 +274,7 @@ test('each duck shows its dealt skill and trait before the picks; the race, a re
     const raced = { ...lineup, rule: current(game).rule }; // the day rule rides along with the lineup
     assert.deepEqual(current(game).active.lineup, raced, 'the race uses the lineup that was shown');
     const racers = [...game.window.document.querySelectorAll('.racer')];
-    racers.forEach((r, id) => assert.ok(r.querySelector('.racer-trait'), `duck ${id} wears its trait`));
+    racers.forEach((r, id) => assert.ok(r.querySelector('.racer-passive'), `duck ${id} wears its passive`)); // chaos-v21: the trait badge became the passive badge
     runRound(game);
     const replay = current(game).raceReplays.at(-1);
     assert.deepEqual(replay.lineup, raced, 'the replay remembers the lineup');
@@ -308,7 +308,7 @@ test('each round draws its own rule: kept secret at the picks, announced at the 
   const game = loadGame({}, { url: 'http://localhost/' }); let restored; // no ?kingo: the kì ngộ is drawn
   try {
     setup(game, 2);
-    const rules = game.window.DuckChaosEngineV20.dayRules, rule = current(game).rule;
+    const rules = game.window.DuckChaosEngineV21.dayRules, rule = current(game).rule;
     assert.ok(rules.some(r => r.id === rule), `rule ${rule}`);
     assert.equal(game.$('day-rule'), null, 'no kì ngộ line at the picks');
     assert.ok(!game.window.document.querySelector('.intro').textContent.includes('Kì ngộ'));
@@ -384,7 +384,7 @@ test('the skill table lists every skill by tier, every trait and the day rules; 
   const game = loadGame();
   try {
     setup(game, 2);
-    const V3 = game.window.DuckChaosEngineV20, lineup = current(game).lineup;
+    const V3 = game.window.DuckChaosEngineV21, lineup = current(game).lineup;
     for (let id = 0; id < 3; id++) assert.equal(duck(game, id).querySelector('.skill-tag .tier')?.textContent, V3.skills.find(s => s.id === lineup.skills[id]).tier);
     game.click('open-skills');
     assert.equal(game.$('skills-dialog').open, true);
@@ -407,9 +407,9 @@ test('a saved day that drew the retired "double" rule still loads: the day draws
     setup(game, 2);
     chooseAll(game); runRound(game);
     const saved = state(game), envelope = saved.sessions.find(e => e.session.id === saved.currentId);
-    envelope.rule = 'double'; Object.assign(envelope.raceReplays.at(-1), { engine: 'chaos-v11' }); envelope.raceReplays.at(-1).lineup.rule = 'double'; // a chaos-v11 race
+    envelope.rule = 'double'; Object.assign(envelope.raceReplays.at(-1), { engine: 'chaos-v11' }); envelope.raceReplays.at(-1).lineup.rule = 'double'; envelope.raceReplays.at(-1).lineup.traits = envelope.raceReplays.at(-1).lineup.traits.map(() => 'steady'); // a chaos-v11 race, with chaos-v11 traits
     restored = loadGame({ [KEY]: JSON.stringify(saved) });
-    const kiNgo = restored.window.DuckChaosEngineV20.dayRules;
+    const kiNgo = restored.window.DuckChaosEngineV21.dayRules;
     assert.equal(restored.$('storage-warning').hidden, true, 'the save is not rejected');
     restored.click('next'); // moves on to the next round, which saves
     assert.equal(current(restored).stage, 'picking');

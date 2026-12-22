@@ -1,6 +1,6 @@
 # 🦆 Vịt Đua · Quỹ Mùa Giải
 
-Game đua vịt tiếng Việt cho 3–100 người chơi trên một màn hình chung. Mỗi vòng, mỗi con vịt được chia một skill và một đặc tính, hiện ngay trên thẻ vịt; mỗi người chọn một con theo bộ đôi đó. Lật thuyền, vấp đá, bay vọt, đổi đời: thứ hạng đảo liên tục từ đầu đến tận vạch đích.
+Game đua vịt tiếng Việt cho 3–100 người chơi trên một màn hình chung. Mỗi vòng, mỗi con vịt được chia một skill và một nội tại (trước `chaos-v21` là đặc tính), hiện ngay trên thẻ vịt; mỗi người chọn một con theo bộ đôi đó. Lật thuyền, vấp đá, bay vọt, đổi đời: thứ hạng đảo liên tục từ đầu đến tận vạch đích.
 
 **[Chơi Vịt Đua trên trình duyệt](https://vit-dua-phu-20261104.hoangbaophu89.chatgpt.site/)**
 
@@ -143,6 +143,37 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 | 🔮 Săn rune | Rune hay rơi vào mình gấp 3 lần, rune tăng tốc kéo dài gấp đôi. |
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
+
+### `chaos-v21`: 10 nội tại thay cho 18 đặc tính
+
+Trận mới chạy `chaos-v21`. Đường đua, skill, kì ngộ và quà giống hệt `chaos-v20`, chỉ khác phần đặc tính: 18 đặc tính chạy ngầm cả trận được thay bằng **10 nội tại**. Mỗi vịt nhận một nội tại (7 vịt nhận 7 cái khác nhau). Mỗi nội tại **nổ tối đa 1 lần mỗi trận**, chỉ trong khoảng **12%–75% trận**. Lúc nổ ai cũng thấy:
+
+- huy hiệu ở góc vịt: viền vàng khi còn, xám khi đã dùng;
+- nhãn vàng bật lên trên đầu vịt;
+- một dòng thông báo. Dòng này chờ sau thông báo skill cùng lúc, không bao giờ đè lên.
+
+| Nội tại | Khi nào nổ | Tác dụng |
+|---|---|---|
+| 🐚 Vỏ cứng | đòn skill đầu tiên của vịt khác nhắm vào mình | chặn trọn đòn đó, rồi vỡ vỏ |
+| 🪃 Ăn miếng trả miếng | lần đầu trúng skill nhắm thẳng vào mình (không tính skill đánh cả đoàn) | kẻ ra đòn bị choáng 1,5 giây, kể cả khi nó đang được miễn choáng |
+| 🍀 Cỏ bốn lá | lần đầu gặp nạn trên sông hoặc vấp vật cản | không bị gì, hóa gió vượt 1 con |
+| 🐢 Rùa thần cõng | đứng chót liền 3 giây | vượt 2 con |
+| 🌬️ Đu bám | bám sát đuôi cùng một con (cách dưới 2% đường đua) liền 2 giây | vọt qua mặt con đó |
+| 🚀 Bứt phá | đúng 60% đường đua | vượt 1 con |
+| 😴 Ngủ nướng | ngủ 3 giây đầu, tỉnh dậy giữa trận | vượt 2 con |
+| 🔋 Sạc pin | vừa tung skill xong | vượt 1 con |
+| 🎯 Né thần | lần đầu tự bấm né trúng vật cản | vượt 1 con |
+| 🪙 Tung đồng xu | giữa trận | ngửa vượt 2 con, sấp tụt 1 con (đang chót thì đứng yên) |
+
+Quy tắc chung:
+
+- "Vượt n con" là nhảy lên đứng ngay trước con đang xếp trên mình n bậc. Đang dẫn đầu thì bứt thêm 2% đường đua.
+- Vịt đang lạc tiên giới (⏳ Từ Thức) lúc tới giờ nổ thì nội tại vẫn tính là đã dùng, nhưng không có tác dụng.
+- Lượt không skill: 🐚, 🪃 và 🔋 không thể nổ, nên huy hiệu xám ngay từ đầu.
+- Vòng đảo ngược: nội tại giữ nguyên. Vượt lên vẫn là vượt lên, nên có thể "phản chủ".
+- Đồng xu tung theo một dòng seed riêng, nên mọi máy trong phòng ra cùng một mặt.
+- Cân bằng: mô phỏng 20.000 trận phòng 7 vịt × 55 giây, mọi vịt tự tung skill và tự né 60% vật cản. Vịt có nội tại nào cũng thắng trong khoảng 0,91–1,10 lần mức công bằng; test giữ mốc 0,7–1,3 (`node tests/bench-passives-v21.cjs 20000` để đo lại).
+- Lượt `chaos-v3`–`chaos-v20` đã chơi vẫn xem lại và tính điểm như cũ, với 18 đặc tính cũ.
 
 ### `chaos-v20`: quà của Bà Chúa Kho chỉ còn đổi đời hoặc đi bụi
 

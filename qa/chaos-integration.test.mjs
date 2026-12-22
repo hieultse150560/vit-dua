@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { loadGame } from './harness.mjs';
 
 const require = createRequire(import.meta.url);
@@ -59,7 +60,7 @@ test('duck cards show the skill and trait dealt for this round; the race uses ex
     setup(game);
     const cards = [...game.$('duck-grid').querySelectorAll('button')];
     assert.equal(cards.length, 7);
-    const lineup = current(game).lineup, V3 = game.window.DuckChaosEngineV20;
+    const lineup = current(game).lineup, V3 = game.window.DuckChaosEngineV21;
     for (let id = 0; id < cards.length; id++) {
       assert.ok(cards[id].querySelector('.skill-tag').textContent.includes(V3.skills.find(s => s.id === lineup.skills[id]).name));
       assert.ok(cards[id].querySelector('.talent-tag').textContent.includes(V3.traits.find(t => t.id === lineup.traits[id]).name));
@@ -74,7 +75,7 @@ test('duck cards show the skill and trait dealt for this round; the race uses ex
     assert.equal(restored.$('skill-reveal').querySelectorAll('[data-skill-id]').length, 0);
     assert.equal(restored.$('start').disabled, true);
     chooseAll(restored); restored.click('start');
-    assert.equal(current(restored).active.engine, 'chaos-v20');
+    assert.equal(current(restored).active.engine, 'chaos-v21');
     assert.equal(restored.$('selection').hidden, true);
     assert.equal(restored.$('track').hidden, false);
     const revealed = [...restored.$('skill-reveal').querySelectorAll('[data-skill-id]')];
@@ -108,7 +109,7 @@ test('F5 mid-race preserves revealed skills, event chronology, result and one-ti
     assert.deepEqual(round.entries, current(game).session.rounds[0].entries);
     assert.deepEqual(round.entries.map(e => e.points), [7, 6, 5, 4, 3, 2, 1]);
     assert.equal(current(restored).raceReplays.length, 1);
-    assert.deepEqual(current(restored).raceReplays[0], { id: round.id, seed: original.seed, engine: 'chaos-v20', lineup: original.lineup });
+    assert.deepEqual(current(restored).raceReplays[0], { id: round.id, seed: original.seed, engine: 'chaos-v21', lineup: original.lineup });
     restored.advance(100000);
     assert.equal(current(restored).session.rounds.length, 1);
     after = loadGame(restored.storage());
@@ -133,7 +134,7 @@ test('pre-update active season race keeps legacy simulation, then next round opt
     assert.deepEqual(current(game).session.rounds[0].entries.map(e => e.duckId), expected.results.map(r => r.id));
     assert.equal(current(game).raceReplays?.length ?? 0, 0);
     game.click('result-next'); chooseAll(game); game.click('start');
-    assert.equal(current(game).active.engine, 'chaos-v20');
+    assert.equal(current(game).active.engine, 'chaos-v21');
     noErrors(game);
   } finally { await game.close(); }
 });
@@ -208,7 +209,7 @@ test('ten seven-player chaos rounds retain daily points and only assess60k/40k a
 // once a day has 3, a mild one can't come in its regular rounds.
 const SCORE = ['gift', 'jar', 'points2', 'lucky', 'thief'];
 function checkCycles(game, days) {
-  const rules = game.window.DuckChaosEngineV20.dayRules.filter(r => r.id !== 'ogre' && r.id !== 'gift');
+  const rules = game.window.DuckChaosEngineV21.dayRules.filter(r => r.id !== 'ogre' && r.id !== 'gift');
   const live = rules.map(r => r.id), mild = new Set(rules.filter(r => !r.big).map(r => r.id));
   const seen = { true: new Set(), false: new Set() }, order = days.flatMap(d => d.races.map(r => r.lineup.rule)).join(',');
   let previous = null;
@@ -269,7 +270,7 @@ for (const [rule, key] of [['lucky', 'place'], ['thief', 'place'], ['jar', 'jar'
       setup(game, 3);
       chooseAll(game); runRound(game);
       const e = current(game), round = e.session.rounds[0], replay = e.raceReplays.at(-1);
-      assert.equal(replay.engine, 'chaos-v20');
+      assert.equal(replay.engine, 'chaos-v21');
       assert.equal(replay.lineup.rule, rule);
       assert.equal(round.twist, rule);
       assert.ok(round[key] !== undefined, `${key} kept`);
@@ -323,7 +324,7 @@ test('saved chaos-v1 active race restores with chaos-v1 and keeps its recap', as
     assert.ok(recap, 'older v1 replay still opens');
     assert.ok(recap.textContent.includes(C1.talentFor(0).name), 'v1 recap still lists talents');
     game.click('result-next'); game.click('next'); chooseAll(game); game.click('start');
-    assert.equal(current(game).active.engine, 'chaos-v20');
+    assert.equal(current(game).active.engine, 'chaos-v21');
     noErrors(game);
   } finally { await game.close(); }
 });
@@ -333,8 +334,8 @@ test('new races carry a weather that the river shows', async () => {
   try {
     setup(game); chooseAll(game); game.click('start');
     const active = current(game).active;
-    assert.equal(active.engine, 'chaos-v20');
-    const race = game.window.DuckChaosEngineV20.createRace(names.map((_, id) => A.name(id)), 55, active.seed, active.lineup); // the lineup carries the day rule, which can change the weather
+    assert.equal(active.engine, 'chaos-v21');
+    const race = game.window.DuckChaosEngineV21.createRace(names.map((_, id) => A.name(id)), 55, active.seed, active.lineup); // the lineup carries the day rule, which can change the weather
     assert.ok(game.$('weather-label').textContent.includes(race.weather.name));
     assert.ok(game.window.document.querySelector('.race-water').classList.contains(`weather-${race.weather.id}`));
     assert.ok(game.$('map-name').textContent.includes(race.map.name.toUpperCase()), 'the river header names the map');
@@ -382,7 +383,7 @@ test('Sơn Tinh – Thủy Tinh: each duck shows its side on its name tag, its l
   try {
     setup(game, 3);
     chooseAll(game); game.click('start'); game.advance(16000, 50);
-    const doc = game.window.document, water = current(game).active && game.window.DuckChaosEngineV20.createRace(names.map((_, i) => `V${i}`), 25, current(game).active.seed, current(game).active.lineup).water;
+    const doc = game.window.document, water = current(game).active && game.window.DuckChaosEngineV21.createRace(names.map((_, i) => `V${i}`), 25, current(game).active.seed, current(game).active.lineup).water;
     assert.ok(Array.isArray(water) && water.length, 'a sides race');
     const racers = [...doc.querySelectorAll('#lanes .racer')], lanes = [...doc.querySelectorAll('#lanes .lane')], dots = [...doc.querySelectorAll('.race-map .map-dot')];
     racers.forEach((r, id) => {
@@ -393,6 +394,130 @@ test('Sơn Tinh – Thủy Tinh: each duck shows its side on its name tag, its l
     });
     const bar = game.$('rule-label').textContent;
     assert.ok(bar.includes('🌊 Thủy Tinh: ') && bar.includes('⛰️ Sơn Tinh: '), `the bar names both teams all race: ${bar}`);
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
+// ---------- chaos-v21 passives on screen (user 2026-12-22: "nhìn cho nó rõ ràng") ----------
+const raceOf = game => { const a = current(game).active; return game.window.DuckChaosEngineV21.createRace(names.map((_, id) => A.name(id)), 55, a.seed, a.lineup); };
+const runTo = (game, t) => { for (let i = 0; i < 4000 && (current(game).active?.elapsed ?? 0) < t; i++) game.advance(50, 50); };
+
+test('chaos-v21: every duck shows its passive badge armed, and it greys out when the passive fires', async () => {
+  const game = loadGame();
+  try {
+    setup(game, 3); chooseAll(game); game.click('start');
+    runTo(game, 5);
+    const doc = game.window.document, badges = () => [...doc.querySelectorAll('#lanes .racer-passive')];
+    assert.equal(badges().length, names.length);
+    const dealt = raceOf(game).racers.map(r => r.trait.id); // 🎯 can never fire without a room: grey from the start
+    badges().forEach((b, id) => assert.equal(b.classList.contains('armed') && !b.classList.contains('used'), dealt[id] !== 'dodger', `duck ${id} (${dealt[id]}) before 12%`));
+    assert.equal(doc.querySelectorAll('#lanes .racer-trait').length, 0, 'no old trait badge');
+    const race = raceOf(game), e = race.events.find(x => x.type === 'passive' && x.outcome !== 'none');
+    assert.ok(e, 'a passive fires');
+    runTo(game, e.time + 0.3);
+    const badge = doc.querySelectorAll('#lanes .racer')[e.actorId].querySelector('.racer-passive');
+    assert.ok(badge.classList.contains('used') && !badge.classList.contains('armed'), 'spent');
+    assert.ok(game.$('event-history').textContent.includes(e.label), 'in the feed');
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
+test('chaos-v21: a passive banner waits for the skill banner of the same tick, then shows', async () => {
+  const engine = readFileSync(new URL('../dist/chaos-engine-v2.js', import.meta.url), 'utf8');
+  const allRecharge = engine.replace('return dealLineup(V21_RULES, count, seed);', 'return { ...dealLineup(V21_RULES, count, seed), traits: Array(count).fill(\'recharge\') };');
+  assert.notEqual(allRecharge, engine);
+  const game = loadGame({}, { scripts: { 'chaos-engine-v2.js': allRecharge } });
+  try {
+    setup(game, 3); chooseAll(game); game.click('start');
+    const race = raceOf(game), e = race.events.find(x => x.type === 'passive' && x.passive === 'recharge' && x.outcome !== 'none');
+    const skill = race.events.find(x => x.type === 'skill' && x.actorId === e.actorId && Math.abs(x.time - e.time) < 1e-9);
+    assert.ok(skill, 'the skill of the same tick');
+    runTo(game, e.time + 0.05);
+    const text = () => game.window.document.querySelector('#twist-banner .twist-text')?.textContent || '';
+    assert.ok(!text().includes(e.label), `the skill banner stays: ${text()}`);
+    let shown = false;
+    for (let i = 0; i < 80 && !shown; i++) { game.advance(50, 50); shown = text().includes(e.label); }
+    assert.ok(shown, 'the passive banner shows after');
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
+test('chaos-v21: the rules dialog lists 10 passives', async () => {
+  const game = loadGame();
+  try {
+    setup(game, 3);
+    const h = [...game.$('skills-content').querySelectorAll('h3')].find(x => x.textContent.includes('nội tại'));
+    assert.equal(h?.textContent, '10 nội tại · Mỗi vịt một cái, nổ tối đa 1 lần mỗi trận');
+    assert.equal(h.nextElementSibling.querySelectorAll('dt').length, 10);
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
+test('a saved chaos-v20 race still shows its trait badges and no passive badge', async () => {
+  const fixture = activeFixture({ engine: 'chaos-v20' });
+  fixture.sessions[0].active.lineup = plain(require('../dist/chaos-engine-v2.js').v20.deal(names.length, 24680));
+  const game = loadGame({ [KEY]: JSON.stringify(fixture) });
+  try {
+    game.advance(500, 50);
+    const doc = game.window.document;
+    assert.ok(doc.querySelectorAll('#lanes .racer-trait').length > 0, 'old badges');
+    assert.equal(doc.querySelectorAll('#lanes .racer-passive').length, 0);
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
+// ---------- chaos-v21 final review: passives stay calm and their marks stay honest ----------
+const v21Traits = traits => {
+  const engine = readFileSync(new URL('../dist/chaos-engine-v2.js', import.meta.url), 'utf8');
+  const patched = engine.replace('return dealLineup(V21_RULES, count, seed);', `return { ...dealLineup(V21_RULES, count, seed), traits: Array.from({ length: count }, (_, i) => ${JSON.stringify(traits)}[i % ${traits.length}]) };`);
+  assert.notEqual(patched, engine);
+  return { scripts: { 'chaos-engine-v2.js': patched } };
+};
+
+test('chaos-v21: a passive banner shows in a passing colour, with no slow motion, flash or zoom', async () => {
+  const game = loadGame({}, v21Traits(['burst']));
+  try {
+    setup(game, 3); chooseAll(game); game.click('start');
+    runTo(game, 1);
+    const doc = game.window.document, water = doc.querySelector('.race-water'), banner = doc.getElementById('twist-banner'), slowed = [];
+    const add = water.classList.add.bind(water.classList);
+    water.classList.add = (...c) => { if (c.includes('slowmo')) slowed.push(banner.textContent); return add(...c); };
+    const race = raceOf(game), labels = race.events.filter(e => e.type === 'passive').map(e => e.label), seen = [];
+    for (let i = 0; i < 1200 && (current(game).active?.elapsed ?? 99) < 40; i++) {
+      game.advance(50, 50);
+      if (!banner.hidden && labels.some(l => banner.textContent.includes(l))) seen.push(banner.className);
+    }
+    assert.ok(seen.length, 'a passive banner showed');
+    assert.ok(seen.every(c => !c.includes('harm')), `passing is not shown as harm: ${[...new Set(seen)]}`);
+    assert.deepEqual(slowed.filter(t => labels.some(l => t.includes(l))), [], 'no slow motion for a passive banner');
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
+test('chaos-v21: badges that can no longer fire go grey: 🎯 from the start in a race without a room, the rest when the window closes', async () => {
+  const game = loadGame({}, v21Traits(['dodger', 'turtle', 'payback']));
+  try {
+    setup(game, 3); chooseAll(game); game.click('start');
+    runTo(game, 1);
+    const doc = game.window.document, badges = () => [...doc.querySelectorAll('#lanes .racer-passive')];
+    assert.equal(current(game).active.lineup.dodges, undefined, 'a race without a room: no key can reach the river');
+    badges().forEach((b, id) => assert.equal(b.classList.contains('used'), id % 3 === 0, `duck ${id}: only 🎯 is grey at 1 s`));
+    runTo(game, 55 * 0.75 + 0.5);
+    badges().forEach((b, id) => assert.ok(b.classList.contains('used') && !b.classList.contains('armed'), `duck ${id} after 75%`));
+    noErrors(game);
+  } finally { await game.close(); }
+});
+
+test('chaos-v21: a passive tag over a duck goes away by itself, even with animations off', async () => {
+  const game = loadGame({}, v21Traits(['burst']));
+  try {
+    setup(game, 3); chooseAll(game); game.click('start');
+    const race = raceOf(game), e = race.events.find(x => x.type === 'passive' && x.outcome !== 'none');
+    runTo(game, e.time + 0.1);
+    const pops = () => game.window.document.querySelectorAll('#lanes .passive-pop').length;
+    assert.ok(pops() > 0, 'the tag pops');
+    runTo(game, e.time + 2.5);
+    assert.equal(pops(), 0, 'gone after its 1.4 s');
     noErrors(game);
   } finally { await game.close(); }
 });

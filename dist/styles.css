@@ -381,6 +381,12 @@ body{background:radial-gradient(ellipse at 80% 0%,#e9f0df 0,transparent 38%),#fa
 .racer.has-mirror .duck-body{filter:drop-shadow(0 0 5px rgba(170,225,255,.95))}
 .racer-luck{position:absolute;right:-4px;bottom:2px;z-index:3;font-size:11px;line-height:1;letter-spacing:-2px;filter:drop-shadow(0 0 3px rgba(120,255,140,.8));pointer-events:none}
 .racer-trait{position:absolute;left:-6px;bottom:2px;z-index:3;font-size:13px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));pointer-events:none}
+/* chaos-v21 nội tại: big enough to read, a gold ring while armed, grey once spent; a tag pops over the duck when it fires */
+.racer-passive{position:absolute;left:-10px;bottom:-2px;z-index:4;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:#fffdf5;font-size:16px;line-height:1;pointer-events:none;transition:filter .3s,opacity .3s}
+.racer-passive.armed{box-shadow:0 0 0 2px #f2b632,0 0 9px 1px #f2b63299}
+.racer-passive.used{filter:grayscale(1);opacity:.5;box-shadow:0 0 0 1px #9a9a9a}
+.passive-pop{position:absolute;left:50%;top:-24px;z-index:6;white-space:nowrap;padding:3px 9px;border-radius:999px;background:#ffd84a;color:#4a3200;font-size:12px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.3);pointer-events:none;transform:translateX(-50%);animation:passive-pop 1.4s ease-out forwards}
+@keyframes passive-pop{0%{opacity:0;transform:translate(-50%,8px) scale(.6)}15%{opacity:1;transform:translate(-50%,0) scale(1.15)}25%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-12px)}}
 .duck-card .skill-tag{font-size:10px;font-weight:800;line-height:1.5;color:#3d2a66;border:1px solid #d9cdf2;border-radius:7px;background:#efe8ff;padding:4px 7px;max-width:100%;white-space:normal}
 .duck-card .skill-detail{white-space:normal;font-size:9.5px;line-height:1.45;color:#5d5170;margin:0 auto;max-width:190px}
 @media(prefers-reduced-motion:reduce){.racer.has-bomb .racer-bomb{animation:none}}
