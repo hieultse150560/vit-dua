@@ -354,7 +354,18 @@ test('Quà bất ngờ: a box costs 1, points boxes add theirs, the star never d
   assert.deepEqual(s.rounds[0].entries.map(e => e.gift ?? null), ['godluck', 'gold', 'doze', null, 'loss']);
   roundTrip(s);
   assert.equal(T.roundPoints(5, 5, false, 5, 'gift', { gift: 'loss' }), -2, 'a round can go below zero');
-  assert.equal(T.giftBoxIds.length, 15);
+  assert.deepEqual(T.giftBoxIds.slice(0, 15), ['gold', 'lixi', 'godluck', 'rocket', 'carp', 'shield', 'clover', 'balloon', 'empty', 'loss', 'doze', 'bolt', 'turtle', 'hook', 'swap'], 'every chaos-v16 box still scores');
+});
+
+test('Quà bất ngờ chaos-v20: 💰 +8, 💎 +12, 💸 −4 at price 2, river boxes score nothing themselves, the star doubles the whole round', () => {
+  assert.equal(T.roundPoints(5, 5, false, 5, 'gift', { gift: 'vault', price: 2 }), 1 - 2 + 8);
+  assert.equal(T.roundPoints(5, 5, true, 5, 'gift', { gift: 'fortune', price: 2 }), (1 - 2 + 12) * 2);
+  assert.equal(T.roundPoints(5, 5, false, 5, 'gift', { gift: 'bust', price: 2 }), 1 - 2 - 4);
+  assert.equal(T.roundPoints(5, 1, false, 5, 'gift', { gift: 'dragon', price: 2 }), 5 - 2);
+  assert.equal(T.giftBoxIds.length, 19);
+  const s = v16Round(make(5, { version: 5 }), [0, 1, 2, 3, 4], 'gift', { gifts: { p0: 'dragon', p1: 'vault', p3: 'fortune', p4: 'bust' }, price: 2 });
+  assert.deepEqual(points(s), [5 - 2, 4 - 2 + 8, 3, 2 - 2 + 12, 1 - 2 - 4]);
+  roundTrip(s);
 });
 
 test('Quà bất ngờ chaos-v17: a box costs 2, the star doubles the whole round (below zero too); a round with no price is a v16 one', () => {

@@ -566,8 +566,20 @@
     { id: 'hook', name: 'Lưỡi câu', icon: '🪝', kind: 'river', good: false, weight: 6, says: 'bị kéo lùi' },
     { id: 'swap', name: 'Đổi chỗ', icon: '🔀', kind: 'river', good: null, weight: 6, says: 'giữa trận đổi chỗ' }
   ]);
+  // chaos-v20 (user, 2026-12-22: "bỏ đi những giá trị trung bình"): every box swings big, đổi đời or đi bụi. Points boxes are
+  // fixed (a ×3 or "to 0" would be a middle box for a duck far back); river boxes act in the last stretch (lateBox).
+  const GIFT_BOXES_V20 = freeze([
+    { id: 'vault', name: 'Hũ vàng', icon: '💰', kind: 'points', good: true, weight: 20, says: '+8 điểm' },
+    { id: 'fortune', name: 'Bùa Thần Tài', icon: '💎', kind: 'points', good: true, weight: 15, says: '+12 điểm' },
+    { id: 'dragon', name: 'Rồng cõng', icon: '🐉', kind: 'river', good: true, weight: 15, says: 'chặng cuối được cõng lên dẫn đầu' },
+    { id: 'swap', name: 'Đổi chỗ', icon: '🔀', kind: 'river', good: null, weight: 20, says: 'chặng cuối đổi chỗ với con nhất hoặc con chót' },
+    { id: 'hook', name: 'Lưỡi câu', icon: '🪝', kind: 'river', good: false, weight: 15, says: 'chặng cuối bị kéo về chót' },
+    { id: 'bust', name: 'Phá sản', icon: '💸', kind: 'points', good: false, weight: 15, says: '−4 điểm' }
+  ]);
   // Each duck's box, by seed and duck only (its own stream per duck): who else buys never moves it.
-  const giftBoxFor = (seed, duck) => weighted(GIFT_BOXES, b => b.weight, randomFor(seed, (0x47494654 + duck) >>> 0)).id;
+  const boxPicker = table => (seed, duck) => weighted(table, b => b.weight, randomFor(seed, (0x47494654 + duck) >>> 0)).id;
+  const giftBoxFor = boxPicker(GIFT_BOXES), giftBoxForV20 = boxPicker(GIFT_BOXES_V20);
+  const LATE_ORDER = freeze({ swap: 0, hook: 1, dragon: 2 });
   const TUNING_V16 = freeze(merged(TUNING_V15, { gift: { at: 1, surge: 1.5, surgeTime: 1, carp: 0.25, carpTime: 3, turtle: 0.3, turtleTime: 3, doze: 1.2, bolt: 1,
     hook: 1.5, clover: 2, flyTime: 0.8, swapFrom: 0.4, swapTo: 0.6 } }));
   const V16_RULES = freeze({ ...V15_RULES, tuning: TUNING_V16, kiNgo: KI_NGO_V16, gifts: true });
@@ -835,9 +847,21 @@
     } });
     // chaos-v16: a score kì ngộ's hidden value; under Quà bất ngờ each buyer's box, the river ones acting `gift.at` s after GO.
     const secret = rules.gifts && dealt?.rule ? scoreSecret(dealt.rule.id, seed, count, rules.jars) : {};
-    const boxes = rules.gifts && dealt?.rule?.id === 'gift' ? ids.map(id => (dealt.gifts?.[id] ? giftBoxFor(seed, id) : null)) : null;
-    let swapAt = null;
-    if (boxes?.some(Boolean)) {
+    const table = rules.giftTable || GIFT_BOXES, pickBox = rules.giftTable ? giftBoxForV20 : giftBoxFor, boxNamed = id => table.find(b => b.id === id);
+    const boxes = rules.gifts && dealt?.rule?.id === 'gift' ? ids.map(id => (dealt.gifts?.[id] ? pickBox(seed, id) : null)) : null;
+    let swapAt = null, lateAt = null;
+    // chaos-v20: points boxes still show at `gift.at`; river boxes all act at one late moment around the sprint (own stream):
+    // every 🔀 first, then 🪝, then 🐉 (each in duck order), so a swap never trades with a duck a dragon or hook just moved.
+    if (rules.giftTable && boxes?.some(Boolean)) {
+      const GF = tuning.gift, shown = ids.filter(id => boxes[id] && boxNamed(boxes[id]).kind === 'points'), late = ids.filter(id => boxes[id] && boxNamed(boxes[id]).kind === 'river')
+        .sort((a, b) => LATE_ORDER[boxes[a]] - LATE_ORDER[boxes[b]] || a - b);
+      if (shown.length) timers.push({ at: GF.at, run: () => { for (const id of shown) openBox(racers[id], boxNamed(boxes[id])); flush(); } });
+      if (late.length) {
+        const lateRng = randomFor(seed, 0x4c415445);
+        lateAt = tick(duration * (GF.lateFrom + (GF.lateTo - GF.lateFrom) * lateRng.unit())) / HZ;
+        timers.push({ at: lateAt, run: () => { for (const id of late) lateBox(racers[id], boxes[id], boxes[id] === 'swap' && lateRng.unit() < 0.5); flush(); } });
+      }
+    } else if (boxes?.some(Boolean)) {
       const GF = tuning.gift, opening = ids.filter(id => boxes[id]), swappers = opening.filter(id => boxes[id] === 'swap');
       timers.push({ at: GF.at, run: () => { for (const id of opening) openBox(racers[id], GIFT_BOXES.find(b => b.id === boxes[id])); flush(); } });
       if (swappers.length) {
@@ -966,6 +990,26 @@
       jump(racer, other.distance, true); jump(other, from, true);
       emit({ type: 'gift', box: 'swap', actorId: racer.id, targetId: other.id, icon: '🔀', label: ranks[other.id] < ranks[racer.id] ? 'QUÀ ĐỔI CHỖ: VƯỢT LÊN!' : 'QUÀ ĐỔI CHỖ: TỤT XUỐNG!',
         outcome: 'swapped', ranksBefore: ranks, before, after: snapshot([racer, other]) });
+    }
+    // chaos-v20 river boxes, around the sprint: 🐉 lands `dragonLead` % ahead of the leader (of itself when leading), 🪝 `hookDrop` %
+    // behind the last (nothing when already last), 🔀 trades places with the leader (up) or the last (the other end when that
+    // one is the buyer) and lands that far past it. The gaps make the swing stick through the sprint (smaller ones wore off).
+    function lateBox(racer, id, up) {
+      const order = ranked(), ranks = ranksNow();
+      if (id === 'swap') {
+        const end = up ? order[0] : order.at(-1), other = end !== racer ? end : (up ? order.at(-1) : order[0]), before = snapshot([racer, other]), from = racer.distance;
+        jump(racer, other === order[0] ? other.distance + pct(tuning.gift.dragonLead) : other.distance - pct(tuning.gift.hookDrop), true); jump(other, from, true);
+        emit({ type: 'gift', box: 'swap', actorId: racer.id, targetId: other.id, icon: '🔀', label: ranks[other.id] < ranks[racer.id] ? 'QUÀ ĐỔI CHỖ: VƯỢT LÊN!' : 'QUÀ ĐỔI CHỖ: TỤT XUỐNG!',
+          outcome: 'swapped', ranksBefore: ranks, before, after: snapshot([racer, other]) });
+        return;
+      }
+      const before = snapshot([racer]), last = order.at(-1);
+      let outcome = id === 'dragon' ? 'boost' : 'hit';
+      if (id === 'dragon') jump(racer, Math.max(racer.distance, order[0].distance) + pct(tuning.gift.dragonLead));
+      else if (last === racer) outcome = 'none';
+      else jump(racer, last.distance - pct(tuning.gift.hookDrop), true);
+      emit({ type: 'gift', box: id, actorId: racer.id, icon: id === 'dragon' ? '🐉' : '🪝', label: id === 'dragon' ? 'QUÀ RỒNG CÕNG: LÊN DẪN ĐẦU!' : 'QUÀ LƯỠI CÂU: BỊ KÉO VỀ CHÓT!',
+        outcome, ranksBefore: ranks, before, after: snapshot([racer]) });
     }
 
     // Defensive reactions (mirror, buoy) are their own activation events, emitted
@@ -2008,7 +2052,7 @@
     return Object.freeze({
       version, seed, duration, sprintStart, ...(weather ? { weather } : {}), ...(dealt?.rule ? { rule: dealt.rule } : {}), ...(castWindow ? { castWindow } : {}),
       ...(toadAt !== null ? { toadAt } : {}), ...(fastLanes ? { fast: [...fastLanes] } : {}),
-      ...secret, ...(boxes ? { gifts: freeze([...boxes]) } : {}), ...(swapAt !== null ? { swapAt } : {}),
+      ...secret, ...(boxes ? { gifts: freeze([...boxes]) } : {}), ...(swapAt !== null ? { swapAt } : {}), ...(lateAt !== null ? { lateAt } : {}),
       ...(sides ? { sides } : {}), ...(TT ? { awayAt, backAt } : {}),
       // chaos-v18 Thạch Sanh: where the ogre is (share of the course, like a duck's progress), null while it is not there.
       ...(ogreTrack ? { ogre: { from: ogreFrom, to: ogreTo }, hero: hero.id, ogreAt(elapsedSeconds) {
@@ -2217,7 +2261,18 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V19_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19,
+  // chaos-v20: chaos-v19 where Bà Chúa Kho's boxes all swing big (GIFT_BOXES_V20), river ones in the last stretch.
+  const KI_NGO_V20 = freeze(KI_NGO_V19.map(r => r.id !== 'gift' ? r : freeze({ ...r,
+    description: 'Lúc xuất phát mở chợ quà 8 giây: ai muốn thì bỏ 2 điểm mua một hộp quà bí mật. Hộp nào cũng là đổi đời hoặc đi bụi, hộp trên sông nổ ở chặng cuối.' })));
+  const TUNING_V20 = freeze(merged(TUNING_V16, { gift: { lateFrom: 0.88, lateTo: 0.95, dragonLead: 8, hookDrop: 8 } }));
+  const V20_RULES = freeze({ ...V19_RULES, tuning: TUNING_V20, kiNgo: KI_NGO_V20, giftTable: GIFT_BOXES_V20 });
+  const v20 = Object.freeze({ ...v19, version: 'chaos-v20', tuning: TUNING_V20, dayRules: KI_NGO_V20, kiNgo: KI_NGO_V20, giftBoxes: GIFT_BOXES_V20, giftBoxFor: giftBoxForV20,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v20', V20_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V20_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -2237,5 +2292,6 @@
   root.DuckChaosEngineV17 = v17;
   root.DuckChaosEngineV18 = v18;
   root.DuckChaosEngineV19 = v19;
+  root.DuckChaosEngineV20 = v20;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

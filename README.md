@@ -144,9 +144,27 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v20`: quà của Bà Chúa Kho chỉ còn đổi đời hoặc đi bụi
+
+Trận mới chạy `chaos-v20`. Đường đua giống hệt `chaos-v19` với cùng seed và đội hình, chỉ khác **🎁 Quà bất ngờ**: bỏ hết các hộp nửa vời (hộp rỗng, quà nhỏ, hộp trên sông chỉ xê dịch chút ít ở giây 1). Hộp nào mở ra cũng làm đổi hẳn kết quả. Giá, chợ quà, sân khấu và ngôi sao vẫn như `chaos-v17`: mỗi hộp 2 điểm, ⭐ nhân đôi cả lượt.
+
+| Hộp | Tỉ lệ | Tác dụng |
+|---|---|---|
+| 💰 Hũ vàng | 20% | +8 điểm |
+| 💎 Bùa Thần Tài | 15% | +12 điểm |
+| 🐉 Rồng cõng | 15% | chặng cuối được cõng lên dẫn đầu |
+| 🔀 Đổi chỗ | 20% | chặng cuối đổi chỗ với con nhất hoặc con chót |
+| 🪝 Lưỡi câu | 15% | chặng cuối bị kéo về chót |
+| 💸 Phá sản | 15% | −4 điểm |
+
+- Hộp điểm hiện trên sông ở giây 1 như trước, cộng hay trừ khi tính điểm lượt.
+- Ba hộp trên sông cùng nổ ở một lúc theo seed, trong khoảng 88–95% trận (quanh lúc nước rút). Vịt được đặt cách con nhất hoặc con chót 8% đường đua (`gift.dragonLead`, `gift.hookDrop`), đủ xa để không bị đuổi kịp trong lúc nước rút. Nhiều hộp cùng nổ thì 🔀 đi trước, rồi 🪝, rồi 🐉 (mỗi loại theo thứ tự vịt), nên 🔀 không bao giờ cướp mất chỗ của 🐉 hay cứu 🪝 vừa bị kéo.
+- Mô phỏng 600 seed, 8 vịt, một người mua: 🐉 về nhất khoảng 9/10 lần, 🪝 về chót khoảng 9/10 lần, 🔀 về nhất hoặc chót khoảng 97% (nửa này nửa kia).
+- Lượt `chaos-v16`–`chaos-v19` đã chơi vẫn xem lại và tính điểm như cũ.
+
 ### `chaos-v19`: hũ của Táo Quân bỏ ×1
 
-Trận mới chạy `chaos-v19`: giống hệt `chaos-v18` với cùng seed và đội hình, chỉ khác **🏺 Hũ nhân bí ẩn**: hũ chỉ còn **×2, ×3, ÷2, ÷3** (bỏ ×1 vì mở ra ×1 thì như không có gì). Các lượt `chaos-v16`–`chaos-v18` đã chơi vẫn xem lại và tính điểm như cũ, kể cả hũ ×1.
+Trận `chaos-v19`: giống hệt `chaos-v18` với cùng seed và đội hình, chỉ khác **🏺 Hũ nhân bí ẩn**: hũ chỉ còn **×2, ×3, ÷2, ÷3** (bỏ ×1 vì mở ra ×1 thì như không có gì). Các lượt `chaos-v16`–`chaos-v18` đã chơi vẫn xem lại và tính điểm như cũ, kể cả hũ ×1.
 
 ### `chaos-v18`: năm kì ngộ mới chạy theo seed
 
