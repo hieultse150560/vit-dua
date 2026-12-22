@@ -374,3 +374,25 @@ test('a carp round saved with an older lineup (no fast lanes) is dealt again bef
     noErrors(game); noErrors(restored);
   } finally { await game.close(); if (restored) await restored.close(); }
 });
+
+// Sơn Tinh – Thủy Tinh (user, 2026-12-22: "a cũng k biết phe nào khi đua"): every duck wears its side the whole race, on
+// its name tag, its lane and its dot on the strip map, not only while its side's window is open.
+test('Sơn Tinh – Thủy Tinh: each duck shows its side on its name tag, its lane and its map dot for the whole race', async () => {
+  const game = loadGame({}, { url: 'http://localhost/?kingo=sides' });
+  try {
+    setup(game, 3);
+    chooseAll(game); game.click('start'); game.advance(16000, 50);
+    const doc = game.window.document, water = current(game).active && game.window.DuckChaosEngineV20.createRace(names.map((_, i) => `V${i}`), 25, current(game).active.seed, current(game).active.lineup).water;
+    assert.ok(Array.isArray(water) && water.length, 'a sides race');
+    const racers = [...doc.querySelectorAll('#lanes .racer')], lanes = [...doc.querySelectorAll('#lanes .lane')], dots = [...doc.querySelectorAll('.race-map .map-dot')];
+    racers.forEach((r, id) => {
+      const thuy = water.includes(id), label = r.querySelector('.racer-label').textContent;
+      assert.ok(label.startsWith(thuy ? '🌊' : '⛰️'), `duck ${id}'s tag shows its side: ${label}`);
+      assert.ok(lanes[id].classList.contains(thuy ? 'side-thuy' : 'side-son'), `duck ${id}'s lane`);
+      assert.ok(dots[id].classList.contains(thuy ? 'side-thuy' : 'side-son'), `duck ${id}'s map dot`);
+    });
+    const bar = game.$('rule-label').textContent;
+    assert.ok(bar.includes('🌊 Thủy Tinh: ') && bar.includes('⛰️ Sơn Tinh: '), `the bar names both teams all race: ${bar}`);
+    noErrors(game);
+  } finally { await game.close(); }
+});

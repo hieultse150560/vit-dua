@@ -459,6 +459,8 @@ body{background:radial-gradient(ellipse at 80% 0%,#e9f0df 0,transparent 38%),#fa
 /* Weather (chaos-v3) tints the river; the canvas draws rain, gusts and lightning. */
 .weather-label{margin-left:6px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;letter-spacing:.02em}
 .weather-label:empty{display:none}
+.weather-label.teams{background:#fffdf5;color:#24415a;font-size:13px;letter-spacing:0;text-transform:none}
+@media(max-width:960px){.river-header small.teams{display:inline-block;font-size:10px;white-space:normal;line-height:1.4}.river-header:has(.teams){height:auto;min-height:35px;padding-top:5px;padding-bottom:5px}} /* phones hide the other chips, but the teams stay */
 .race-water.winding .lane{border-bottom-color:transparent}
 .race-water .race-ground{background-color:#71cece;background-image:url('assets/river-garden.png');background-repeat:no-repeat}.race-water.has-ground .river{background:transparent}
 .race-water.weather-sunny .river,.race-water.weather-sunny .race-ground{filter:saturate(1.12) brightness(1.04)}
@@ -969,7 +971,14 @@ body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px re
 .race-overlay.god[data-god="tuthuc"]{--god-a:#7a4f9acc;--god-b:#2c1a3ee6}
 .race-overlay .god-bubble p.god-teams{font-size:12px;font-weight:800;color:#8a3a1a}
 .racer-tie,.racer-side{position:absolute;left:14px;top:-2px;z-index:3;font-size:13px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
-.racer-side{left:-6px;top:18px}
+.racer-side{left:-9px;top:14px;font-size:17px}
+/* Sơn Tinh – Thủy Tinh: the side shows all race long, on the name tag, as a tint along the lane and a ring on the map dot */
+.racer.side-thuy .racer-label{background:#1f86d6;border-color:#c4e8ff;color:#fff}
+.racer.side-son .racer-label{background:#a8742f;border-color:#f3dcb4;color:#fff}
+.lane.side-thuy{background:linear-gradient(90deg,#1f86d64a,#1f86d624);border-radius:14px}
+.lane.side-son{background:linear-gradient(90deg,#a8742f4a,#a8742f24);border-radius:14px}
+.map-dot.side-thuy{box-shadow:0 0 0 2px #1f86d6}
+.map-dot.side-son{box-shadow:0 0 0 2px #a8742f}
 .racer.tied .racer-label{box-shadow:inset 0 -3px 0 var(--tie)}
 .racer-tie{filter:drop-shadow(0 0 3px var(--tie))}
 .race-water.water-rising .racer.side-thuy .duck-body{filter:drop-shadow(0 0 7px #3fb8ff) drop-shadow(0 0 2px #fff)}
