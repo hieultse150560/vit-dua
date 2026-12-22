@@ -201,14 +201,41 @@ test('ten seven-player chaos rounds retain daily points and only assess60k/40k a
   } finally { await game.close(); }
 });
 
-test('a day never draws the same kì ngộ twice while fresh ones are left', async () => {
+// The draw keeps two cycles (user, 2026-12-21): the score kì ngộ come in about 40% of the regular rounds and cycle among
+// themselves; the rest cycle on their own. Inside a family a rule comes back only once every other rule of that family
+// that could come in that race has come since the cycle began. A tiebreak (mild only) may repeat early, which starts the
+// family's next cycle. No room here, so no gift. At most 3 regular rounds a day get a mild kì ngộ (user, 2026-12-22);
+// once a day has 3, a mild one can't come in its regular rounds.
+const SCORE = ['gift', 'jar', 'points2', 'lucky', 'thief'];
+function checkCycles(game, days) {
+  const rules = game.window.DuckChaosEngineV18.dayRules.filter(r => r.id !== 'ogre' && r.id !== 'gift');
+  const live = rules.map(r => r.id), mild = new Set(rules.filter(r => !r.big).map(r => r.id));
+  const seen = { true: new Set(), false: new Set() }, order = days.flatMap(d => d.races.map(r => r.lineup.rule)).join(',');
+  let previous = null;
+  for (const { races, last = null, ties = new Set() } of days) {
+    let reversed = false, mildToday = 0;
+    for (const r of races) {
+      const id = r.lineup.rule, score = SCORE.includes(id), family = seen[score], tie = ties.has(r.id), capped = !tie && mildToday >= 3;
+      assert.ok(!(capped && mild.has(id)), `a 4th mild kì ngộ in a day: ${order}`);
+      if (family.has(id)) {
+        const could = live.filter(x => SCORE.includes(x) === score && x !== previous && !(x === 'reverse' && reversed) && !(r.id === last && ['points2', 'jar'].includes(x)) && !(capped && mild.has(x)));
+        assert.ok(tie || could.every(x => family.has(x)), `${id} came back early: ${order}`);
+        family.clear();
+      }
+      family.add(id); previous = id; if (id === 'reverse') reversed = true; if (!tie && mild.has(id)) mildToday++;
+    }
+  }
+}
+const lastRoundId = day => day.session.rounds.length === day.session.roundLimit ? day.session.rounds.at(-1).id : null;
+
+test('a day draws the score kì ngộ and the rest from their own cycles: none repeats while fresh ones of its kind could come', async () => {
   const game = loadGame({}, { url: 'http://localhost/' }); // no ?kingo: the host draws each race's kì ngộ
   try {
     setup(game);
     for (let round = 0; round < 10; round++) { chooseAll(game); runRound(game); if (round < 9) game.click('result-next'); }
-    const rules = current(game).raceReplays.map(r => r.lineup.rule);
-    assert.equal(rules.length, 10);
-    assert.equal(new Set(rules).size, 10, rules.join(','));
+    const day = current(game);
+    assert.equal(day.raceReplays.length, 10);
+    checkCycles(game, [{ races: day.raceReplays, last: lastRoundId(day) }]);
     noErrors(game);
   } finally { await game.close(); }
 });
@@ -224,15 +251,12 @@ test('the kì ngộ cycle runs across the season\'s days: none repeats until eve
     game.$('setup-form').dispatchEvent(new game.window.Event('submit', { bubbles: true, cancelable: true }));
     assert.equal(game.$('setup-error').textContent, '');
     for (let round = 0; round < 8; round++) { chooseAll(game); runRound(game); if (round < 7) game.click('result-next'); }
-    const ties = new Set(day1.session.tiebreaks.map(t => t.id));
-    const races = [...day1.raceReplays, ...current(game).raceReplays].slice(0, 18); // no room: no gift, 18 kì ngộ can come
-    const seen = new Set();
-    for (const r of races) {
-      // only a tiebreak (mild ones only) may have to repeat early, and that starts the next cycle
-      if (seen.has(r.lineup.rule)) { assert.ok(ties.has(r.id), races.map(x => x.lineup.rule).join(',')); break; }
-      seen.add(r.lineup.rule);
-    }
-    assert.ok(!seen.has('gift'));
+    const day2 = current(game);
+    checkCycles(game, [
+      { races: day1.raceReplays, last: lastRoundId(day1), ties: new Set(day1.session.tiebreaks.map(t => t.id)) },
+      { races: day2.raceReplays, last: lastRoundId(day2) }
+    ]);
+    assert.ok(![...day1.raceReplays, ...day2.raceReplays].some(r => r.lineup.rule === 'gift'), 'no room: no gift');
     noErrors(game);
   } finally { await game.close(); }
 });

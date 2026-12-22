@@ -381,7 +381,7 @@ Cảnh map vẽ ở lớp dưới vịt (cầu đá ở lớp trên, vịt bơi 
 
 Từ `chaos-v12`, luật của vòng là **kì ngộ** (xem phần `chaos-v12` và `chaos-v13`); ngày đang dở mà còn luật cũ thì bốc một kì ngộ thay vào. Bảng dưới là luật của các trận trước đó.
 
-Mỗi vòng đua (kể cả đua phụ) bốc ngẫu nhiên một luật, luôn khác luật của vòng vừa đua. Từ `chaos-v15` luật được giữ bí mật lúc chọn vịt và chỉ lộ khi vị thần công bố ở đầu trận. Map cũng đổi theo từng trận. Luật đi kèm đội hình của từng trận nên phần xem lại dựng lại đúng trận. Ngày tạo trước khi có tính năng này giữ nguyên, không có luật. Luật **Skill kép** đã bỏ vì dễ rối: ngày lỡ bốc trúng thì bỏ luật, các trận đã đua vẫn xem lại đúng như cũ.
+Mỗi vòng đua (kể cả đua phụ) bốc ngẫu nhiên một luật, luôn khác luật của vòng vừa đua. Năm kì ngộ đổi điểm (🎁 Quà bất ngờ, 🏺 Hũ nhân bí ẩn, ⭐ Nhân đôi điểm, 🔴 Số đỏ, 🦹 Lý Thông) ra ở khoảng 40% số vòng thường (trước đây khoảng 19%). Năm luật này xoay vòng riêng với nhau, các luật còn lại xoay vòng riêng: trong mỗi nhóm, một luật chỉ quay lại khi các luật khác cùng nhóm đã ra hết. Mỗi ngày có tối đa 3 vòng thường ra kì ngộ nhẹ; đủ 3 vòng rồi thì các vòng thường còn lại chỉ ra kì ngộ lớn (vòng đua phụ không tính). Từ `chaos-v15` luật được giữ bí mật lúc chọn vịt và chỉ lộ khi vị thần công bố ở đầu trận. Map cũng đổi theo từng trận. Luật đi kèm đội hình của từng trận nên phần xem lại dựng lại đúng trận. Ngày tạo trước khi có tính năng này giữ nguyên, không có luật. Luật **Skill kép** đã bỏ vì dễ rối: ngày lỡ bốc trúng thì bỏ luật, các trận đã đua vẫn xem lại đúng như cũ.
 
 | Luật | Tác dụng |
 | --- | --- |
