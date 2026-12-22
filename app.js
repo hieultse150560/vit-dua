@@ -1,14 +1,14 @@
 (() => {
   'use strict';
-  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV20, C3v19=DuckChaosEngineV19, C3v18=DuckChaosEngineV18, C3v17=DuckChaosEngineV17, C3v16=DuckChaosEngineV16, C3v15=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
+  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV21, C3v20=DuckChaosEngineV20, C3v19=DuckChaosEngineV19, C3v18=DuckChaosEngineV18, C3v17=DuckChaosEngineV17, C3v16=DuckChaosEngineV16, C3v15=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
   // Saved races replay with the engine version they were started on. New races run chaos-v4 (C3: it keeps every chaos-v3 skill).
-  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3v15.version]:C3v15,[C3v16.version]:C3v16,[C3v17.version]:C3v17,[C3v18.version]:C3v18,[C3v19.version]:C3v19,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
+  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3v15.version]:C3v15,[C3v16.version]:C3v16,[C3v17.version]:C3v17,[C3v18.version]:C3v18,[C3v19.version]:C3v19,[C3v20.version]:C3v20,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
   // Every page of a room must run the same code. BUILD matches the ?v= on index.html's scripts and styles (a test keeps
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261222-06',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261222-07',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -184,7 +184,7 @@
   // Luck works for the whole trailing half, but only the player(s) dead last get the visible clover.
   const lastPlaceIds=()=>{if(!current||current.type!=='regular'||isLegacy()||!current.session.rounds.length)return new Set();const table=T.standings(current.session),worst=Math.max(...table.map(r=>r.rank));return new Set(table.filter(r=>r.rank===worst).map(r=>r.playerId));};
   const luckByDuck=()=>{const levels=luckOf(),out=participants().map(()=>0);for(const [id,duck] of Object.entries(current.picks))out[duck]=levels[id]||0;return out;};
-  const skillOf=id=>C3.skills.find(s=>s.id===id)||C3v9.skills.find(s=>s.id===id), traitOf=id=>C3.traits.find(t=>t.id===id);
+  const skillOf=id=>C3.skills.find(s=>s.id===id)||C3v9.skills.find(s=>s.id===id), traitOf=id=>C3.traits.find(t=>t.id===id)||C3v20.traits.find(t=>t.id===id);
   // Skill table: built from the engine's own lists, so it can never drift from the game.
   const TIER_NOTE={S:'Đảo cục diện',A:'Đòn mạnh',B:'Ổn định',C:'Nhẹ, hên xui'};
   const tierBadge=t=>{const b=node('span',`tier tier-${t}`,t);b.title=`Hạng ${t}: ${TIER_NOTE[t]}`;return b;};
@@ -193,7 +193,7 @@
     const f=document.createDocumentFragment();
     f.append(node('p','muted','Hạng cho biết hiệu ứng mạnh cỡ nào với chủ vịt. Hạng S chỉ thắng nhỉnh hơn hạng C khoảng 15–20%, nên vịt hạng nào cũng có cửa.'));
     for(const t of ['S','A','B','C']){const list=C3.skills.filter(s=>s.tier===t),h=node('h3');h.append(tierBadge(t),` Hạng ${t} · ${TIER_NOTE[t]} · ${list.length} skill`);f.append(h,ruleList(list));}
-    f.append(node('h3','',`${C3.traits.length} đặc tính · Mỗi vịt một cái, tác dụng cả trận`),ruleList(C3.traits));
+    f.append(node('h3','',C3.tuning?.passive?`${C3.traits.length} nội tại · Mỗi vịt một cái, nổ tối đa 1 lần mỗi trận`:`${C3.traits.length} đặc tính · Mỗi vịt một cái, tác dụng cả trận`),ruleList(C3.traits));
     f.append(node('h3','',`Bản đồ · Mỗi trận bốc một trong ${C3.maps.length} map`),ruleList(C3.maps));
     f.append(node('h3','','Kì ngộ · Mỗi vòng một vị thần ban một luật mới (luật lớn ⚡ hiếm hơn, không ra ở lượt phụ)'),ruleList(liveKiNgo.map(r=>({...r,name:`${r.name} · ${mascotOf(r.id).name}${r.big?' ⚡':''}`}))));
     $('skills-content').replaceChildren(f);open('skills-dialog');
@@ -281,7 +281,7 @@
       const b=node('button',`duck-card${owner?' claimed':''}${viewer&&owner?.id===meId?' mine':''}`);b.dataset.duckId=String(id);b.disabled=!picking||!!owner||!selected||(viewer&&selected!==meId);b.setAttribute('aria-label',`${A.name(id)} số ${id+1}${owner?` — ${owner.name} đã chọn`:' — còn trống'}`);b.setAttribute('aria-pressed',String(!!owner));
       const art=node('span');art.innerHTML=A.svg(id);b.append(node('span','duck-number',`#${String(id+1).padStart(2,'0')}`),art,node('strong','',A.name(id)),node('small','',owner?`${owner.name} ✓`:'Chọn vịt này'));
       const sk=!isLegacy()&&current.lineup&&skillOf(current.lineup.skills[id]),tr=sk&&traitOf(current.lineup.traits[id]);
-      if(sk){const tag=node('small','skill-tag',`${sk.icon} ${sk.name} `);tag.append(tierBadge(sk.tier));b.append(tag,node('small','skill-detail',sk.description),node('small','talent-tag',`${tr.icon} ${tr.name}`),node('small','talent-detail',tr.description));b.setAttribute('aria-label',`${b.getAttribute('aria-label')} · Skill ${sk.name} hạng ${sk.tier}: ${sk.description} · Đặc tính ${tr.name}: ${tr.description}`);}
+      if(sk){const tag=node('small','skill-tag',`${sk.icon} ${sk.name} `);tag.append(tierBadge(sk.tier));b.append(tag,node('small','skill-detail',sk.description));if(tr)b.append(node('small','talent-tag',`${tr.icon} ${tr.name}`),node('small','talent-detail',tr.description));b.setAttribute('aria-label',`${b.getAttribute('aria-label')} · Skill ${sk.name} hạng ${sk.tier}: ${sk.description}${tr?` · ${C3.tuning?.passive&&C3.traits.includes(tr)?'Nội tại':'Đặc tính'} ${tr.name}: ${tr.description}`:''}`);}
       b.onclick=()=>pick(id);return b;
     }));
     $('random-picks').disabled=!picking||chosen===players.length;
@@ -335,7 +335,7 @@
   }
   function makeTrack(){
     photoActive=false;document.querySelector('.race-water').classList.remove('photo-finish');document.querySelector('.race-water').classList.toggle('windy',race.rule?.id==='wind');document.querySelector('.race-water').classList.remove('cuoi-fog','water-rising','mountain-rising');cuoiSlot=-1;camX=0;showCamera();ogreEl=race.ogreAt?node('span','ogre','👹'):null;if(ogreEl)ogreEl.title='Chằn tinh';endSlowmo();planSlowmo();glides={};gains=[];hitStop=0;cancelSfx();
-    bombHolder=-1;bombTickAt=0;bombEnds=(race.events||[]).filter(e=>e.outcome==='armed'&&e.fuse).map(e=>e.time+e.fuse);const players=participants();nodes=[];eventCursor=0;hideBanner();photoFinish=closeFinish(race);if($('commentary'))$('commentary').hidden=true;runeMarkerKey='';finaleKey='';skillNodes=[];obstacleNodes.clear();Object.assign(narration,{until:0,rank:0,pending:null});racerViews=[];currentSample=[];lastTimerText='';lastSprintState=false;
+    bombHolder=-1;bombTickAt=0;bombEnds=(race.events||[]).filter(e=>e.outcome==='armed'&&e.fuse).map(e=>e.time+e.fuse);const players=participants();nodes=[];eventCursor=0;passiveQueue=[];passiveBadges=[];hideBanner();photoFinish=closeFinish(race);if($('commentary'))$('commentary').hidden=true;runeMarkerKey='';finaleKey='';skillNodes=[];obstacleNodes.clear();Object.assign(narration,{until:0,rank:0,pending:null});racerViews=[];currentSample=[];lastTimerText='';lastSprintState=false;
     owners=race.racers.map(r=>players.find(p=>current.picks[p.id]===r.id)?.name||A.name(r.id));
     runeSpawns=(race.events||[]).filter(e=>e.type==='rune-spawn');
     $('lanes').replaceChildren(...race.racers.map(r=>{
@@ -346,7 +346,9 @@
       const ownerId=players.find(p=>current.picks[p.id]===r.id)?.id;if(ownerId&&starsOf().includes(ownerId)){racer.classList.add('has-star');racer.append(node('span','racer-star','⭐'));racer.title=`⭐ ${racer.title}`;}
       racer.title=`${A.name(r.id)} — ${owners[r.id]}`;
       if(r.skill){const badge=node('span','racer-skill',r.skill.icon);badge.title=`${r.skill.name}: ${r.skill.description}`;racer.append(badge,stateBadge);racer.title+=`${r.talent?` · ${r.talent.name}`:''} · ${r.skill.name}${r.trait?` · ${r.trait.icon} ${r.trait.name}`:''}`;}
-      if(r.trait){const t=node('span','racer-trait',r.trait.icon);t.title=`${r.trait.name}: ${r.trait.description}`;racer.append(t);}
+      // chaos-v21: a passive badge, ringed while armed, greyed once spent (no-skill rounds: the skill passives start spent).
+      if(r.trait&&passiveRace()){const dead=race.rule?.id==='noskill'&&NEEDS_SKILL.has(r.trait.id),t=node('span',`racer-passive ${dead?'used':'armed'}`,r.trait.icon);t.title=`${r.trait.name}: ${r.trait.description}`;passiveBadges[r.id]=t;racer.append(t);}
+      else if(r.trait){const t=node('span','racer-trait',r.trait.icon);t.title=`${r.trait.name}: ${r.trait.description}`;racer.append(t);}
       // chaos-v18: Ông Tơ's red thread (one colour per group), Sơn Tinh – Thủy Tinh's side.
       if(race.groups){const g=race.groups.findIndex(x=>x.includes(r.id)),t=node('span','racer-tie','🧶');racer.style.setProperty('--tie',TIE_COLORS[g%TIE_COLORS.length]);t.title=`Se duyên với ${race.groups[g].filter(d=>d!==r.id).map(d=>owners[d]).join(', ')}`;racer.classList.add('tied');racer.append(t);}
       if(race.water){const thuy=race.water.includes(r.id),t=node('span','racer-side',thuy?'🌊':'⛰️'),side=thuy?'side-thuy':'side-son';t.title=thuy?'Phe Thủy Tinh':'Phe Sơn Tinh';racer.classList.add(side);lane.classList.add(side);racer.querySelector('.racer-label').textContent=`${thuy?'🌊':'⛰️'} ${owners[r.id]}`;racer.append(t);} // the side on the name tag and lane all race (user: 'k biết phe nào')
@@ -379,10 +381,10 @@
   // Twist banner: newest twist in big type; simultaneous twists are counted.
   // Colours: red harms, green self-buffs, purple tricks (swaps, traps, lullabies), blue guards.
   const TWIST_TONE={blocked:'guard',reflected:'guard',immune:'guard',swapped:'swap',dropped:'swap',asleep:'swap',fly:'boost',boost:'boost',jackpot:'boost',mistake:'boost',pull:'boost',ghost:'boost',roll:'boost',giant:'boost',eat:'boost',awake:'boost',ride:'boost',teleport:'swap',startled:'swap',none:'swap',won:'boost',shield:'guard',points:'boost'}, TONE_HZ={harm:220,boost:880,swap:660,guard:520};
-  function twistTone(event){return TWIST_TONE[event.outcome]||(event.outcome==='fallback'&&event.skill!=='mirror'?'boost':'harm');}
+  function twistTone(event){if(event.type==='passive')return event.outcome==='drop'?'harm':event.outcome==='none'?'swap':event.passive==='carapace'||event.passive==='payback'?'guard':'boost';return TWIST_TONE[event.outcome]||(event.outcome==='fallback'&&event.skill!=='mirror'?'boost':'harm');}
   // chaos-v3 skill tier (S/A/B/C) of an event; a copycat plays at the tier of what it copied. Older races have none.
   const tierOf=e=>e.type==='skill'&&race?.racers[0]?.skill?.tier?skillOf(e.copied||e.skill)?.tier||null:null;
-  function showBanner(list){
+  function showBanner(list,quiet){
     const event=list.at(-1),kind=twistTone(event),banner=$('twist-banner'),icon=event.icon||'✦',full=eventText(event);
     // Mirror/buoy reactions ride on the attack that triggered them, so only scheduled twists count.
     const phases=list.filter(e=>e.scheduled).length;
@@ -398,7 +400,7 @@
     const ids=list.flatMap(e=>[e.actorId,e.targetId,...(e.affectedIds||[])]).filter(Number.isInteger),high=ids.length&&ids.reduce((a,b)=>a+b,0)/ids.length<(nodes.length-1)/2;
     const intro=!!star&&sIntro(star);
     banner.replaceChildren(node('span','twist-icon',icon),letters);banner.className=`twist-banner ${event.finale?'finale':gold?'gold':kind}${high?' low':''}${intro?' after-intro':''}`;void banner.offsetWidth;banner.hidden=false;bannerUntil=event.time+1.2;
-    startSlowmo(list,kind,tier);
+    if(!quiet)startSlowmo(list,kind,tier); // chaos-v21: a passive banner (quiet) only shows
     if(!playSfx(list,[...(intro?[['drop',event.time]]:[]),...(gold?[['sparkle',event.time+.3*SLOWMO_WINDOW]]:[])]))tone(TONE_HZ[kind],.12);
     const talk=list.findLast(e=>e.type==='skill')||event;narrate(list.every(e=>e.type==='gift')?giftTalk(list):window.DuckCommentary?.line(talk,id=>owners[id]||A.name(id)),talk.type==='skill'?3:2);
   }
@@ -549,11 +551,31 @@
     const t=Math.max(0,(elapsed-g.start)/(g.end-g.start));return g.from+(r.progress-g.from)*(1-(1-t)**3);
   }
   function hideBanner(){bannerUntil=0;const banner=$('twist-banner');if(banner)banner.hidden=true;}
+  // chaos-v21 passives: the badge greys, a tag pops over the duck at once; the banner waits its turn (passiveQueue) so it
+  // never cuts a skill banner. 🐚's block already reads on the skill's own banner; a passive that did nothing only logs.
+  const NEEDS_SKILL=new Set(['carapace','payback','recharge']),passiveRace=()=>!!engineFor(race?.version)?.tuning?.passive;let passiveQueue=[],passiveBadges=[];
+  // A badge is spent once its passive fired in the race on screen, once the window closed, or from the start when it never
+  // can (no skill this round for 🐚/🪃/🔋; 🎯 in a race without a room, where no key reaches the river). Every frame, so a
+  // race swapped for one with a late cast re-greys. The pop tag goes after its 1.4 s even when animations are off.
+  function syncPassiveBadges(elapsed){
+    const P=passiveBadges.length&&engineFor(race?.version)?.tuning?.passive;if(!P)return;
+    const late=elapsed>race.duration*P.to,fired=new Set(),a=current.active;
+    for(const e of race.events){if(e.time>elapsed+1e-8)break;if(e.type==='passive')fired.add(e.actorId);}
+    passiveBadges.forEach((b,id)=>{const t=race.racers[id]?.trait?.id,spent=late||fired.has(id)||race.rule?.id==='noskill'&&NEEDS_SKILL.has(t)||t==='dodger'&&!!a&&!a.lineup?.dodges;if(b.classList.contains('used')!==spent){b.classList.toggle('used',spent);b.classList.toggle('armed',!spent);}});
+  }
+  function passiveFired(event,live){
+    if(!live||event.outcome==='none')return;
+    const racer=nodes[event.actorId];if(racer){racer.querySelector('.passive-pop')?.remove();const tag=event.label.includes(', ')?event.label.split(', ').at(-1):event.label;const pop=node('span','passive-pop',`${event.icon} ${tag}`);racer.append(pop);setTimeout(()=>pop.remove(),1400);}
+    if(event.passive!=='carapace')passiveQueue.push(event);
+  }
   function drawEvents(elapsed){
     if(!race.events)return;
+    syncPassiveBadges(elapsed);
     let changed=false;const fresh=[];
-    while(eventCursor<race.events.length&&race.events[eventCursor].time<=elapsed+1e-8){const event=race.events[eventCursor];if(LANE_FX[event.type]){if(phase==='running'&&elapsed-event.time<.3)LANE_FX[event.type](event,elapsed);eventCursor++;continue;}$('event-history').append(eventItem(event));if(phase==='running'&&elapsed-event.time<.3){const pre=race.sample(Math.max(0,event.time-.051));startGlides(event,pre);scheduleGain(event);if(event.type!=='sides')visuals?.event(event,currentSample,elapsed,pre);if(event.type==='skill'||event.type==='hazard'||event.type==='duel'||event.type==='toad'||event.type==='sides'||event.type==='ogre'||event.type==='tuthuc'||event.type==='gift'&&event.outcome!=='points')fresh.push(event);if(event.type==='duel')duelFx(event,elapsed);}eventCursor++;changed=true;}
-    if(fresh.length)showBanner(fresh);else if(bannerUntil&&elapsed>=bannerUntil)hideBanner();
+    while(eventCursor<race.events.length&&race.events[eventCursor].time<=elapsed+1e-8){const event=race.events[eventCursor];if(LANE_FX[event.type]){if(phase==='running'&&elapsed-event.time<.3)LANE_FX[event.type](event,elapsed);eventCursor++;continue;}$('event-history').append(eventItem(event));if(event.type==='passive')passiveFired(event,phase==='running'&&elapsed-event.time<.3);if(phase==='running'&&elapsed-event.time<.3){const pre=race.sample(Math.max(0,event.time-.051));startGlides(event,pre);scheduleGain(event);if(event.type!=='sides')visuals?.event(event,currentSample,elapsed,pre);if(event.type==='skill'||event.type==='hazard'||event.type==='duel'||event.type==='toad'||event.type==='sides'||event.type==='ogre'||event.type==='tuthuc'||event.type==='gift'&&event.outcome!=='points')fresh.push(event);if(event.type==='duel')duelFx(event,elapsed);}eventCursor++;changed=true;}
+    if(fresh.length)showBanner(fresh);
+    else if(passiveQueue.length&&elapsed>=bannerUntil){showBanner([passiveQueue.shift()],true);bannerUntil=Math.max(bannerUntil,elapsed+1.2);}
+    else if(bannerUntil&&elapsed>=bannerUntil)hideBanner();
     if(changed){const recent=race.events.slice(0,eventCursor).filter(e=>!LANE_FX[e.type]).slice(-3);$('event-feed').replaceChildren(...recent.map(e=>node('p','live-event',eventText(e))));}
     const visible=runeSpawns.filter(e=>e.time<=elapsed&&elapsed<e.pickupTime),key=visible.map(e=>e.id).join('|');
     if(key!==runeMarkerKey){runeMarkerKey=key;document.querySelectorAll('.rune-marker').forEach(e=>e.remove());for(const rune of visible){const runway=nodes[rune.actorId]?.parentElement;if(!runway)continue;const marker=node('span','rune-marker',rune.icon);marker.title=rune.label;marker.style.left=`${Math.max(0,Math.min(1,rune.progress))*100}%`;marker.style.translate=`0 ${bendAt(rune.progress).toFixed(1)}px`;runway.append(marker);}}
@@ -1396,6 +1418,7 @@
   // ran ahead) just catches up: positions jump, nothing already shown is replayed.
   function swapRace(next){
     race=next;eventCursor=race.events.filter(e=>e.time<=current.active.elapsed+1e-8).length;
+    passiveQueue=passiveQueue.filter(q=>race.events.some(e=>e.type==='passive'&&e.actorId===q.actorId&&e.passive===q.passive&&e.time===q.time));
     photoFinish=closeFinish(race);runeSpawns=race.events.filter(e=>e.type==='rune-spawn');runeMarkerKey='';bombEnds=race.events.filter(e=>e.outcome==='armed'&&e.fuse).map(e=>e.time+e.fuse);
   }
   // The host's race always gets through: if this page's own keys on their way make it one the page cannot run, the

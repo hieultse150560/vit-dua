@@ -173,6 +173,7 @@
     if (event.type === 'obstacle') return laneLine(event, a);
     if (event.type === 'quiz') return quizLine(event, a);
     // chaos-v16: a gift box from Bà Chúa Kho opens on the river (🔀 swaps with the duck next to it).
+    if (event.type === 'passive') return `${a}: ${event.label.toLocaleLowerCase('vi-VN')}`; // chaos-v21 nội tại
     if (event.type === 'gift') return event.box === 'swap' ? `${a} mở quà đổi chỗ với ${nameOf(event.targetId)}!` : `${a} ${event.label.toLocaleLowerCase('vi-VN')}`;
     // chaos-v9: a riddle settled ({a} answered it, {b} threw it), a toll paid ({a} owns the gate, {b} paid); chaos-v12: a duel ({a} won or played first, {b} the other).
     // chaos-v18: Sơn Tinh – Thủy Tinh's windows open for a side, not a duck.
