@@ -1,14 +1,14 @@
 (() => {
   'use strict';
-  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV21, C3v20=DuckChaosEngineV20, C3v19=DuckChaosEngineV19, C3v18=DuckChaosEngineV18, C3v17=DuckChaosEngineV17, C3v16=DuckChaosEngineV16, C3v15=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
+  const $=id=>document.getElementById(id), T=DuckTournament, A=DuckArt, S=DuckSeasons, C=DuckChaosEngine, C2=DuckChaosEngineV2, C3=DuckChaosEngineV22, C3v21=DuckChaosEngineV21, C3v20=DuckChaosEngineV20, C3v19=DuckChaosEngineV19, C3v18=DuckChaosEngineV18, C3v17=DuckChaosEngineV17, C3v16=DuckChaosEngineV16, C3v15=DuckChaosEngineV15, C3v14=DuckChaosEngineV14, C3v13=DuckChaosEngineV13, C3v12=DuckChaosEngineV12, C3v11=DuckChaosEngineV11, C3v10=DuckChaosEngineV10, C3old=DuckChaosEngineV3, C3v4=DuckChaosEngineV4, C3v5=DuckChaosEngineV5, C3v6=DuckChaosEngineV6, C3v7=DuckChaosEngineV7, C3v8=DuckChaosEngineV8, C3v9=DuckChaosEngineV9, SOUND_KEY='vit-dua-sound';
   // Saved races replay with the engine version they were started on. New races run chaos-v4 (C3: it keeps every chaos-v3 skill).
-  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3v15.version]:C3v15,[C3v16.version]:C3v16,[C3v17.version]:C3v17,[C3v18.version]:C3v18,[C3v19.version]:C3v19,[C3v20.version]:C3v20,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
+  const ENGINES={[C.version]:C,[C2.version]:C2,[C3old.version]:C3old,[C3v4.version]:C3v4,[C3v5.version]:C3v5,[C3v6.version]:C3v6,[C3v7.version]:C3v7,[C3v8.version]:C3v8,[C3v9.version]:C3v9,[C3v10.version]:C3v10,[C3v11.version]:C3v11,[C3v12.version]:C3v12,[C3v13.version]:C3v13,[C3v14.version]:C3v14,[C3v15.version]:C3v15,[C3v16.version]:C3v16,[C3v17.version]:C3v17,[C3v18.version]:C3v18,[C3v19.version]:C3v19,[C3v20.version]:C3v20,[C3v21.version]:C3v21,[C3.version]:C3}, engineFor=version=>Object.hasOwn(ENGINES,version)?ENGINES[version]:null;
   // Every page of a room must run the same code. BUILD matches the ?v= on index.html's scripts and styles (a test keeps
   // them equal), so a fresh index.html skips every cached file. The host's build rides in each snapshot: a player page on
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261222-08',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261222-09',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -521,6 +521,7 @@
   // (a jump right after its glide, a surge such as wind, dolphin or rocket when it has run).
   let gains=[];
   function scheduleGain(event){
+    if(event.type==='passive')return; // chaos-v22: its own pop already says how far it went
     const id=event.actorId,moved=event.after?.[id]>event.before?.[id]+1e-9,surge=event.outcome==='boost';
     if(!Number.isInteger(id)||!event.ranksBefore||!(moved||surge))return;
     const at=Math.min(race.duration,event.time+(surge?1.2:.3)),gain=event.ranksBefore[id]-race.sample(at)[id].currentRank;
@@ -553,7 +554,7 @@
   function hideBanner(){bannerUntil=0;const banner=$('twist-banner');if(banner)banner.hidden=true;}
   // chaos-v21 passives: the badge greys, a tag pops over the duck at once; the banner waits its turn (passiveQueue) so it
   // never cuts a skill banner. 🐚's block already reads on the skill's own banner; a passive that did nothing only logs.
-  const NEEDS_SKILL=new Set(['carapace','payback','recharge']),passiveRace=()=>!!engineFor(race?.version)?.tuning?.passive;let passiveQueue=[],passiveBadges=[];
+  const NEEDS_SKILL=new Set(['carapace','payback','recharge']),passiveRace=()=>!!engineFor(race?.version)?.tuning?.passive;let passiveQueue=[],passiveBadges=[];const PASSIVE_NEWS=3;
   // A badge is spent once its passive fired in the race on screen, once the window closed, or from the start when it never
   // can (no skill this round for 🐚/🪃/🔋; 🎯 in a race without a room, where no key reaches the river). Every frame, so a
   // race swapped for one with a late cast re-greys. The pop tag goes after its 1.4 s even when animations are off.
@@ -566,14 +567,16 @@
   function passiveFired(event,live){
     if(!live||event.outcome==='none')return;
     const racer=nodes[event.actorId];if(racer){racer.querySelector('.passive-pop')?.remove();const tag=event.label.includes(', ')?event.label.split(', ').at(-1):event.label;const pop=node('span','passive-pop',`${event.icon} ${tag}`);racer.append(pop);setTimeout(()=>pop.remove(),1400);}
-    if(event.passive!=='carapace')passiveQueue.push(event);
+    if(event.passive!=='carapace')passiveQueue.push(event); // 🐚's block reads on the skill's own banner
   }
   function drawEvents(elapsed){
     if(!race.events)return;
     syncPassiveBadges(elapsed);
     let changed=false;const fresh=[];
     while(eventCursor<race.events.length&&race.events[eventCursor].time<=elapsed+1e-8){const event=race.events[eventCursor];if(LANE_FX[event.type]){if(phase==='running'&&elapsed-event.time<.3)LANE_FX[event.type](event,elapsed);eventCursor++;continue;}$('event-history').append(eventItem(event));if(event.type==='passive')passiveFired(event,phase==='running'&&elapsed-event.time<.3);if(phase==='running'&&elapsed-event.time<.3){const pre=race.sample(Math.max(0,event.time-.051));startGlides(event,pre);scheduleGain(event);if(event.type!=='sides')visuals?.event(event,currentSample,elapsed,pre);if(event.type==='skill'||event.type==='hazard'||event.type==='duel'||event.type==='toad'||event.type==='sides'||event.type==='ogre'||event.type==='tuthuc'||event.type==='gift'&&event.outcome!=='points')fresh.push(event);if(event.type==='duel')duelFx(event,elapsed);}eventCursor++;changed=true;}
-    if(fresh.length)showBanner(fresh);
+    if(passiveQueue.length)passiveQueue=passiveQueue.filter(q=>elapsed-q.time<=PASSIVE_NEWS); // chaos-v22: older than that, the pop and the feed have told it
+    if(fresh.length){showBanner(fresh);const shown=fresh.at(-1); // chaos-v22: a 🍀 gust this banner already tells (a hazard, a bomb, a cloud) gets no second one
+      if(shown.guard==='charm')passiveQueue=passiveQueue.filter(q=>!(q.passive==='charm'&&q.time===shown.time&&(q.actorId===shown.actorId||q.actorId===shown.targetId)));}
     else if(passiveQueue.length&&elapsed>=bannerUntil){showBanner([passiveQueue.shift()],true);bannerUntil=Math.max(bannerUntil,elapsed+1.2);}
     else if(bannerUntil&&elapsed>=bannerUntil)hideBanner();
     if(changed){const recent=race.events.slice(0,eventCursor).filter(e=>!LANE_FX[e.type]).slice(-3);$('event-feed').replaceChildren(...recent.map(e=>node('p','live-event',eventText(e))));}

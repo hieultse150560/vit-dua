@@ -1024,7 +1024,14 @@
 
     // chaos-v21 passives. "Passes n" lands just ahead of the duck n places up (a small hop when leading); "drops n" lands
     // just behind the duck n places down (nothing when last). A duck away in the fairy realm cannot move: outcome none.
-    const canFire = racer => !!P && !racer.passiveUsed && now >= duration * P.from - 1e-9 && now <= duration * P.to + 1e-9;
+    const canFire = racer => !!P && !racer.passiveUsed && now >= duration * P.from - 1e-9 && now <= duration * P.to + 1e-9 && !(rules.passiveFix && now < racer.awayUntil);
+    // chaos-v22: 🐚/🍀 stay whole for a soft hit (one that only stuns or slows) while their duck is immune to it anyway
+    // (stunned or slowed already, just up, or on coffee). A hit that moves the duck is still blocked.
+    const hurtable = racer => !rules.passiveFix || !(now < racer.impairUntil || now < racer.immuneUntil || now < racer.awakeUntil);
+    // chaos-v22: the label says what happened (a leader's hop, how many it really passed, a duck that stayed put, a payback that missed).
+    const told = (label, outcome, passed) => !rules.passiveFix ? label : outcome === 'hop' ? label.replace(/VƯỢT \d+!$/, 'BỎ XA!')
+      : outcome === 'pass' && passed > 0 ? label.replace(/VƯỢT \d+!$/, `VƯỢT ${passed}!`)
+      : outcome === 'none' ? label.replace(/(VƯỢT|TỤT) \d+!$/, 'ĐỨNG YÊN!') : outcome === 'immune' ? 'TRẢ MIẾNG HỤT!' : label;
     function passBy(racer, n) {
       if (now < racer.awayUntil) return 'none';
       const rank = ranksNow()[racer.id];
@@ -1041,21 +1048,23 @@
     }
     // 🍀: the first bad thing becomes a gust that passes charmPass ducks; returns the passive event (not yet emitted).
     function charmGust(racer) {
-      const ranks = ranksNow(), before = snapshot([racer]), outcome = passBy(racer, P.charmPass);
+      const ranks = ranksNow(), before = snapshot([racer]), outcome = passBy(racer, P.charmPass), passed = ranks[racer.id] - ranksNow()[racer.id];
       racer.passiveUsed = true;
-      return { type: 'passive', passive: 'charm', actorId: racer.id, icon: racer.trait.icon, label: `CỎ BỐN LÁ: HÓA GIÓ, VƯỢT ${P.charmPass}!`, outcome,
+      return { type: 'passive', passive: 'charm', actorId: racer.id, icon: racer.trait.icon, label: told(`CỎ BỐN LÁ: HÓA GIÓ, VƯỢT ${P.charmPass}!`, outcome, passed), outcome,
         ranksBefore: ranks, before, after: snapshot([racer]) };
     }
     function emitPassive(racer, outcome, label, ranksBefore, before, extra = {}) {
       racer.passiveUsed = true;
-      return emit({ type: 'passive', passive: racer.trait.id, actorId: racer.id, icon: racer.trait.icon, label, outcome, ranksBefore, before, after: snapshot([racer]), ...extra });
+      return emit({ type: 'passive', passive: racer.trait.id, actorId: racer.id, icon: racer.trait.icon, label: told(label, outcome, ranksBefore[racer.id] - ranksNow()[racer.id]), outcome, ranksBefore, before, after: snapshot([racer]), ...extra });
     }
     // The passives that watch the clock or the pack, once per tick after everything else: fixed times in duck order,
     // 🐢 last for turtleLast s straight, 🌬️ on one duck's tail for slingTime s (both counted only inside the window).
     function tickPassives() {
-      const open = now >= duration * P.from - 1e-9 && now <= duration * P.to + 1e-9;
+      const open = now >= duration * P.from - 1e-9 && now <= duration * P.to + 1e-9, lost = r => rules.passiveFix && now < r.awayUntil;
+      let last = null; // the last duck, sorted once per tick until a passive moves someone
       for (const racer of racers) {
         if (racer.passiveUsed) continue;
+        if (lost(racer)) { racer.lastSince = null; racer.tail = null; continue; }
         const id = racer.trait?.id;
         if (id === 'burst' || id === 'nap' || id === 'coin') {
           if (now < duration * (id === 'burst' ? P.burstAt : id === 'nap' ? P.napAt : P.coinAt) - 1e-9 || !canFire(racer)) continue;
@@ -1065,22 +1074,25 @@
             emitPassive(racer, outcome, heads ? `TUNG XU: NGỬA, VƯỢT ${P.coinHeads}!` : `TUNG XU: SẤP, TỤT ${P.coinTails}!`, ranks, before, { heads });
           } else if (id === 'burst') emitPassive(racer, passBy(racer, P.burstPass), `BỨT PHÁ, VƯỢT ${P.burstPass}!`, ranks, before);
           else emitPassive(racer, passBy(racer, P.napPass), `NGỦ DẬY, VƯỢT ${P.napPass}!`, ranks, before);
+          last = null;
         } else if (id === 'turtle') {
-          if (!open || ranked().at(-1) !== racer) { racer.lastSince = null; continue; }
+          if (!open || (last ??= ranked().filter(r => !lost(r)).at(-1)) !== racer) { racer.lastSince = null; continue; }
           racer.lastSince ??= now;
           if (now - racer.lastSince < P.turtleLast - 1e-9) continue;
           const ranks = ranksNow(), before = snapshot([racer]);
           emitPassive(racer, passBy(racer, P.turtlePass), `RÙA THẦN CÕNG, VƯỢT ${P.turtlePass}!`, ranks, before);
+          last = null;
         } else if (id === 'slingshot') {
           const gap = pct(P.slingGap);
           let ahead = null;
-          if (open) for (const o of racers) if (o !== racer && o.distance > racer.distance && o.distance - racer.distance <= gap && (!ahead || o.distance < ahead.distance)) ahead = o;
+          if (open) for (const o of racers) if (o !== racer && !lost(o) && o.distance > racer.distance && o.distance - racer.distance <= gap && (!ahead || o.distance < ahead.distance)) ahead = o;
           if (!ahead) { racer.tail = null; continue; }
           if (racer.tail?.id !== ahead.id) racer.tail = { id: ahead.id, since: now };
           if (now - racer.tail.since < P.slingTime - 1e-9) continue;
           const ranks = ranksNow(), before = snapshot([racer]), away = now < racer.awayUntil;
           if (!away) jump(racer, landAhead(ranks[ahead.id], P.lead));
           emitPassive(racer, away ? 'none' : 'pass', 'ĐU BÁM, VỌT QUA!', ranks, before, { targetId: ahead.id });
+          last = null;
         }
       }
     }
@@ -1124,7 +1136,9 @@
     // Only skill attacks from another duck can be reflected.
     // A guarded or ghosted duck sits out area effects (tornado, rewind, freeze, black hole).
     const shielded = r => !!r.guard || now < r.ghostUntil || now < r.awayUntil;
-    function defend(victim, attacker, reflectable) {
+    // single: the skill aims at this one duck (chaos-v22 🪃 answers only that). soft: it can only stun or slow (chaos-v22 🐚/🍀
+    // keep for it while the duck is immune anyway).
+    function defend(victim, attacker, reflectable, single = false, soft = false) {
       if (now < victim.ghostUntil || now < victim.awayUntil) return { outcome: 'blocked', guard: 'ghost' };
       // Traits (chaos-v3): a dodgy duck slips some skill attacks, a lucky one some river events.
       const trait = victim.trait?.id, T = tuning.trait;
@@ -1132,7 +1146,7 @@
       if (trait === 'lucky' && !attacker && traitRng.unit() < T.lucky) return { outcome: 'blocked', guard: 'lucky' };
       // The cap only binds on a "comeback" day (doubled luck), so rule-less races rebuild exactly as before.
       if (victim.luck && !attacker && traitRng.unit() < Math.min(R.luckScale ? tuning.luck.maxDodge : Infinity, tuning.luck.dodge * victim.luck)) return { outcome: 'blocked', guard: 'lucky' };
-      if (!attacker && victim.trait?.id === 'charm' && canFire(victim)) { reactions.push(charmGust(victim)); return { outcome: 'blocked', guard: 'charm' }; }
+      if (!attacker && victim.trait?.id === 'charm' && canFire(victim) && (!soft || hurtable(victim))) { reactions.push(charmGust(victim)); return { outcome: 'blocked', guard: 'charm' }; }
       if (victim.guard) {
         const guard = victim.guard;
         victim.guard = null;
@@ -1143,7 +1157,7 @@
         return { outcome: 'blocked', guard };
       }
       // chaos-v21 🐚: the first skill from another duck that would land is blocked, and the shell breaks.
-      if (attacker && attacker !== victim && victim.trait?.id === 'carapace' && canFire(victim)) {
+      if (attacker && attacker !== victim && victim.trait?.id === 'carapace' && canFire(victim) && (!soft || hurtable(victim))) {
         const ranks = ranksNow(), before = snapshot([victim]);
         victim.passiveUsed = true;
         reactions.push({ type: 'passive', passive: 'carapace', actorId: victim.id, icon: victim.trait.icon, targetId: attacker.id, outcome: 'blocked', label: 'VỎ CỨNG CHẶN ĐÒN!',
@@ -1156,12 +1170,12 @@
       }
       if (trait === 'grudge' && attacker && attacker !== victim && !grudges.includes(attacker)) grudges.push(attacker);
       // chaos-v21 🪃: a single-target skill (not one of the multi-target AIMS) that gets through stuns its caster back (once).
-      if (reflectable && trait === 'payback' && attacker && attacker !== victim && !AIMS_V4[attacker.skill?.id] && canFire(victim) && !paybacks.some(p => p.victim === victim)) paybacks.push({ attacker, victim });
+      if (reflectable && trait === 'payback' && attacker && attacker !== victim && (rules.passiveFix ? single : !AIMS_V4[attacker.skill?.id]) && canFire(victim) && !paybacks.some(p => p.victim === victim)) paybacks.push({ attacker, victim });
       return null;
     }
     // Shared shape of single-target attacks: defend, reflect harm to attacker, or land.
-    function strike(actor, target, land, reflectHarm) {
-      const defense = defend(target, actor, true);
+    function strike(actor, target, land, reflectHarm, soft = false) {
+      const defense = defend(target, actor, true, true, soft);
       if (!defense) return land();
       if (defense.outcome === 'blocked') return { outcome: 'blocked', guard: defense.guard, label: LABEL.blocked(defense.guard) };
       reflect(target, actor, reflectHarm());
@@ -1232,7 +1246,7 @@
         const stun = tuning.torpedo.stun;
         return { targetId: target.id, ...strike(actor, target,
           () => { const outcome = impair(target, 'capsized', stun); return { outcome, label: outcome === 'hit' ? LABEL.hit : LABEL.immune }; },
-          () => impair(actor, 'capsized', stun)) };
+          () => impair(actor, 'capsized', stun), true) };
       },
       wave(actor, ranks) {
         const V = tuning.wave, top = aimedFirst(actor, ranked().filter(r => r !== actor), AIMS.wave);
@@ -1257,7 +1271,7 @@
         const target = aim(actor) || atRank(rules.smartTargets && rank !== 1 ? weighted(reach, r => rank - r + (r === 1 ? 2 : 0), effectRng) : lo + effectRng.integer(hi - lo + 1));
         // The swap harms whichever of the two is ahead (an aimed swap may well reach back down the field).
         const harmed = ranks[target.id] < rank ? target : actor, before = snapshot([actor, target]);
-        const defense = aim(actor) && harmed === actor ? null : defend(harmed, actor, harmed !== actor); // aiming down the field: no guard of its own fights it
+        const defense = aim(actor) && harmed === actor ? null : defend(harmed, actor, harmed !== actor, true); // aiming down the field: no guard of its own fights it
         let result;
         if (defense?.outcome === 'blocked') result = { outcome: 'blocked', guard: defense.guard, label: LABEL.blocked(defense.guard) };
         else if (defense) { reflect(target, actor, impair(actor, 'capsized', tuning.mirror.reflectStun)); result = { outcome: 'reflected', label: LABEL.reflected }; }
@@ -1289,7 +1303,7 @@
           // chaos-v3 glare: blinds the top two rivals still able to be slowed, then springs ahead.
           const V = tuning.mirrorV3, top = topRivals(actor, V.glareTargets, 'slow'), outcomes = {};
           for (const target of top) {
-            const defense = defend(target, actor, true);
+            const defense = defend(target, actor, true, false, true);
             if (defense?.outcome === 'reflected') { reflect(target, actor, impair(actor, 'slow', V.glareTime, V.glareSlow)); outcomes[target.id] = 'reflected'; }
             else outcomes[target.id] = defense ? defense.outcome : impair(target, 'slow', V.glareTime, V.glareSlow);
           }
@@ -1298,7 +1312,7 @@
         const target = rules.smartTargets ? topRivals(actor, 1)[0] : atRank(rank === 1 ? 2 : rank - 1);
         const result = strike(actor, target,
           () => ({ outcome: 'fallback', effect: impair(target, 'slow', M.glareTime, M.glareSlow), label: 'GƯƠNG CHIẾU CHÓI!' }),
-          () => impair(actor, 'slow', M.glareTime, M.glareSlow));
+          () => impair(actor, 'slow', M.glareTime, M.glareSlow), true);
         return { targetId: target.id, effect: result.effect ?? result.outcome, ...result };
       },
       hook(actor, ranks) {
@@ -1360,7 +1374,7 @@
       lightning(actor) {
         const stun = tuning.lightning.stun, top = topRivals(actor, AIMS.lightning), outcomes = {};
         for (const target of top) {
-          const defense = defend(target, actor, true);
+          const defense = defend(target, actor, true, false, true);
           if (defense?.outcome === 'reflected') { reflect(target, actor, impair(actor, 'capsized', stun)); outcomes[target.id] = 'reflected'; }
           else outcomes[target.id] = defense ? defense.outcome : impair(target, 'capsized', stun);
         }
@@ -1375,7 +1389,7 @@
         let result;
         if (top === last) result = { outcome: 'none', label: 'LỘN ĐẦU ĐUÔI!' };
         else {
-          const defense = defend(top, actor, true);
+          const defense = defend(top, actor, true, true);
           if (defense?.outcome === 'blocked') result = { outcome: 'blocked', guard: defense.guard, label: LABEL.blocked(defense.guard) };
           else if (defense) { reflect(top, actor, impair(actor, 'capsized', tuning.mirror.reflectStun)); result = { outcome: 'reflected', label: LABEL.reflected }; }
           else {
@@ -1390,7 +1404,7 @@
       reverse(actor) {
         const R = tuning.reverse, top = topRivals(actor, AIMS.reverse, 'reversed'), outcomes = {};
         for (const target of top) {
-          const defense = defend(target, actor, true);
+          const defense = defend(target, actor, true, false, true);
           if (defense?.outcome === 'reflected') { reflect(target, actor, impair(actor, 'reversed', R.time, R.factor)); outcomes[target.id] = 'reflected'; }
           else outcomes[target.id] = defense ? defense.outcome : impair(target, 'reversed', R.time, R.factor);
         }
@@ -1423,7 +1437,7 @@
       bees(actor) {
         const B = tuning.bees, top = topRivals(actor, AIMS.bees, 'slow'), outcomes = {};
         for (const target of top) {
-          const defense = defend(target, actor, true);
+          const defense = defend(target, actor, true, false, true);
           if (defense?.outcome === 'reflected') { reflect(target, actor, impair(actor, 'slow', B.time, B.slow)); outcomes[target.id] = 'reflected'; }
           else outcomes[target.id] = defense ? defense.outcome : impair(target, 'slow', B.time, B.slow);
         }
@@ -1445,7 +1459,7 @@
         const pass = Math.min(G.pass, rank - 1), spooked = pass ? Array.from({ length: pass }, (_, i) => atRank(rank - 1 - i)) : [atRank(2)];
         jump(actor, pass ? landAhead(rank - pass, G.lead) : actor.distance + pct(G.leaderHop));
         const outcomes = {};
-        for (const r of spooked) { const defense = defend(r, actor, false); outcomes[r.id] = defense ? defense.outcome : impair(r, 'slow', G.spookTime, G.spookSlow); }
+        for (const r of spooked) { const defense = defend(r, actor, false, false, true); outcomes[r.id] = defense ? defense.outcome : impair(r, 'slow', G.spookTime, G.spookSlow); }
         actor.ghostUntil = tick(now + G.time) / HZ;
         return { affectedIds: spooked.map(r => r.id), outcomes, outcome: 'ghost', label: 'BÓNG MA LƯỚT XUYÊN QUA!', before, after: snapshot([actor]) };
       },
@@ -1453,7 +1467,7 @@
         const [target] = topRivals(actor, 1), time = tuning.balloon.time;
         return { targetId: target.id, ...strike(actor, target,
           () => { const outcome = impair(target, 'lifted', time); return { outcome, label: outcome === 'hit' ? 'BÓNG BAY NHẤC BỔNG!' : LABEL.immune }; },
-          () => impair(actor, 'lifted', time)) };
+          () => impair(actor, 'lifted', time), true) };
       },
       bomb(actor) {
         // Hot potato: the bomb sits on whoever leads (see the main loop) and blows up when the fuse runs out.
@@ -1491,7 +1505,7 @@
         const H = tuning.hex, [target] = topRivals(actor, 1, 'hex');
         return { targetId: target.id, ...strike(actor, target,
           () => { const outcome = impair(target, 'hex', H.time, H.slow); return { outcome, label: outcome === 'hit' ? 'BIẾN THÀNH ẾCH!' : LABEL.immune }; },
-          () => impair(actor, 'hex', H.time, H.slow)) };
+          () => impair(actor, 'hex', H.time, H.slow), true) };
       },
       giant(actor) {
         const G = tuning.giant;
@@ -1603,7 +1617,7 @@
           const outcome = impair(target, 'slow', A.time, A.factor);
           if (outcome === 'hit') surge(actor, pct(A.pull), A.pullTime);
           return { outcome, label: outcome === 'hit' ? 'MỎ NEO MÓC CHẶT, KÉO LÊ!' : LABEL.immune };
-        }, () => impair(actor, 'slow', A.time, A.factor));
+        }, () => impair(actor, 'slow', A.time, A.factor), true);
         return { targetId: target.id, ...result, before, after: snapshot([actor, target]) };
       },
       volcano(actor) {
@@ -1621,7 +1635,7 @@
         const F = tuning.fireworks, pool = [...racers], picked = [], outcomes = {};
         while (picked.length < Math.min(F.rockets, count)) { const r = weighted(pool, x => (x === actor ? 1 : 2), effectRng); picked.push(r); pool.splice(pool.indexOf(r), 1); }
         for (const r of picked) {
-          const defense = r === actor ? null : defend(r, actor, false);
+          const defense = r === actor ? null : defend(r, actor, false, false, true);
           outcomes[r.id] = defense ? defense.outcome : impair(r, 'capsized', F.stun);
         }
         return { affectedIds: picked.map(r => r.id), outcomes, outcome: 'hit', label: 'PHÁO HOA RỰC TRỜI!' };
@@ -1641,7 +1655,7 @@
       cash(actor) {
         const C = tuning.cash, top = topRivals(actor, AIMS_V4.cash, 'greedy'), outcomes = {};
         for (const target of top) {
-          const defense = defend(target, actor, true);
+          const defense = defend(target, actor, true, false, true);
           if (defense?.outcome === 'reflected') { reflect(target, actor, impair(actor, 'greedy', C.time)); outcomes[target.id] = 'reflected'; }
           else outcomes[target.id] = defense ? defense.outcome : impair(target, 'greedy', C.time);
         }
@@ -1655,7 +1669,7 @@
           const outcome = impair(target, 'netted', N.time);
           if (outcome === 'hit') surge(actor, pct(N.pull), N.pullTime);
           return { outcome, label: outcome === 'hit' ? 'LƯỚI CHỤP GỌN!' : LABEL.immune };
-        }, () => impair(actor, 'netted', N.time));
+        }, () => impair(actor, 'netted', N.time), true);
         return { targetId: target.id, ...result, before, after: snapshot([actor, target]) };
       },
       kite(actor) {
@@ -1709,7 +1723,7 @@
         const late = now + RD.time + .5 > calmFrom; // it would settle in the calm finish, where nothing knocks a duck back
         const target = late ? null : aimedFirst(actor, ranked().filter(r => r !== actor), count).find(r => !busy(r));
         if (!target) { const before = snapshot([actor]); surge(actor, pct(tuning.pickpocket.purse), 1); return { outcome: 'none', label: 'CẢ SÔNG ĐANG BẬN GIẢI ĐỐ!', before, after: snapshot([actor]) }; }
-        const defense = defend(target, actor, true);
+        const defense = defend(target, actor, true, true);
         if (defense?.outcome === 'blocked') return { targetId: target.id, outcome: 'blocked', guard: defense.guard, label: LABEL.blocked(defense.guard) };
         const reflected = defense?.outcome === 'reflected', solver = reflected ? actor : target;
         if (reflected) reflect(target, actor, 'riddle');
@@ -1790,7 +1804,7 @@
     const hazardEffects = {
       rock() {
         const [victim] = topRivals(null, 1);
-        return { victim, label: !rules.finaleChance && now >= duration - HZD.rockLateWindow ? 'VẤP ĐÁ SÁT ĐÍCH!' : 'VẤP ĐÁ!', harm: () => impair(victim, 'capsized', HZD.rockStun) };
+        return { victim, label: !rules.finaleChance && now >= duration - HZD.rockLateWindow ? 'VẤP ĐÁ SÁT ĐÍCH!' : 'VẤP ĐÁ!', harm: () => impair(victim, 'capsized', HZD.rockStun), soft: true };
       },
       croc() {
         const victim = randomDuck();
@@ -1799,7 +1813,7 @@
       wind: () => ({ victim: atRank(count), label: 'GIÓ THUẬN ĐẨY LÊN!', surge: pct(HZD.windPush) }),
       whirlpool() {
         const victim = randomDuck();
-        return { victim, label: 'XOÁY NƯỚC QUAY TRÒN!', harm: () => impair(victim, 'spinning', HZD.whirlStun) };
+        return { victim, label: 'XOÁY NƯỚC QUAY TRÒN!', harm: () => impair(victim, 'spinning', HZD.whirlStun), soft: true };
       },
       hippo() {
         const victim = atRank(1 + hazardRng.integer(Math.ceil(count / 2)));
@@ -1808,7 +1822,7 @@
       },
       log() {
         const [victim] = topRivals(null, 1, 'slow');
-        return { victim, label: 'KHÚC GỖ CHẮN ĐƯỜNG!', harm: () => impair(victim, 'slow', HZD.logTime, HZD.logSlow) };
+        return { victim, label: 'KHÚC GỖ CHẮN ĐƯỜNG!', harm: () => impair(victim, 'slow', HZD.logTime, HZD.logSlow), soft: true };
       },
       frog() {
         return { victim: helpedDuck(), label: 'ẾCH CÕNG NHẢY CÓC!', hop: pct(HZD.frogHop) };
@@ -1842,7 +1856,7 @@
         jump(victim, victim.distance + plan.hop * ride);
         result = { outcome: 'boost', hop: plan.hop * ride };
       } else {
-        const defense = defend(victim, null, false);
+        const defense = defend(victim, null, false, false, !!plan.soft);
         if (defense) result = { outcome: 'blocked', guard: defense.guard, label: LABEL.blocked(defense.guard) };
         else result = plan.harm() === 'hit' ? { outcome: 'hit' } : { outcome: 'immune', label: LABEL.immune };
       }
@@ -1860,7 +1874,7 @@
         actor.runeUntil = Math.max(actor.runeUntil, tick(now + U.time * (actor.trait?.id === 'runner' ? tuning.trait.runeTime : 1)) / HZ);
         return { outcome: 'boost', label: 'Nhặt rune tăng tốc 40%' };
       }
-      const defense = defend(actor, null, false);
+      const defense = defend(actor, null, false, false, true);
       if (defense) return { outcome: 'blocked', guard: defense.guard, label: `Hộp hên xui: ${LABEL.blocked(defense.guard)}` };
       const outcome = impair(actor, 'slow', U.time, U.slow);
       return { outcome, label: outcome === 'hit' ? 'Hộp hên xui: trúng xỉn!' : `Hộp hên xui: ${LABEL.immune}` };
@@ -1894,7 +1908,7 @@
       duck.cloudUntil = until;
       if (duck.trait?.id !== 'shell' && now >= duck.awakeUntil) duck.slowMods.push({ from: now, until, factor: 1 - tuning.cloud.slow }); // coffee: never slowed
       timers.push({ at: until, run: () => {
-        const ranks = ranksNow(), before = snapshot([duck]), defense = defend(duck, owner === duck ? null : owner, false);
+        const ranks = ranksNow(), before = snapshot([duck]), defense = defend(duck, owner === duck ? null : owner, false, false, true);
         const outcome = defense ? defense.outcome : impair(duck, 'capsized', tuning.cloud.stun) === 'hit' ? 'struck' : 'immune';
         emit({ type: 'skill', skill: 'cloud', icon: '⚡', actorId: owner.id, targetId: duck.id, outcome, label: outcome === 'struck' ? 'SÉT TỪ MÂY ĐEN!' : 'MÂY ĐEN TAN!',
           ranksBefore: ranks, before, after: snapshot([duck]) });
@@ -1912,7 +1926,7 @@
       const line = lines[index], kind = line.kinds[racer.id], press = pressFor(racer.id), ranks = ranksNow();
       let outcome = now < racer.flyUntil || now < racer.ghostUntil ? 'over' : now < racer.giantUntil ? 'smashed'
         : press?.[1] === kind.key ? 'dodged' : !press && !dealt.pilots?.[racer.id] && line.luck[racer.id] ? 'lucky' : null;
-      const gust = !outcome && racer.trait?.id === 'charm' && canFire(racer); // chaos-v21 🍀
+      const gust = !outcome && racer.trait?.id === 'charm' && canFire(racer) && hurtable(racer); // chaos-v21 🍀
       if (gust) outcome = 'lucky';
       if (outcome === 'dodged' || outcome === 'lucky') { racer.dodgeUntil = tick(now + O.hop) / HZ; racer.dodgeKey = kind.key; }
       outcome ??= impair(racer, hitBy(kind.key), O.stun) === 'hit' ? 'hit' : 'immune';
@@ -1937,7 +1951,7 @@
       } else {
         outcome = now < racer.flyUntil || now < racer.ghostUntil ? 'over' : now < racer.giantUntil ? 'smashed' : press?.[1] === kind.key ? 'dodged' : lucky ? 'lucky' : null;
         if (!outcome && racer.charms > 0) { racer.charms--; outcome = 'lucky'; } // chaos-v16 🍀
-        if (!outcome && racer.trait?.id === 'charm' && canFire(racer)) { outcome = 'lucky'; gust = true; } // chaos-v21 🍀
+        if (!outcome && racer.trait?.id === 'charm' && canFire(racer) && (!rules.passiveFix || !pads && (item.trap !== undefined || hurtable(racer)))) { outcome = 'lucky'; gust = true; } // chaos-v21 🍀
         if (outcome) { if (outcome === 'dodged' || outcome === 'lucky') { racer.dodgeUntil = tick(now + O.hop) / HZ; racer.dodgeKey = kind.key; } }
         else if (pads) { surge(racer, pct(O.boost), O.boostTime); outcome = 'boosted'; } // chaos-v13: a trap too
         else if (item.trap !== undefined) { jump(racer, racer.distance - pct(tuning.traps.knock)); impair(racer, 'spinning', tuning.traps.spin); outcome = 'hit'; }
@@ -2404,7 +2418,18 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V21_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21,
+  // chaos-v22: chaos-v21 with its final review's passive fixes (user 2026-12-22: "sửa luôn cho a"). Same passives,
+  // skills and tuning: 🪃 answers only a skill aimed at one duck (never a broadside, a copied or a stolen area skill),
+  // 🐚/🍀 are kept while their duck is immune anyway, a duck lost in the fairy realm keeps its passive until it is back,
+  // and a passive's label follows what it did.
+  const V22_RULES = freeze({ ...V21_RULES, passiveFix: true });
+  const v22 = Object.freeze({ ...v21, version: 'chaos-v22',
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v22', V22_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V22_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -2426,5 +2451,6 @@
   root.DuckChaosEngineV19 = v19;
   root.DuckChaosEngineV20 = v20;
   root.DuckChaosEngineV21 = v21;
+  root.DuckChaosEngineV22 = v22;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

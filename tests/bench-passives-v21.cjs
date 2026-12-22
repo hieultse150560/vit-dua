@@ -1,9 +1,10 @@
 'use strict';
-// chaos-v21 passive balance bench (not part of the suite: `node tests/bench-passives-v21.cjs 20000`).
+// chaos-v21 passive balance bench (not part of the suite: `node tests/bench-passives-v21.cjs 20000`; another engine with
+// `BENCH_ENGINE=v22`).
 // Room races, 7 ducks × 55 s, every duck steered; each owner's skill goes off at the engine's own cast time; each lane
 // thing is pressed right with p = 0.6 (a pre-pass race lists the meets; a press that no longer lines up just misses).
 const E = require('../dist/chaos-engine-v2.js');
-const V21 = E.v21, N = 7, D = 55, RIGHT = 0.6;
+const V21 = E[process.env.BENCH_ENGINE || 'v21'], N = 7, D = 55, RIGHT = 0.6;
 const names = Array.from({ length: N }, (_, i) => `V${i}`);
 // ponytail: mulberry32, the engine's randomFor is internal.
 const rng = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

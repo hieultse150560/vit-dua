@@ -259,7 +259,8 @@ test('noskill rounds never fire carapace, payback or recharge', () => {
   for (let seed = 1; seed <= 200; seed++) assert.deepEqual(passives(race(7, seed, { rule: 'noskill', traits })).map(e => e.passive).filter(p => p !== 'burst'), [], `seed ${seed}`);
 });
 
-test('chaos-v21 passives are balanced: each wins 0.7–1.3 × 1/7', () => {
+// ~3 minutes, so only on demand (BENCH=1): chaos-v21 is released and frozen, its 20,000-race bench is in the README.
+test('chaos-v21 passives are balanced: each wins 0.7–1.3 × 1/7', { skip: !process.env.BENCH && 'set BENCH=1 to run' }, () => {
   const table = require('./bench-passives-v21.cjs').simulate(1500), text = Object.entries(table).map(([id, x]) => `${id} ${x.share.toFixed(2)}`).join(', ');
   for (const x of Object.values(table)) assert.ok(x.share >= 0.7 && x.share <= 1.3, text);
 });

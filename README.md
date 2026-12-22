@@ -144,6 +144,25 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v22`: nội tại chỉ nổ khi có tác dụng thật
+
+Trận mới chạy `chaos-v22`. Vẫn là 10 nội tại của `chaos-v21`, cùng skill, kì ngộ, quà và tinh chỉnh. Chỉ khác ở lúc nội tại nổ và câu nó báo:
+
+- 🪃 chỉ trả đòn cho skill nhắm thẳng vào một mình mình. Đại bác cướp biển, hay skill đánh cả đoàn mà 🦝 Đạo chích học lỏm hoặc 🦹 Móc túi móc được, đều không tính.
+- 🐚 và 🍀 không vỡ vì một đòn chỉ làm choáng hoặc làm chậm khi vịt đang miễn sẵn (đang choáng hay bị chậm, vừa tỉnh, đang uống cà phê). Đòn đó tự trượt, nội tại để dành cho đòn sau. Đòn hất lùi, kéo, đổi chỗ hay bắt cóc thì vẫn bị chặn như cũ.
+- 🍀 không bị dùng vào cục tăng tốc của vòng đảo ngược (cục đó có hại gì đâu).
+- Vịt đang lạc tiên giới (⏳ Từ Thức) không thể nổ nội tại. Từ Thức trả vịt về sau mốc 75%, nên trên thực tế vịt đó mất lượt nổ, nhưng không còn dòng "nổ mà không có tác dụng".
+- 🐢 không tính con đang biến mất là con chót (con đó đứng im nên luôn tụt về chót), 🌬️ không đu bám theo nó.
+- Câu báo đúng với chuyện xảy ra: vịt dẫn đầu "BỎ XA!" thay vì "VƯỢT 1!", "VƯỢT n" đếm đúng số con thật sự vượt (hạng 2 vượt 2 thì chỉ "VƯỢT 1!"), vịt chót tung xu sấp thì "ĐỨNG YÊN!", 🪃 trúng con đang miễn nhiễm thì "TRẢ MIẾNG HỤT!".
+
+Trên màn hình (mọi phiên bản):
+
+- Nội tại chỉ có nhãn của nó, không kèm nhãn "⏩ VƯỢT +n".
+- 🍀 cứu khỏi tai nạn trên sông chỉ báo một lần, trên dòng thông báo của tai nạn đó.
+- Thông báo nội tại phải chờ quá 3 giây thì bỏ, không hiện muộn.
+
+Cân bằng: mô phỏng 20.000 trận như `chaos-v21`, vịt có nội tại nào cũng thắng trong khoảng 0,91–1,10 lần mức công bằng (`BENCH_ENGINE=v22 node tests/bench-passives-v21.cjs 20000`).
+
 ### `chaos-v21`: 10 nội tại thay cho 18 đặc tính
 
 Trận mới chạy `chaos-v21`. Đường đua, skill, kì ngộ và quà giống hệt `chaos-v20`, chỉ khác phần đặc tính: 18 đặc tính chạy ngầm cả trận được thay bằng **10 nội tại**. Mỗi vịt nhận một nội tại (7 vịt nhận 7 cái khác nhau). Mỗi nội tại **nổ tối đa 1 lần mỗi trận**, chỉ trong khoảng **12%–75% trận**. Lúc nổ ai cũng thấy:
@@ -172,7 +191,7 @@ Quy tắc chung:
 - Lượt không skill: 🐚, 🪃 và 🔋 không thể nổ, nên huy hiệu xám ngay từ đầu.
 - Vòng đảo ngược: nội tại giữ nguyên. Vượt lên vẫn là vượt lên, nên có thể "phản chủ".
 - Đồng xu tung theo một dòng seed riêng, nên mọi máy trong phòng ra cùng một mặt.
-- Cân bằng: mô phỏng 20.000 trận phòng 7 vịt × 55 giây, mọi vịt tự tung skill và tự né 60% vật cản. Vịt có nội tại nào cũng thắng trong khoảng 0,91–1,10 lần mức công bằng; test giữ mốc 0,7–1,3 (`node tests/bench-passives-v21.cjs 20000` để đo lại).
+- Cân bằng: mô phỏng 20.000 trận phòng 7 vịt × 55 giây, mọi vịt tự tung skill và tự né 60% vật cản. Vịt có nội tại nào cũng thắng trong khoảng 0,91–1,10 lần mức công bằng; test giữ mốc 0,7–1,3, chỉ chạy khi đặt `BENCH=1` vì mất ~3 phút (`node tests/bench-passives-v21.cjs 20000` để đo lại).
 - Lượt `chaos-v3`–`chaos-v20` đã chơi vẫn xem lại và tính điểm như cũ, với 18 đặc tính cũ.
 
 ### `chaos-v20`: quà của Bà Chúa Kho chỉ còn đổi đời hoặc đi bụi
