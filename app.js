@@ -8,7 +8,7 @@
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261222-05',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261222-06',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -349,7 +349,7 @@
       if(r.trait){const t=node('span','racer-trait',r.trait.icon);t.title=`${r.trait.name}: ${r.trait.description}`;racer.append(t);}
       // chaos-v18: Ông Tơ's red thread (one colour per group), Sơn Tinh – Thủy Tinh's side.
       if(race.groups){const g=race.groups.findIndex(x=>x.includes(r.id)),t=node('span','racer-tie','🧶');racer.style.setProperty('--tie',TIE_COLORS[g%TIE_COLORS.length]);t.title=`Se duyên với ${race.groups[g].filter(d=>d!==r.id).map(d=>owners[d]).join(', ')}`;racer.classList.add('tied');racer.append(t);}
-      if(race.water){const thuy=race.water.includes(r.id),t=node('span','racer-side',thuy?'🌊':'⛰️');t.title=thuy?'Phe Thủy Tinh':'Phe Sơn Tinh';racer.classList.add(thuy?'side-thuy':'side-son');racer.append(t);}
+      if(race.water){const thuy=race.water.includes(r.id),t=node('span','racer-side',thuy?'🌊':'⛰️'),side=thuy?'side-thuy':'side-son';t.title=thuy?'Phe Thủy Tinh':'Phe Sơn Tinh';racer.classList.add(side);lane.classList.add(side);racer.querySelector('.racer-label').textContent=`${thuy?'🌊':'⛰️'} ${owners[r.id]}`;racer.append(t);} // the side on the name tag and lane all race (user: 'k biết phe nào')
       if(r.luck&&lastPlaceIds().has(ownerId)){const l=node('span','racer-luck','🍀'.repeat(r.luck));l.title=`Bùa may cấp ${r.luck}: đang ở cuối bảng điểm nên vịt nhanh hơn ${r.luck*2}%, dễ thoát nạn và dễ được giúp hơn.`;racer.append(l);}
       runway.append(racer);lane.append(node('span','lane-number',String(r.id+1).padStart(2,'0')),runway);nodes.push(racer);
       racerViews[r.id]={element:racer,stateBadge,rankBadge,emote,face:'',flags:-1,rank:0};return lane;
@@ -460,7 +460,7 @@
     if(w)water.classList.add(`weather-${w.id}`);$('weather-label').textContent=w?`${w.icon} ${w.name}`:'';
     const m=race?.map;water.classList.remove('map-jungle','map-rapids','map-lotus','map-canal','map-ice','winding');if(m){water.classList.add(`map-${m.id}`);if(m.bend?.amp)water.classList.add('winding');}
     $('map-name').textContent=m?`${m.icon} ${m.name.toUpperCase()}`:'VƯỜN NHIỆT ĐỚI';$('map-name').title=m?.description||'';
-    const rule=race?.rule;$('rule-label').textContent=rule?`${rule.icon} ${rule.name}`:'';$('rule-label').title=rule?.description||'';
+    const rule=race?.rule;$('rule-label').textContent=rule?(race.water?kiNgoTeams('sides'):`${rule.icon} ${rule.name}`):'';$('rule-label').title=rule?.description||'';$('rule-label').classList.toggle('teams',!!race?.water); // Sơn Tinh – Thủy Tinh: the teams stay on the bar all race
   }
   // Synthesized sound for chaos-v2/v3 twists; returns false so callers fall back to a plain tone.
   // Sound is on unless this viewer turned it off (per-browser preference, key SOUND_KEY).
@@ -665,7 +665,7 @@
   const worldX=p=>runwayLeft+p*runwayWidth+duckHalf;
   function buildMap(){
     const map=document.querySelector('.race-map');shownP=[];dotShown=[];viewShown='';if(!map)return;map.querySelectorAll('.map-dot,.map-ping').forEach(e=>e.remove());
-    mapDots=race.racers.map(r=>{const d=node('i','map-dot');d.style.setProperty('--c',A.colors[r.id%A.colors.length]);return d;});map.append(...mapDots);map.hidden=false;
+    mapDots=race.racers.map(r=>{const d=node('i',race.water?`map-dot ${race.water.includes(r.id)?'side-thuy':'side-son'}`:'map-dot');d.style.setProperty('--c',A.colors[r.id%A.colors.length]);return d;});map.append(...mapDots);map.hidden=false;
   }
   function clearMap(){const map=document.querySelector('.race-map');if(map){map.hidden=true;map.querySelectorAll('.map-dot,.map-ping').forEach(e=>e.remove());}mapDots=[];dotShown=[];shownP=[];}
   function placeDots(){
