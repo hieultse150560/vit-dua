@@ -982,6 +982,8 @@ body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px re
 .race-water.cuoi-fog:after{content:'';position:absolute;inset:0 -48px;z-index:4;pointer-events:none;will-change:transform;background:radial-gradient(60% 45% at 25% 35%,#eef1f6e6,transparent 70%),radial-gradient(55% 50% at 75% 65%,#e4e8f0e6,transparent 70%),#dfe3ebb8;animation:cuoi-drift 7s ease-in-out infinite alternate}
 .race-water.cuoi-fog .racer:not(.mine){opacity:.06} /* only the own duck shows through the fog (user, 2026-12-21: the others still showed at .35) */
 .race-water.cuoi-fog .racer-rank,.race-water.cuoi-fog .racer:not(.mine) .racer-label{visibility:hidden}
-.race-water.cuoi-fog .racer.mine{z-index:5}
+/* the own lane rises above the fog. #lanes, each .lane and the river's weather filter stack their own children, so the
+   duck alone can't; under the fog the river's tint doesn't show anyway */
+.race-water.cuoi-fog .river{filter:none}.race-water.cuoi-fog #lanes{z-index:auto}.race-water.cuoi-fog .lane:has(.racer.mine){z-index:5}
 @keyframes cuoi-drift{from{transform:translate3d(-24px,0,0)}to{transform:translate3d(24px,0,0)}}
 @media (prefers-reduced-motion:reduce){.race-water.cuoi-fog:after,.racer-side{animation:none!important}}
