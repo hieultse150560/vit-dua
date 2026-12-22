@@ -979,8 +979,8 @@ body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px re
 .racer.away{opacity:0;transition:opacity .8s}
 .ogre{position:absolute;left:0;top:50%;margin-top:-28px;z-index:3;font-size:46px;line-height:1;pointer-events:none;will-change:transform;filter:drop-shadow(0 0 6px rgba(255,50,30,.9)) drop-shadow(0 3px 4px rgba(60,10,0,.55))}
 .ogre[hidden]{display:none}
-.race-water.cuoi-fog:after{content:'';position:absolute;inset:0 -48px;z-index:4;pointer-events:none;will-change:transform;background:radial-gradient(60% 45% at 25% 35%,#eef1f6cc,transparent 70%),radial-gradient(55% 50% at 75% 65%,#e4e8f0cc,transparent 70%),#dfe3eb8c;animation:cuoi-drift 7s ease-in-out infinite alternate}
-.race-water.cuoi-fog .racer:not(.mine){opacity:.35}
+.race-water.cuoi-fog:after{content:'';position:absolute;inset:0 -48px;z-index:4;pointer-events:none;will-change:transform;background:radial-gradient(60% 45% at 25% 35%,#eef1f6e6,transparent 70%),radial-gradient(55% 50% at 75% 65%,#e4e8f0e6,transparent 70%),#dfe3ebb8;animation:cuoi-drift 7s ease-in-out infinite alternate}
+.race-water.cuoi-fog .racer:not(.mine){opacity:.06} /* only the own duck shows through the fog (user, 2026-12-21: the others still showed at .35) */
 .race-water.cuoi-fog .racer-rank,.race-water.cuoi-fog .racer:not(.mine) .racer-label{visibility:hidden}
 .race-water.cuoi-fog .racer.mine{z-index:5}
 @keyframes cuoi-drift{from{transform:translate3d(-24px,0,0)}to{transform:translate3d(24px,0,0)}}

@@ -8,7 +8,7 @@
   // an older one reloads once to fetch the new files.
   const DODGE_KEYS=['up','down','left','right'],ARROW_KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
   const MAX_KEYS=60; // keys a duck may press in a race (the engine's own cap): the host keeps the first 60 it gets
-  const BUILD='20261218-04',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
+  const BUILD='20261222-01',newerBuild=b=>typeof b==='string'&&b>BUILD;let buildWarned=false;
   let bannerUntil=0; // race-clock time the twist banner hides; pausing freezes it
   // Slow motion: each twist plays SLOWMO_WINDOW race-seconds over slowmoMs() of real time.
   // Only the display clock slows; the simulated result never changes.
@@ -136,7 +136,10 @@
   // season's days (history: every race's rule, day by day) until every kì ngộ that can come has come, then the first
   // repeat starts the next one, still never the one just played. A big one about one race in two (the reverse at most
   // once a day: session.rounds keep each round's twist), and never on a tiebreak.
-  const BIG_SHARE=.5,roll=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
+  // The score-swinging kì ngộ come in SCORE_SHARE of the regular rounds (user, 2026-12-21: they must come more often; it was
+  // about 19%). Each family runs its own cycle. The other rounds split big/mild by BIG_SHARE, which keeps their old ratio.
+  const SCORE_KI_NGO=['gift','jar','points2','lucky','thief'],isScore=id=>SCORE_KI_NGO.includes(id),SCORE_SHARE=.4;
+  const BIG_SHARE=.4,roll=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
   // ?kingo=<id> on the host's page holds one kì ngộ for every race (to show a rule off, and for tests); a big one still
   // skips tiebreaks.
   const FORCED_KI_NGO=roomQuery.get('kingo');
@@ -148,12 +151,20 @@
   const RETIRED_KI_NGO=['ogre'],liveKiNgo=C3.dayRules.filter(r=>!RETIRED_KI_NGO.includes(r.id));
   const ruleHistory=seasonId=>(seasonId?store.sessions.filter(e=>e.seasonId===seasonId).sort((a,b)=>a.session.date.localeCompare(b.session.date)):[current].filter(Boolean)).flatMap(e=>(e.raceReplays||[]).map(r=>r.lineup?.rule)).filter(Boolean);
   const cycleOf=history=>history.reduce((seen,id)=>seen.has(id)?new Set([id]):seen.add(id),new Set());
-  const drawDayRule=(previous=null,session=null,tie=false,history=[])=>{const last=!tie&&!!session&&session.rounds.length===session.roundLimit-1;
+  // At most MAX_MILD regular rounds a day get a mild kì ngộ (user, 2026-12-22); after that every regular round draws a big
+  // one. Tiebreaks (mild only) don't count.
+  const MAX_MILD=3,isMild=id=>liveKiNgo.some(r=>r.id===id&&!r.big);
+  const mildRounds=day=>{const regular=new Set((day?.session?.rounds||[]).map(r=>r.id));return(day?.raceReplays||[]).filter(r=>regular.has(r.id)&&isMild(r.lineup?.rule)).length;};
+  const drawDayRule=(previous=null,session=null,tie=false,history=[],mild=0)=>{const last=!tie&&!!session&&session.rounds.length===session.roundLimit-1,capped=!tie&&mild>=MAX_MILD;
     if(isKiNgo(FORCED_KI_NGO)&&!(tie&&dayRuleOf(FORCED_KI_NGO).big)&&!(last&&NOT_LAST.includes(FORCED_KI_NGO)))return FORCED_KI_NGO;
-    const reversed=!!session?.rounds?.some(r=>r.twist==='reverse'),big=!tie&&roll()<BIG_SHARE,sized=list=>list.filter(r=>!!r.big===big),played=cycleOf(history);previous??=history.at(-1)??null;
-    const fits=liveKiNgo.filter(r=>r.id!==previous&&!(r.id==='reverse'&&reversed)&&!(NOT_LAST.includes(r.id)&&last)&&!(r.id==='gift'&&!room)),fresh=fits.filter(r=>!played.has(r.id));
-    // fresh of the size rolled, then any fresh (a tiebreak: mild only), then a repeat; an engine with no big rules: any
-    const from=[sized(fresh),...(tie?[]:[fresh]),sized(fits),fits].find(list=>list.length);return from[Math.floor(roll()*from.length)].id;};
+    const reversed=!!session?.rounds?.some(r=>r.twist==='reverse'),big=!tie&&(capped||roll()<BIG_SHARE),sized=list=>list.filter(r=>!!r.big===big);previous??=history.at(-1)??null;
+    const fits=liveKiNgo.filter(r=>r.id!==previous&&!(r.id==='reverse'&&reversed)&&!(NOT_LAST.includes(r.id)&&last)&&!(r.id==='gift'&&!room)&&!(capped&&!r.big));
+    // a score round draws from the score family (none fits: from the rest); each family keeps its own cycle
+    const score=!tie&&roll()<SCORE_SHARE&&fits.some(r=>isScore(r.id)),pool=fits.filter(r=>isScore(r.id)===score);
+    const played=cycleOf(history.filter(id=>isScore(id)===score)),fresh=pool.filter(r=>!played.has(r.id));
+    // score: fresh, then a repeat. The rest: fresh of the size rolled, then any fresh (a tiebreak: mild only), then a repeat;
+    // an engine with no big rules: any
+    const from=(score?[fresh,pool]:[sized(fresh),...(tie?[]:[fresh]),sized(pool),pool]).find(list=>list.length);return from[Math.floor(roll()*from.length)].id;};
   // A round's twist for the tournament: the kì ngộ that changes its points (regular rounds only).
   const TWIST_IDS=['reverse','points2','lucky','thief','jar','gift','thread','sides','ogre'],twistOf=(a,type)=>{const id=type==='regular'?a?.lineup?.rule:null;return TWIST_IDS.includes(id)?id:null;};
   // What the day records for a finished race (host and players alike): with a chaos-v16 twist, its hidden value from the
@@ -686,7 +697,7 @@
   function next(){
     if(viewer||!current||current.active)return;close('result-dialog');const status=outcome();
     if(status.status==='resolved'){current.stage='complete';save();render();showFinal();return;}
-    clearRace();current.type=status.status==='tie'?'tie':'regular';current.stage='picking';current.picks={};current.pilots=[];current.here=[];current.stars=[];delete current.lineup;if(current.rule)current.rule=drawDayRule(current.rule,current.session,current.type==='tie',ruleHistory(current.seasonId));starArmed=false;selected=participants()[0]?.id;save();render();
+    clearRace();current.type=status.status==='tie'?'tie':'regular';current.stage='picking';current.picks={};current.pilots=[];current.here=[];current.stars=[];delete current.lineup;if(current.rule)current.rule=drawDayRule(current.rule,current.session,current.type==='tie',ruleHistory(current.seasonId),mildRounds(current));starArmed=false;selected=participants()[0]?.id;save();render();
   }
   function table(headers,rows){const wrap=node('div','result-table-wrap'),t=node('table','result-table'),head=node('thead'),tr=node('tr');headers.forEach(h=>tr.append(node('th','',h)));head.append(tr);const body=node('tbody');rows.forEach(row=>{const r=node('tr',[row.coffee&&'coffee-row',row.mark&&'twist-row'].filter(Boolean).join(' '));row.cells.forEach((cell,i)=>r.append(node('td',i===1?'name':i===row.cells.length-1?'total':'',cell)));body.append(r);});t.append(head,body);wrap.append(t);return wrap;}
   const TRIPS=new Set(['hit','boosted']); // chaos-v13: in the reversed round a lane thing met is a speed pad, as bad as a trip
