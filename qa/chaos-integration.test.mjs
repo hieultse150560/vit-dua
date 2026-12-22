@@ -521,3 +521,14 @@ test('chaos-v21: a passive tag over a duck goes away by itself, even with animat
     noErrors(game);
   } finally { await game.close(); }
 });
+
+test('chaos-v21: the page copy names the 10 passives, not the old traits that worked all race', async () => {
+  const game = loadGame();
+  try {
+    const doc = game.window.document, text = doc.body.textContent;
+    assert.ok(game.$('open-skills-inline').textContent.includes('10 nội tại'), game.$('open-skills-inline').textContent);
+    assert.ok(!text.includes('18 đặc tính') && !text.includes('đặc tính có tác dụng cả trận'), 'no old trait copy');
+    assert.ok(doc.querySelector('meta[name="description"]').content.includes('nội tại'));
+    noErrors(game);
+  } finally { await game.close(); }
+});
