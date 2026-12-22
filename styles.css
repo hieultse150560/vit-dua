@@ -984,6 +984,31 @@ body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px re
 .race-water.cuoi-fog .racer-rank,.race-water.cuoi-fog .racer:not(.mine) .racer-label{visibility:hidden}
 /* the own lane rises above the fog. #lanes, each .lane and the river's weather filter stack their own children, so the
    duck alone can't; under the fog the river's tint doesn't show anyway */
-.race-water.cuoi-fog .river{filter:none}.race-water.cuoi-fog #lanes{z-index:auto}.race-water.cuoi-fog .lane:has(.racer.mine){z-index:5}
+.race-water.cuoi-fog .river{filter:none}.race-water.cuoi-fog .river-world{z-index:5}.race-water.cuoi-fog .lane:not(:has(.racer.mine)){opacity:.06} /* the world is its own stacking context (will-change): lift it whole, dim the other lanes */
 @keyframes cuoi-drift{from{transform:translate3d(-24px,0,0)}to{transform:translate3d(24px,0,0)}}
 @media (prefers-reduced-motion:reduce){.race-water.cuoi-fog:after,.racer-side{animation:none!important}}
+/* Long river (display only): the world is --river-length screens long and the camera pans it with one transform; the painting is
+   tiled under it, every other copy mirrored so the seams match. */
+.river-world{position:relative;width:calc(var(--river-length,2.6)*100%);will-change:transform}
+.race-scenery{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#71cece}
+.scenery-strip{position:absolute;left:0;top:-40px;height:calc(100% + 120px);will-change:transform}
+.scenery-tile{position:absolute;top:0;height:100%;background:url('assets/river-garden.png') 0 0/100% 100% no-repeat}.scenery-tile.flip{transform:scaleX(-1)}
+.scenery-strip:after{content:'';position:absolute;top:100px;bottom:100px;left:0;right:-240px;opacity:.32;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%2260%22%3E%3Cg%20stroke%3D%22white%22%20stroke-opacity%3D%22.5%22%20stroke-width%3D%221.4%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M10%2012q10-4%2022%200t22%200%22%2F%3E%3Cpath%20d%3D%22M130%2038q10-4%2022%200t22%200%22%2F%3E%3Cpath%20d%3D%22M70%2052q8-3%2016%200%22%2F%3E%3Cpath%20d%3D%22M190%2018q8-3%2016%200%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");animation:river-flow 22s linear infinite;pointer-events:none}
+@keyframes river-flow{to{transform:translate3d(-240px,0,0)}}
+@media (prefers-reduced-motion:reduce){.scenery-strip:after{display:none}}
+.race-water .river,.race-water .race-ground,.race-water.has-ground .river{background:none}
+.race-water.weather-sunny .race-scenery{filter:saturate(1.12) brightness(1.04)}.race-water.weather-rain .race-scenery{filter:saturate(.85) brightness(.9)}.race-water.weather-wind .race-scenery{filter:saturate(.95) contrast(1.05)}.race-water.weather-storm .race-scenery{filter:saturate(.6) brightness(.72) contrast(1.1)}.race-water.weather-fog .race-scenery{filter:saturate(.7) brightness(1.04)}.race-water.weather-night .race-scenery{filter:brightness(.82) saturate(.85)}.race-water.photo-finish .race-scenery{filter:grayscale(.3) contrast(1.15) brightness(1.05)}
+.race-water .race-scenery{transform-origin:var(--zx,50%) var(--zy,50%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}.race-water.zoom .race-scenery{transform:scale(var(--zoom,1.45));transition-duration:var(--zoom-in,.16s);transition-timing-function:cubic-bezier(.1,.9,.2,1)}
+@media(prefers-reduced-motion:reduce){.race-water.zoom .race-scenery{transform:none}}
+/* Long river strip: the whole river in one line at the top, a dot per duck (the own one ringed), the camera's view as a box,
+   and a ping where a twist happens off screen. */
+.race-map{position:absolute;top:8px;left:12px;right:12px;height:14px;z-index:5;pointer-events:none;border-radius:7px;background:#0d3d3a47;box-shadow:inset 0 0 0 1px #ffffff47}
+.map-view{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:#ffffff30;box-shadow:inset 0 0 0 1px #ffffff9e;will-change:transform}
+.map-flag{position:absolute;right:-5px;top:-3px;font-size:12px;line-height:1}
+.map-dot{position:absolute;left:-4px;top:3px;width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #fffc;will-change:transform}
+.map-dot.mine{left:-6px;top:1px;width:12px;height:12px;z-index:1;box-shadow:0 0 0 2px #1d2a29,0 0 0 3px #fff}
+.map-ping{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid #ffd54a;animation:map-ping 1.4s ease-out forwards}
+@keyframes map-ping{from{transform:scale(.6);opacity:1}to{transform:scale(3);opacity:0}}
+@media (prefers-reduced-motion:reduce){.map-ping{animation:none;opacity:.85}}
+.race-water.cuoi-fog .map-dot:not(.mine),.race-water.weather-fog:not(.fog-lifted) .map-dot:not(.mine){opacity:0}
+.race-water.cuoi-fog .map-ping,.race-water.weather-fog:not(.fog-lifted) .map-ping{display:none}

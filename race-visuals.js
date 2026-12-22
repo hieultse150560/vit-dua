@@ -57,7 +57,7 @@
 
   // lite: draw at a lower resolution so a machine that is also screen-sharing keeps its frame rate.
   // bend(progress) → px: the map's winding offset (the app moves the ducks by the same amount); map: the race's map.
-  function create({ container, river, nodes, reduced = () => false, seed = 0, weather = null, duration = 0, lite = false, bend = () => 0, map = null }) {
+  function create({ container, river, nodes, reduced = () => false, seed = 0, weather = null, duration = 0, lite = false, bend = () => 0, map = null, camera = () => 0 }) {
     if (!container || !river || !nodes.length) return empty();
     const canvas = document.createElement('canvas');
     canvas.className = 'race-effects';
@@ -74,6 +74,9 @@
       container.prepend(ground); container.classList.add('has-ground');
     }
     let width = 0, height = 0, metrics = [], bursts = [], lastSample = [], lastElapsed = 0, destroyed = false;
+    // Long river: metrics and points are in world px; `vx` is the screen's left edge in the space being drawn (the camera
+    // inside a river layer, 0 on screen layers), so full-frame fills still cover exactly the screen.
+    let vx = 0;
 
     function resize() {
       if (destroyed) return;
@@ -83,10 +86,11 @@
       canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (gctx) { ground.width = canvas.width; ground.height = canvas.height; gctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+      const cam = camera() || 0;
       metrics = nodes.map(node => {
         const lane = node.parentElement.getBoundingClientRect();
         const body = node.querySelector('.duck-body');
-        return { x: lane.left - rect.left, y: lane.top - rect.top + river.scrollTop, laneH: lane.height || 57,
+        return { x: lane.left - rect.left + cam, y: lane.top - rect.top + river.scrollTop, laneH: lane.height || 57,
           travel: lane.width, duckWidth: node.offsetWidth || 88, duckHeight: body?.offsetHeight || 76 };
       });
     }
@@ -213,7 +217,7 @@
     function drawMap(time, layer) {
       if (!map || !metrics.length) return;
       const m0 = metrics[0], xAt = p => m0.x + p * m0.travel + m0.duckWidth * .5, top = layer === 'top';
-      if (!top && MAP_TINT[map.id]) { ctx.globalAlpha = 1; ctx.fillStyle = MAP_TINT[map.id]; ctx.fillRect(0, 0, width, height); }
+      if (!top && MAP_TINT[map.id]) { ctx.globalAlpha = 1; ctx.fillStyle = MAP_TINT[map.id]; ctx.fillRect(vx, 0, width, height); }
       if (!top && map.bend?.amp) {
         ctx.setLineDash([8, 10]); ctx.lineWidth = 1.4; ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = .32;
         for (const m of metrics) {
@@ -229,7 +233,7 @@
         if ((z.kind === 'bridge') !== top) continue;
         const x0 = xAt(z.from), x1 = xAt(z.to), w = Math.max(1, x1 - x0), tag = zi * 37 + seed % 97;
         ctx.save();
-        if (z.kind !== 'bridge') { ctx.beginPath(); ctx.rect(0, 30, width, Math.max(0, height - 76)); ctx.clip(); } // water only: the banks stay dry
+        if (z.kind !== 'bridge') { ctx.beginPath(); ctx.rect(vx, 30, width, Math.max(0, height - 76)); ctx.clip(); } // water only: the banks stay dry
         if (z.kind === 'rapids') {
           const g = ctx.createLinearGradient(x0 - 30, 0, x1 + 30, 0);
           g.addColorStop(0, 'rgba(20,70,110,0)'); g.addColorStop(.15, 'rgba(20,70,110,.32)'); g.addColorStop(.85, 'rgba(20,70,110,.32)'); g.addColorStop(1, 'rgba(20,70,110,0)');
@@ -281,15 +285,16 @@
     function drawWeather(time, sample) {
       // Night: dark river, moon and stars; each duck carries its own pool of lantern light.
       if (weather === 'night') {
-        ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(8,14,42,.62)'; ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(8,14,42,.62)'; ctx.fillRect(vx, 0, width, height);
         ctx.globalCompositeOperation = 'destination-out';
+        const cx = camera() || 0;
         for (const r of sample) {
-          const p = point(r.id, sample), g = ctx.createRadialGradient(p.x, p.y - 22, 8, p.x, p.y - 22, 74);
+          const p = point(r.id, sample); p.x -= cx; const g = ctx.createRadialGradient(p.x, p.y - 22, 8, p.x, p.y - 22, 74);
           g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y - 22, 74, 0, TAU); ctx.fill();
         }
         ctx.globalCompositeOperation = 'source-over';
-        for (const r of sample) { const p = point(r.id, sample); glow({ x: p.x, y: p.y + 6 }, 60, 'rgba(255,214,140,.35)', 1); }
+        for (const r of sample) { const p = point(r.id, sample); glow({ x: p.x - cx, y: p.y + 6 }, 60, 'rgba(255,214,140,.35)', 1); }
         const moon = { x: width - 110, y: 64 };
         glow({ x: moon.x, y: moon.y + 12 }, 90, 'rgba(255,248,220,.5)', 1);
         ctx.globalAlpha = 1; ctx.fillStyle = '#fff8dc'; ctx.beginPath(); ctx.arc(moon.x, moon.y, 26, 0, TAU); ctx.fill();
@@ -302,7 +307,7 @@
       // Fog: drifting banks that thin out for the final 5 s sprint.
       if (weather === 'fog') {
         const k = duration ? Math.max(0, Math.min(1, (duration - 3.5 - time) / 1.5)) : 1;
-        ctx.globalAlpha = .35 * k; ctx.fillStyle = '#eef2f5'; ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = .35 * k; ctx.fillStyle = '#eef2f5'; ctx.fillRect(vx, 0, width, height);
         for (let i = 0; i < 7; i++) {
           const w = 240 + noise(i) * 260, x = ((noise(i + 3) * (width + 400) + time * (14 + noise(i + 9) * 18)) % (width + 400)) - 200, y = noise(i + 20) * height;
           const g = ctx.createRadialGradient(x, y, 10, x, y, w);
@@ -338,7 +343,7 @@
       }
       if (weather === 'storm') {
         const strike = (time % 4.3) / 4.3;
-        if (strike > .965) { ctx.globalAlpha = (1 - strike) * 12 * .35; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, width, height); }
+        if (strike > .965) { ctx.globalAlpha = (1 - strike) * 12 * .35; ctx.fillStyle = '#ffffff'; ctx.fillRect(vx, 0, width, height); }
       }
       ctx.globalAlpha = 1;
     }
@@ -675,7 +680,7 @@
       },
       // Camera phạt nguội: a white flash over the river and a ring of light around the camera (or the duck it caught).
       camera(b, f) {
-        if (f.m < .25) { ctx.globalAlpha = (1 - f.m / .25) * .45; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, width, height); }
+        if (f.m < .25) { ctx.globalAlpha = (1 - f.m / .25) * .45; ctx.fillStyle = '#ffffff'; ctx.fillRect(vx, 0, width, height); }
         ring(b.pre.origin.x, b.pre.origin.y - 20, 30 + f.m * 60, 20 + f.m * 40, '#ffffff', f.alpha * .8, 3);
         pop('📸', b.pre.origin, f.m, f.alpha, 50);
       },
@@ -733,7 +738,7 @@
       cloud(b, f) {
         if (!b.cast) {
           const T = live(b.targetId) || b.target, struck = b.outcome === 'struck';
-          if (struck && f.m < .5) { ctx.globalAlpha = (1 - f.m / .5) * .35; ctx.fillStyle = '#eef3ff'; ctx.fillRect(0, 0, width, height); }
+          if (struck && f.m < .5) { ctx.globalAlpha = (1 - f.m / .5) * .35; ctx.fillStyle = '#eef3ff'; ctx.fillRect(vx, 0, width, height); }
           stormCloud(T.x + 4, T.y - 82, 1.2 - clamp01(f.m * .4 + f.fade), f.alpha, f.age * 3 + b.id, b.id);
           if (!struck) { particles({ x: T.x, y: T.y - 80 }, clamp01(f.m + f.fade), '#8d95a3', 14, 60, b.id); ring(T.x, T.y - 20, 34, 34, '#c2fbff', f.alpha, 4); return; }
           let x = T.x + (noise(b.id) - .5) * 30; const top = T.y - 70, pts = [{ x, y: top }];
@@ -752,7 +757,7 @@
       // clock face rings each frozen duck, its hand spinning down to a stop.
       hourglass(b, f) {
         const c = { x: b.pre.origin.x, y: Math.max(84, b.pre.origin.y - 120) }, turn = ease(f.m / .25), stop = clamp01((f.m - .2) / .25), sand = clamp01((f.m - .25) / .75 + f.fade * .3), W = 24, H = 34;
-        ctx.globalAlpha = f.alpha * .26 * stop; ctx.fillStyle = '#5f7ea8'; ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = f.alpha * .26 * stop; ctx.fillStyle = '#5f7ea8'; ctx.fillRect(vx, 0, width, height);
         glow({ x: c.x, y: c.y + 12 }, 76, 'rgba(255,220,140,.8)', f.alpha * .6);
         ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(Math.PI * (1 - turn)); ctx.globalAlpha = f.alpha;
         ctx.fillStyle = 'rgba(220,240,255,.35)'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
@@ -1263,7 +1268,7 @@
         const s = b.target, up = clamp01(f.m / .4), sink = f.fade, y = s.y + 40 - 52 * up + 40 * sink;
         ctx.globalAlpha = f.alpha * .7; ctx.fillStyle = '#e9fbff';
         ctx.beginPath(); ctx.ellipse(s.x + 6, s.y + 12, 46 * up + 6, 12 * up + 2, 0, 0, TAU); ctx.fill();
-        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, width, s.y + 14); ctx.clip();
+        ctx.save(); ctx.beginPath(); ctx.rect(vx, 0, width, s.y + 14); ctx.clip();
         emoji(f.icon, s.x + 6, y, 86, f.alpha); ctx.restore();
         splash(s, up * .6 + f.fade * .9, f.alpha, b.id, '#ffffff', 30);
         ripples(s, up + f.fade, f.alpha);
@@ -1299,7 +1304,7 @@
       },
       lightning(b, f) {
         const spots = b.affected.length ? b.affected : [b.target];
-        if (f.m < .6) { ctx.globalAlpha = (1 - f.m / .6) * .4; ctx.fillStyle = '#eef6ff'; ctx.fillRect(0, 0, width, height); }
+        if (f.m < .6) { ctx.globalAlpha = (1 - f.m / .6) * .4; ctx.fillStyle = '#eef6ff'; ctx.fillRect(vx, 0, width, height); }
         spots.forEach((spot, i) => {
           if (f.m < .75 && noise(Math.floor(f.m * 40) + i * 7 + b.id) > .25) {
             let x = spot.x + (noise(b.id + i) - .5) * 70;
@@ -1328,8 +1333,8 @@
       // m .44 to .89) and Cậu Cóc croaks between them.
       toad(b, f) {
         const A = b.pre.origin, B = b.pre.target, mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
-        ctx.globalAlpha = f.alpha * clamp01(f.m / .15) * .18; ctx.fillStyle = '#141a3a'; // on top of the slow motion's own vignette ctx.fillRect(0, 0, width, height);
-        if (f.m >= .12 && f.m < .2) { ctx.globalAlpha = (1 - (f.m - .12) / .08) * .45; ctx.fillStyle = '#eef6ff'; ctx.fillRect(0, 0, width, height); }
+        ctx.globalAlpha = f.alpha * clamp01(f.m / .15) * .18; ctx.fillStyle = '#141a3a'; // on top of the slow motion's own vignette ctx.fillRect(vx, 0, width, height);
+        if (f.m >= .12 && f.m < .2) { ctx.globalAlpha = (1 - (f.m - .12) / .08) * .45; ctx.fillStyle = '#eef6ff'; ctx.fillRect(vx, 0, width, height); }
         [A, B].forEach((spot, i) => {
           const cy = spot.y - 100; // a little higher than a rain cloud rides a duck (drawStates): room for the bolt
           stormCloud(spot.x + 4, cy, 1.3 * ease(f.m / .12), f.alpha * (1 - clamp01((f.m - .5) / .3)), f.age, b.id + i * 17);
@@ -1355,12 +1360,12 @@
       // VHS rewind: tint, scanlines, a blinking ◀◀ label, and each duck's tape trail back to its old spot.
       rewind(b, f) {
         const k = ease(f.m / .93), blink = Math.floor((f.m + f.fade) * 8) % 2 === 0;
-        ctx.globalAlpha = f.alpha * .22; ctx.fillStyle = '#b8955a'; ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = f.alpha * .22; ctx.fillStyle = '#b8955a'; ctx.fillRect(vx, 0, width, height);
         ctx.fillStyle = '#000000';
-        for (let y = (f.m * 60) % 4; y < height; y += 4) { ctx.globalAlpha = f.alpha * .07; ctx.fillRect(0, y, width, 1.4); }
+        for (let y = (f.m * 60) % 4; y < height; y += 4) { ctx.globalAlpha = f.alpha * .07; ctx.fillRect(vx, y, width, 1.4); }
         const band = ((f.m + f.fade) * 1.6 % 1) * height;
-        ctx.globalAlpha = f.alpha * .18; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, band, width, 10);
-        if (blink) { ctx.globalAlpha = f.alpha; ctx.fillStyle = '#ffffff'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'left'; ctx.fillText('◀◀ TUA NGƯỢC', 18, 34); }
+        ctx.globalAlpha = f.alpha * .18; ctx.fillStyle = '#ffffff'; ctx.fillRect(vx, band, width, 10);
+        if (blink) { ctx.globalAlpha = f.alpha; ctx.fillStyle = '#ffffff'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'left'; ctx.fillText('◀◀ TUA NGƯỢC', vx + 18, 34); }
         b.pre.affected.forEach((p, i) => {
           const end = b.affected[i]; if (!end || Math.abs(end.x - p.x) < 2) return;
           const x = p.x + (end.x - p.x) * k;
@@ -1396,12 +1401,12 @@
       },
       freeze(b, f) {
         const k = clamp01(f.m * 2);
-        const g = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * .2, width / 2, height / 2, Math.max(width, height) * .7);
+        const g = ctx.createRadialGradient(vx + width / 2, height / 2, Math.min(width, height) * .2, vx + width / 2, height / 2, Math.max(width, height) * .7);
         g.addColorStop(0, 'rgba(220,245,255,0)'); g.addColorStop(1, 'rgba(220,245,255,.8)');
-        ctx.globalAlpha = f.alpha * k; ctx.fillStyle = g; ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = f.alpha * k; ctx.fillStyle = g; ctx.fillRect(vx, 0, width, height);
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
         for (let i = 0; i < 30; i++) {
-          const x = noise(b.id + i) * width, y = noise(b.id + i + 50) * height, r = 4 + noise(i) * 6;
+          const x = vx + noise(b.id + i) * width, y = noise(b.id + i + 50) * height, r = 4 + noise(i) * 6;
           ctx.globalAlpha = f.alpha * k * .9;
           for (let a = 0; a < 3; a++) { const ang = a / 3 * Math.PI; line({ x: x - Math.cos(ang) * r, y: y - Math.sin(ang) * r }, { x: x + Math.cos(ang) * r, y: y + Math.sin(ang) * r }); }
         }
@@ -1481,7 +1486,7 @@
       // The sky dims; fiery meteors with long tails crash onto the front half of the field.
       meteor(b, f) {
         const spots = b.affected;
-        ctx.globalAlpha = f.alpha * .1 * Math.sin(clamp01(f.m) * Math.PI); ctx.fillStyle = '#250c45'; ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = f.alpha * .1 * Math.sin(clamp01(f.m) * Math.PI); ctx.fillStyle = '#250c45'; ctx.fillRect(vx, 0, width, height);
         spots.forEach((p, i) => {
           const start = i * .09, t = clamp01((f.m - start) / .45), hit = { x: p.x, y: p.y - 18 };
           if (f.m < start) return;
@@ -1503,7 +1508,7 @@
           particles(hit, clamp01(e), '#ff9d3c', 18, 120, b.id + i);
           capsize(p, e, f.alpha, b.id + i);
         });
-        emoji(f.icon, width - 90, 90, 64, f.alpha * Math.min(1, f.m * 4));
+        emoji(f.icon, vx + width - 90, 90, 64, f.alpha * Math.min(1, f.m * 4));
       },
       // A whale surfaces under its caster and blows it sky-high on a spout; the landing splash bowls over the nearest ducks.
       whale(b, f) {
@@ -1616,7 +1621,7 @@
       volcano(b, f) {
         const spots = b.pre.affected, after = b.affected, vx = spots.length ? spots.reduce((s, p) => s + p.x, 0) / spots.length : b.origin.x, vy = 108;
         const rise = ease(f.m / .22), top = vy - 80 * rise;
-        ctx.globalAlpha = f.alpha * .06 * Math.sin(clamp01(f.m + .2) * Math.PI); ctx.fillStyle = '#ff3b1f'; ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = f.alpha * .06 * Math.sin(clamp01(f.m + .2) * Math.PI); ctx.fillStyle = '#ff3b1f'; ctx.fillRect(vx, 0, width, height);
         const cone = ctx.createLinearGradient(0, top, 0, vy + 34); cone.addColorStop(0, '#3a2a24'); cone.addColorStop(1, '#120c0a');
         ctx.globalAlpha = f.alpha; ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(vx - 110, vy + 34); ctx.lineTo(vx - 26, top); ctx.lineTo(vx + 26, top); ctx.lineTo(vx + 110, vy + 34); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = '#ff7b29'; ctx.lineWidth = 4; ctx.lineCap = 'round';
@@ -1643,7 +1648,7 @@
       // Rockets streak up from the caster and burst into coloured stars over each duck they fall on.
       fireworks(b, f) {
         const start = { x: b.pre.origin.x, y: b.pre.origin.y - 30 }, COLORS = ['#ff5ea8', '#ffd166', '#7cf5ff', '#b67bff', '#7dff8a'];
-        ctx.globalAlpha = f.alpha * .06 * Math.sin(clamp01(f.m) * Math.PI); ctx.fillStyle = '#120a35'; ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = f.alpha * .06 * Math.sin(clamp01(f.m) * Math.PI); ctx.fillStyle = '#120a35'; ctx.fillRect(vx, 0, width, height);
         b.pre.affected.forEach((p, i) => {
           const launch = i * .08, t = clamp01((f.m - launch) / .34), top = { x: p.x, y: Math.max(64, p.y - 150) }, col = COLORS[(i + b.id) % COLORS.length];
           if (f.m < launch) return;
@@ -1682,17 +1687,22 @@
       lastSample = sample; lastElapsed = elapsed;
       ctx.clearRect(0, 0, width, height);
       // The map is part of the course, so it shows even with reduced motion (frozen at t = 0 there).
-      const still = reduced(), t = still ? 0 : elapsed;
-      if (gctx) { gctx.clearRect(0, 0, width, height); const main = ctx; ctx = gctx; try { drawMap(t, 'ground'); } finally { ctx = main; } }
-      else drawMap(t, 'ground');
-      drawMap(t, 'top');
+      const still = reduced(), t = still ? 0 : elapsed, cx = camera() || 0;
+      // River layers pan with the camera (long river); water glints, weather and night stay on the screen.
+      const world = fn => { ctx.save(); ctx.translate(-cx, 0); vx = cx; try { fn(); } finally { ctx.restore(); vx = 0; } };
+      if (gctx) { gctx.clearRect(0, 0, width, height); const main = ctx; ctx = gctx; try { world(() => drawMap(t, 'ground')); } finally { ctx = main; } }
+      else world(() => drawMap(t, 'ground'));
+      world(() => drawMap(t, 'top'));
       if (still) { bursts = []; return; }
       drawWater(elapsed);
       drawWeather(elapsed, sample);
-      for (const racer of sample) drawWake(racer, sample, elapsed, running);
-      drawStates(sample, elapsed);
       bursts = bursts.filter(b => elapsed - b.time < b.life);
-      bursts.forEach(b => drawBurst(b, elapsed)); ctx.globalAlpha = 1;
+      world(() => {
+        for (const racer of sample) drawWake(racer, sample, elapsed, running);
+        drawStates(sample, elapsed);
+        bursts.forEach(b => drawBurst(b, elapsed));
+      });
+      ctx.globalAlpha = 1;
     }
     const scroll = () => { if (lastSample.length) draw(lastSample, lastElapsed, { running: false }); };
     river.addEventListener('scroll', scroll, { passive: true });
