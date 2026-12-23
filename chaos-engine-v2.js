@@ -658,7 +658,12 @@
     // chaos-v16: who bought a box in the gift market, one boolean per duck.
     const gifts = !rules.gifts || lineup.gifts === undefined ? null : lineup.gifts;
     if (gifts !== null && (!Array.isArray(gifts) || gifts.length !== count || gifts.some(g => typeof g !== 'boolean'))) throw new RangeError('Danh sách mua quà không hợp lệ.');
-    return { skills: read(lineup.skills, rules.skills, 'skill'), traits: read(lineup.traits, rules.traits, 'đặc tính'), luck, rule, casts, targets, pilots, dodges, answers, riddles, plays, fast, gifts };
+    // chaos-v23 Chọi trâu: the duck each duck's owner challenged (null = none); nobody in two kèo, never oneself. The race
+    // never reads it (the day scores it).
+    const duels = !rules.duels || lineup.duels === undefined ? null : lineup.duels;
+    if (duels !== null && (!Array.isArray(duels) || duels.length !== count || duels.some((t, d) => t !== null && (!duck(t) || t === d))
+      || new Set(duels.flatMap((t, d) => (t === null ? [] : [d, t]))).size !== 2 * duels.filter(t => t !== null).length)) throw new RangeError('Danh sách chọi trâu không hợp lệ.');
+    return { skills: read(lineup.skills, rules.skills, 'skill'), traits: read(lineup.traits, rules.traits, 'đặc tính'), luck, rule, casts, targets, pilots, dodges, answers, riddles, plays, fast, gifts, duels };
   }
   // Race room: the first moment from `earliest` that keeps `gap` from every busy moment. When the race is too full for
   // that before `limit`, the moment farthest from any of them (never before `earliest`, unless limit is earlier still).
@@ -2429,7 +2434,20 @@
       if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
       return dealLineup(V22_RULES, count, seed);
     } });
-  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22,
+  // chaos-v23: chaos-v22's races plus two big kì ngộ chosen in a market at the start, like Bà Chúa Kho's (user 2026-12-23).
+  // Both only change the day's scoring, never the river: 🍈 Ăn khế (lineup.gifts: true = túi 12 gang) and 🐃 Chọi trâu
+  // (lineup.duels: the duck each one challenged, one kèo per duck).
+  const KI_NGO_V23 = freeze([...KI_NGO_V20,
+    { id: 'khe', name: 'Ăn khế trả vàng', icon: '🍈', big: true, description: 'Lúc xuất phát chim thần cho chọn túi 8 giây: túi 3 gang thì điểm như thường +3; túi 12 gang thì về nửa trên được điểm ×3, nửa dưới rơi xuống biển, 0 điểm.', says: 'Ăn một quả, trả cục vàng, may túi ba gang mang đi mà đựng... ai tham túi mười hai gang thì liệu hồn!' },
+    { id: 'buffalo', name: 'Chọi trâu', icon: '🐃', big: true, description: 'Lúc xuất phát mở hội 8 giây: ai muốn thì thách một người (mỗi người chỉ dính một kèo). Về đích ai đứng trên lấy 3 điểm của người kia.', says: 'Hội chọi trâu mở rồi! Muốn thách ai thì thách nhanh: về đích ai đứng trên lấy 3 điểm của kẻ thua!' }].map(freeze));
+  const V23_RULES = freeze({ ...V22_RULES, kiNgo: KI_NGO_V23, duels: true });
+  const v23 = Object.freeze({ ...v22, version: 'chaos-v23', dayRules: KI_NGO_V23, kiNgo: KI_NGO_V23,
+    createRace: (names, duration, seed, lineup) => createRaceFor('chaos-v23', V23_RULES, names, duration, seed, lineup),
+    deal: (count, seed = newSeed()) => {
+      if (!Number.isInteger(count) || count < 2 || count > 100) throw new RangeError('Mỗi cuộc đua cần từ 2 đến 100 con vịt.');
+      return dealLineup(V23_RULES, count, seed);
+    } });
+  const api = Object.freeze({ version: VERSION, skills, hazards, runeTypes, tuning, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23,
     createRace: (names, duration, seed) => createRaceFor(VERSION, V2_RULES, names, duration, seed) });
   root.DuckChaosEngineV2 = api;
   root.DuckChaosEngineV3 = v3;
@@ -2452,5 +2470,6 @@
   root.DuckChaosEngineV20 = v20;
   root.DuckChaosEngineV21 = v21;
   root.DuckChaosEngineV22 = v22;
+  root.DuckChaosEngineV23 = v23;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
