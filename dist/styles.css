@@ -935,6 +935,18 @@ body.viewer.race-active .dodge-pad[data-keys="4"]{grid-template-columns:240px re
 .race-overlay .gift-market .gift-buy[aria-pressed=true]{background:#fff4cf;color:#7a5a12;border-color:#e8a317;box-shadow:0 3px 0 #c58b12}
 .race-overlay .gift-market span.gift-count,.race-overlay .gift-market span.gift-late{font-size:11px;font-weight:700;color:#7a6440}
 .race-overlay .gift-market span.gift-late{color:#b3401f}
+/* chaos-v23 Chọi trâu: one button per rival, wrapping; Ăn khế / kèo marks on the name tags */
+.race-overlay .gift-market:has(.duel-pick){display:flex;flex-wrap:wrap;align-items:center}
+.race-overlay .gift-market:has(.duel-pick) .gift-market-title{flex-basis:100%}
+.race-overlay .gift-market .duel-pick{margin:0;padding:6px 11px;border:2px solid #8a5a2b;border-radius:999px;background:#fff4dc;color:#6b4213;font-size:11px;font-weight:800;box-shadow:0 2px 0 #8a5a2b;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.race-overlay .gift-market .duel-pick:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 3px 0 #8a5a2b}
+.race-overlay .gift-market .duel-pick:focus-visible{outline:3px solid #f3d27a;outline-offset:2px}
+.race-overlay .gift-market .duel-pick[aria-pressed=true]{background:#b3401f;border-color:#7d2a12;color:#fff8e9;box-shadow:0 2px 0 #7d2a12}
+.race-overlay .gift-market .duel-pick:disabled{opacity:.45;cursor:default;box-shadow:none}
+.race-overlay .gift-market span.duel-note{font-size:12px;font-weight:800;color:#b3401f}
+.racer.greedy .racer-label{background:#ffe27a;border-color:#d9a514;color:#7a4f00}
+.racer.in-bout .racer-label{background:#ffe0cf;border-color:#c9643a;color:#8a2f0e}
+@media (prefers-reduced-motion:reduce){.race-overlay .gift-market .duel-pick{transition:none}}
 /* chaos-v17 treasure stage: one sealed box per buyer under Bà Chúa Kho; each shakes, then pops open on rays (good),
    smoke (bad) or a swirl (🔀). Yours wears an orange ring. */
 .god-card.opening{flex-wrap:wrap;justify-content:center;max-width:min(700px,100%)}

@@ -15,9 +15,9 @@ const submit = (game, id) => game.$(id).dispatchEvent(new game.window.Event('sub
 const duck = (game, id) => game.window.document.querySelector(`#duck-grid [data-duck-id="${id}"]`);
 // Every duck deals the heat-seeking missile: an active skill that aims, so the cast tests never depend on the deal.
 const engine = readFileSync(new URL('../dist/chaos-engine-v2.js', import.meta.url), 'utf8');
-const missileDeal = 'return dealLineup(V22_RULES, count, seed);';
+const missileDeal = 'return dealLineup(V23_RULES, count, seed);';
 if (!engine.includes(missileDeal)) throw Error('the engine changed: update missileDeal');
-const dealing = skill => ({ ...withChannel, scripts: { 'chaos-engine-v2.js': engine.replace(missileDeal, `return { ...dealLineup(V22_RULES, count, seed), skills: Array(count).fill('${skill}') };`) } });
+const dealing = skill => ({ ...withChannel, scripts: { 'chaos-engine-v2.js': engine.replace(missileDeal, `return { ...dealLineup(V23_RULES, count, seed), skills: Array(count).fill('${skill}') };`) } });
 const missiles = dealing('missile');
 const key = (game, code, name = code) => game.window.document.body.dispatchEvent(new game.window.KeyboardEvent('keydown', { code, key: name, bubbles: true }));
 const order = game => [...game.window.document.querySelectorAll('#result-content tbody tr')].map(r => r.children[1].textContent);
@@ -190,7 +190,7 @@ test('in a room each player casts their own skill from their page, aimed at any 
 
     const replay = current(host).raceReplays.at(-1), skills = replay.lineup.skills;
     assert.equal(replay.lineup.casts[binhDuck], null, "Bình's skill was never cast by hand");
-    const race = host.window.DuckChaosEngineV22.createRace(skills.map((_, i) => host.window.DuckArt.name(i)), 55, replay.seed, replay.lineup);
+    const race = host.window.DuckChaosEngineV23.createRace(skills.map((_, i) => host.window.DuckArt.name(i)), 55, replay.seed, replay.lineup);
     const fired = id => race.events.filter(e => e.type === 'skill' && e.activation && e.actorId === id);
     assert.ok(Math.abs(fired(anDuck)[0].time - cast) < 0.06, "the replay fires An's skill when An cast it");
     assert.equal(fired(anDuck)[0].targetId, other, 'at the rival An aimed at');
@@ -213,7 +213,7 @@ test('when nobody casts, every skill casts itself after the deadline, spread out
     for (let i = 0; i < 40 && !host.$('result-dialog').open; i++) host.advance(4000, 50);
     const replay = current(host).raceReplays.at(-1), skills = replay.lineup.skills;
     assert.ok(replay.lineup.casts.every(c => c === null), 'nobody cast by hand');
-    const race = host.window.DuckChaosEngineV22.createRace(skills.map((_, i) => host.window.DuckArt.name(i)), 55, replay.seed, replay.lineup);
+    const race = host.window.DuckChaosEngineV23.createRace(skills.map((_, i) => host.window.DuckArt.name(i)), 55, replay.seed, replay.lineup);
     const active = skills.map((s, i) => i).filter(i => !['mirror', 'buoy'].includes(skills[i]));
     const fired = race.events.filter(e => e.type === 'skill' && e.activation && e.scheduled && active.includes(e.actorId));
     const robbed = race.events.filter(e => e.stolen).map(e => e.victimId); // chaos-v9: a pickpocket's victim casts nothing
@@ -343,7 +343,7 @@ test('lane obstacles and runes: in sight from the start; a player steers their o
     pickRandom(host); await sync(host, viewer);
     host.click('start'); await sync(host, viewer);
     const lineup = () => current(host).active.lineup, pad = viewer.$('dodge-pad');
-    assert.equal(current(host).active.engine, 'chaos-v22');
+    assert.equal(current(host).active.engine, 'chaos-v23');
     assert.deepEqual(lineup().pilots, [false, true, false], 'only the player who picked on their own page steers');
     assert.equal(pad.hidden, false, 'the player gets the pad');
     assert.equal(host.$('dodge-pad').hidden, true, 'the host does not');
@@ -431,7 +431,7 @@ test("a player answers their own quiz from their page; the host gets the answer 
     duck(viewer, 1).click(); await sync(host, viewer);
     pickRandom(host); await sync(host, viewer);
     host.click('start'); await sync(host, viewer);
-    assert.equal(current(host).active.engine, 'chaos-v22');
+    assert.equal(current(host).active.engine, 'chaos-v23');
     const card = () => viewer.$('quiz-card'), board = () => host.$('quiz-board');
     let sawBoard = false;
     for (let i = 0; i < 320 && card()?.hidden !== false; i++) { await sync(host, viewer, 150); if (board()?.hidden === false && /An đang giải đố/.test(board().textContent)) sawBoard = true; }
@@ -507,11 +507,11 @@ for (const [game, play] of Object.entries(PLAYS)) {
       duck(viewer, 1).click(); await sync(host, viewer);
       pickRandom(host); await sync(host, viewer);
       host.click('start'); await sync(host, viewer);
-      assert.equal(current(host).active.engine, 'chaos-v22');
+      assert.equal(current(host).active.engine, 'chaos-v23');
       const card = () => viewer.$('quiz-card'), board = () => host.$('quiz-board'), name = host.window.DuckMiniGames.games[game].name;
       let sawBoard = false;
       for (let i = 0; i < 500 && card()?.hidden !== false; i++) { await sync(host, viewer, 150); if (/An đang/.test(board()?.textContent || '')) sawBoard = true; } // slow motion stretches the race: a late slot needs the longer wait
-      const slotOf = () => { const a = current(host).active; return a && host.window.DuckChaosEngineV22.createRace(['a', 'b', 'c'], 65, a.seed, a.lineup).quizzes.filter(q => q.duck === 1).map(q => q.at); };
+      const slotOf = () => { const a = current(host).active; return a && host.window.DuckChaosEngineV23.createRace(['a', 'b', 'c'], 65, a.seed, a.lineup).quizzes.filter(q => q.duck === 1).map(q => q.at); };
       assert.equal(card()?.hidden, false, `the game opens on the player page (race at ${current(host).active?.elapsed?.toFixed(1)} s, An's slots ${JSON.stringify(slotOf())})`);
       assert.ok(card().querySelector(`.mini-game.mg-${game}`), `the card holds ${game}`);
       assert.match(viewer.$('dodge-status').textContent, new RegExp(`Đang chơi ${name}`), 'the pad says so');
@@ -558,7 +558,7 @@ test('chaos-v12: the mascot of the kì ngộ announces the rule on every page (n
     assert.doesNotMatch(host.$('commentary').textContent, /Đấu trường/);
     for (let i = 0; i < 32; i++) await step(); // 7 s in: past the 6 s of the god, into the 3-2-1
     for (const g of all) assert.ok(g.$('god-card').hidden && !g.$('overlay-number').hidden, 'then the 3-2-1');
-    const a = current(host).active, duel = host.window.DuckChaosEngineV22.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).quizzes.filter(q => q.vs !== undefined);
+    const a = current(host).active, duel = host.window.DuckChaosEngineV23.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).quizzes.filter(q => q.vs !== undefined);
     assert.deepEqual([...duel].map(q => q.duck).sort(), [1, 2], 'An and Bình are the ones who steer');
     const card = g => g.$('quiz-card'), board = () => host.$('quiz-board');
     let called = false;
@@ -586,7 +586,7 @@ test('chaos-v12: the mascot of the kì ngộ announces the rule on every page (n
     assert.ok(card(an).hidden && card(binh).hidden, 'both cards close soon after the verdict');
     for (let i = 0; i < 400 && !all.every(g => g.$('result-dialog').open); i++) await step();
     for (let i = 0; i < 20; i++) await step();
-    const replay = current(host).raceReplays.at(-1), sig = l => JSON.stringify([l?.casts, l?.targets, l?.dodges, l?.answers, l?.riddles, l?.plays, l?.gifts]), rows = g => [...g.window.document.querySelectorAll('#result-content tbody tr')].map(r => r.textContent);
+    const replay = current(host).raceReplays.at(-1), sig = l => JSON.stringify([l?.casts, l?.targets, l?.dodges, l?.answers, l?.riddles, l?.plays, l?.gifts, l?.duels]), rows = g => [...g.window.document.querySelectorAll('#result-content tbody tr')].map(r => r.textContent);
     for (const g of pages) {
       assert.equal(g.$('river').dataset.ended, sig(replay.lineup), "the player's race ended on the host's inputs");
       assert.deepEqual(rows(g), rows(host), "and shows the host's ranks and points");
@@ -665,7 +665,7 @@ test("a player who mashes past the 60 keys a race keeps, while the host's echo i
 test('no key counts in the calm finish (nothing is met there): a press then is not sent, so none is still on its way when the race ends', async () => {
   const { host, viewer } = await roomRace(withChannel);
   try {
-    const race = () => viewer.window.DuckChaosEngineV22.createRace(['a', 'b', 'c'], 55, current(host).active.seed, current(host).active.lineup);
+    const race = () => viewer.window.DuckChaosEngineV23.createRace(['a', 'b', 'c'], 55, current(host).active.seed, current(host).active.lineup);
     const calm = race().calmFrom, keys = () => current(host).active.lineup.dodges[1]?.length || 0;
     assert.ok(calm > 40 && calm < 55, `the calm finish starts at ${calm}`);
     for (let i = 0; i < 400 && !(current(host).active.elapsed > calm - 3); i++) await sync(host, viewer, 250);
@@ -688,7 +688,7 @@ test("the host's result decides: a player page that missed the host's casts show
       viewer.window.lost = { states: true }; // from here the page hears nothing from the host until the end
       for (let i = 0; i < 40 && host.window.document.querySelector('#skill-reveal [data-duck-id="0"]')?.dataset.cast !== 'ready'; i++) await sync(host, viewer, 500);
       host.click('#skill-reveal [data-duck-id="0"]'); host.click('#skill-reveal [data-duck-id="2"]'); await sync(host, viewer);
-      const a = current(host).active, E = host.window.DuckChaosEngineV22, run = lineup => E.createRace(['a', 'b', 'c'], 55, a.seed, lineup).results.map(r => r.id).join();
+      const a = current(host).active, E = host.window.DuckChaosEngineV23, run = lineup => E.createRace(['a', 'b', 'c'], 55, a.seed, lineup).results.map(r => r.id).join();
       assert.ok([0, 2].every(d => Number.isFinite(a.lineup.casts[d])), 'the host cast for Phú and Bình');
       decisive = run(a.lineup) !== run({ ...a.lineup, casts: a.lineup.casts.map(() => null) });
       if (!decisive) continue;
@@ -780,7 +780,7 @@ test('a player page stuck on an older build is told to reload when the host race
 
 // ---- chaos-v9/v10 skills in a room: Phú (the host's duck 0) uses them on An (the player's duck 1) ----
 // `traits` (optional) fixes the traits too, so no dealt trait (a dodgy duck slipping the skill) decides the test.
-const dealingList = (skills, traits) => ({ ...withChannel, scripts: { 'chaos-engine-v2.js': engine.replace(missileDeal, `return { ...dealLineup(V22_RULES, count, seed), skills: ${JSON.stringify(skills)}.slice(0, count)${traits ? `, traits: ${JSON.stringify(traits)}.slice(0, count)` : ''} };`) } });
+const dealingList = (skills, traits) => ({ ...withChannel, scripts: { 'chaos-engine-v2.js': engine.replace(missileDeal, `return { ...dealLineup(V23_RULES, count, seed), skills: ${JSON.stringify(skills)}.slice(0, count)${traits ? `, traits: ${JSON.stringify(traits)}.slice(0, count)` : ''} };`) } });
 const chipOf = (game, id) => game.window.document.querySelector(`#skill-reveal [data-duck-id="${id}"]`);
 const raceTime = host => current(host).active?.elapsed ?? 0;
 
@@ -802,17 +802,17 @@ test('chaos-v10: a riddle one player aims at another opens on that page; the ans
     }
     await sync3(); // Bình was dealt the last duck: her page's "here" reaches the host (she steers it)
     host.click('start'); await sync3();
-    assert.equal(current(host).active.engine, 'chaos-v22');
+    assert.equal(current(host).active.engine, 'chaos-v23');
     assert.deepEqual(current(host).active.lineup.pilots, [false, true, true]);
     for (let i = 0; i < 40 && binh.$('cast').disabled; i++) await sync3(500);
     // Bình throws it while An is clear of their own quiz (a duck about to answer one is skipped).
-    const a = current(host).active, quizAt = host.window.DuckChaosEngineV22.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).quizzes[1].at;
+    const a = current(host).active, quizAt = host.window.DuckChaosEngineV23.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).quizzes[1].at;
     if (quizAt <= 20) for (let i = 0; i < 80 && raceTime(host) < quizAt + 7.5; i++) await sync3(250); // the slot lasts 6 s (chaos-v11), clear .5 s after
     [...binh.window.document.querySelectorAll('#cast-targets .cast-target')].find(b => Number(b.dataset.duckId) === 1).click();
     binh.click('cast'); await sync3();
     const card = () => an.$('quiz-card');
     for (let i = 0; i < 60 && !card()?.classList.contains('riddle'); i++) await sync3(150);
-    const dbg = () => { const A2 = current(host).active, R2 = host.window.DuckChaosEngineV22.createRace(['a', 'b', 'c'], 55, A2.seed, A2.lineup); return JSON.stringify({ quizAt, slot: R2.quizzes[1], cast: A2.lineup.casts, now: raceTime(host), riddles: R2.riddles, skill: R2.events.filter(e => e.type === 'skill' && e.actorId === 2).map(e => ({ t: e.time, o: e.outcome, s: e.skill, tg: e.targetId, g: e.guard })), trait: R2.racers[1].trait?.id, seed: A2.seed, card: card()?.className, hidden: card()?.hidden, key: card()?.dataset.key }); };
+    const dbg = () => { const A2 = current(host).active, R2 = host.window.DuckChaosEngineV23.createRace(['a', 'b', 'c'], 55, A2.seed, A2.lineup); return JSON.stringify({ quizAt, slot: R2.quizzes[1], cast: A2.lineup.casts, now: raceTime(host), riddles: R2.riddles, skill: R2.events.filter(e => e.type === 'skill' && e.actorId === 2).map(e => ({ t: e.time, o: e.outcome, s: e.skill, tg: e.targetId, g: e.guard })), trait: R2.racers[1].trait?.id, seed: A2.seed, card: card()?.className, hidden: card()?.hidden, key: card()?.dataset.key }); };
     assert.ok(card().classList.contains('riddle') && card().hidden === false, `the riddle opens on An's page ${dbg()}`);
     assert.match(card().textContent, /Đố mẹo của Bình/);
     assert.match(an.$('dodge-status').textContent, /giải đố/);
@@ -877,7 +877,7 @@ const slowNet = (rnd, lag = LAG) => ({ beforeScripts(window) {
   };
 } });
 const tableOf = game => [...game.window.document.querySelectorAll('#result-content tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim());
-const sigOf = l => JSON.stringify([l?.casts, l?.targets, l?.dodges, l?.answers, l?.riddles, l?.plays, l?.gifts]);
+const sigOf = l => JSON.stringify([l?.casts, l?.targets, l?.dodges, l?.answers, l?.riddles, l?.plays, l?.gifts, l?.duels]);
 // Where two race sigs differ, in short: per part, per duck, what only the page has and what only the host has.
 const sigDiff = (page, host) => { const P = JSON.parse(page || 'null') || [], H = JSON.parse(host), parts = ['casts', 'targets', 'dodges', 'answers', 'riddles', 'plays', 'gifts'];
   return parts.flatMap((name, i) => { if (JSON.stringify(P[i]) === JSON.stringify(H[i])) return [];
@@ -913,7 +913,7 @@ test('over a slow network, with players pressing (and mashing), answering, casti
       }
       host.click('start');
       const id = current(host).active.id;
-      assert.equal(current(host).active.engine, 'chaos-v22');
+      assert.equal(current(host).active.engine, 'chaos-v23');
       for (let i = 0; i < 1400 && !all.every(g => g.$('result-dialog').open); i++) {
         for (const g of pages) {
           const doc = g.window.document, pad = doc.getElementById('dodge-pad');
@@ -926,6 +926,8 @@ test('over a slow network, with players pressing (and mashing), answering, casti
           if (cast && !cast.hidden && !cast.disabled && rnd() < .04) cast.click();
           const buy = doc.getElementById('gift-buy'); // chaos-v16 (QA_KINGO=gift): buying and un-buying in the market, up to its close
           if (buy && rnd() < .08) buy.click();
+          const picks = [...doc.querySelectorAll('#god-card .duel-pick:not(:disabled)')]; // chaos-v23 (QA_KINGO=buffalo): challenge, switch, call off
+          if (picks.length && rnd() < .08) picks[Math.floor(rnd() * picks.length)].click();
         }
         const chip = host.window.document.querySelector('#skill-reveal [data-duck-id][data-cast="ready"]');
         if (chip && rnd() < .02) chip.click();
@@ -942,7 +944,7 @@ test('over a slow network, with players pressing (and mashing), answering, casti
       const plays = replay.lineup.plays.flatMap((list, duck) => (list || []).map(p => ({ duck, p })));
       const inputs = replay.lineup.dodges.filter(Boolean).flat().length + plays.length + replay.lineup.casts.filter(c => c !== null).length;
       assert.ok(inputs > 0, `round ${round + 1}: the players did something (${inputs} inputs)`);
-      const raced = host.window.DuckChaosEngineV22.createRace(['a', 'b', 'c'], 55, replay.seed, replay.lineup), slots = raced.quizzes;
+      const raced = host.window.DuckChaosEngineV23.createRace(['a', 'b', 'c'], 55, replay.seed, replay.lineup), slots = raced.quizzes;
       grades += plays.filter(({ duck, p }) => slots.find(q => q.duck === duck && p[0] >= q.at - 1e-6 && p[0] <= q.at + raced.quizTime + 1e-6)?.game !== 'quiz').length;
       duels += raced.events.filter(e => e.type === 'duel').length; // chaos-v12: when An and Bình both picked on their pages, they meet in the arena
       sideKeys += replay.lineup.dodges.filter(Boolean).flat().filter(p => p[1] === 'left' || p[1] === 'right').length;
@@ -998,13 +1000,13 @@ test('chaos-v13 reversed round: lane things are speed pads on every page, and a 
     await sync(host, viewer);
     duck(host, 0).click(); await sync(host, viewer); duck(viewer, 1).click(); await sync(host, viewer);
     host.click('start'); await sync(host, viewer);
-    assert.equal(current(host).active.engine, 'chaos-v22');
+    assert.equal(current(host).active.engine, 'chaos-v23');
     assert.match(host.$('god-card').textContent, /TỀ THIÊN ĐẠI THÁNH/);
     assert.match(host.$('god-card').textContent, /tăng tốc/);
     let pads = 0;
     for (let i = 0; i < 160 && !viewer.$('result-dialog').open; i++) { await sync(host, viewer, 250); pads = Math.max(pads, viewer.window.document.querySelectorAll('.obstacle-marker.pad').length); }
     assert.ok(pads > 0, 'the player sees speed pads in the lanes');
-    const a = current(host).raceReplays?.at(-1) || current(host).active, r = host.window.DuckChaosEngineV22.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup);
+    const a = current(host).raceReplays?.at(-1) || current(host).active, r = host.window.DuckChaosEngineV23.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup);
     const met = r.events.filter(e => e.type === 'obstacle' && !e.rune);
     assert.ok(met.some(e => e.outcome === 'boosted'), 'nobody pressed a key: pads were met');
     assert.ok(!met.some(e => e.outcome === 'hit'), 'and nothing trips in the reversed round');
@@ -1030,7 +1032,7 @@ test('chaos-v14 kì ngộ in a room: the fast lane shows in the race on every pa
       for (const g of [host, viewer]) assert.deepEqual(cards(g), [], `${kingo}: no fast lane on the pick cards`);
       duck(host, 0).click(); await sync(host, viewer); duck(viewer, 1).click(); await sync(host, viewer);
       host.click('start'); await sync(host, viewer);
-      assert.equal(current(host).active.engine, 'chaos-v22');
+      assert.equal(current(host).active.engine, 'chaos-v23');
       for (const g of [host, viewer]) assert.match(g.$('god-card').textContent, mascot);
       let warned = false, lanes = [];
       const swapped = new Set();
@@ -1077,7 +1079,7 @@ const giftsOf = host => current(host).active.lineup.gifts;
 test('chaos-v21 gift market: players buy and un-buy until it closes, and every page opens the same boxes on the treasure stage and scores the same round at 2 points', async () => {
   const { host, pages, all, step } = await giftRoom();
   try {
-    assert.equal(current(host).active.engine, 'chaos-v22');
+    assert.equal(current(host).active.engine, 'chaos-v23');
     assert.deepEqual(giftsOf(host), [false, false, false]);
     for (const g of all) assert.match(g.$('god-card').textContent, /BÀ CHÚA KHO MỞ KHO/);
     assert.equal(buyButton(pages[0]), null, 'no market while the god speaks');
@@ -1093,7 +1095,7 @@ test('chaos-v21 gift market: players buy and un-buy until it closes, and every p
     assert.deepEqual(giftsOf(host), [false, true, true]);
     assert.match(host.$('god-card').textContent, /2 người đã mua quà/);
     assert.match(buyButton(pages[0]).textContent, /Đã mua/);
-    const seed = current(host).active.seed, V = host.window.DuckChaosEngineV22, boxes = [1, 2].map(d => V.giftBoxes.find(b => b.id === V.giftBoxFor(seed, d)));
+    const seed = current(host).active.seed, V = host.window.DuckChaosEngineV23, boxes = [1, 2].map(d => V.giftBoxes.find(b => b.id === V.giftBoxFor(seed, d)));
     const opened = g => g.window.document.querySelectorAll('#god-card .gift-slot.open').length;
     for (let i = 0; i < 80 && !all.every(g => g.$('god-card').querySelector('.gift-stage')); i++) await step(); // the market closes: the stage
     for (const g of all) assert.equal(g.window.document.querySelectorAll('#god-card .gift-slot').length, 2, 'one sealed box per buyer');
@@ -1128,7 +1130,7 @@ test('chaos-v21 gift market over a slow line: a buy the host gets before the clo
   try {
     const a = () => current(host).active;
     for (let i = 0; i < 400 && !(a() && buyButton(pages[0]) && buyButton(pages[1])); i++) await step();
-    const closeAt = a().startAt - (3 + host.window.DuckChaosEngineV22.giftOpen) * 1000, nowOf = g => g.window.Date.now();
+    const closeAt = a().startAt - (3 + host.window.DuckChaosEngineV23.giftOpen) * 1000, nowOf = g => g.window.Date.now();
     while (nowOf(pages[1]) < closeAt - 2500) await step();
     buyButton(pages[1]).click(); // Bình: well before the close
     while (nowOf(pages[0]) < closeAt - 300) await step();
@@ -1143,6 +1145,138 @@ test('chaos-v21 gift market over a slow line: a buy the host gets before the clo
     pages.forEach(g => assert.deepEqual(tableOf(g), table));
     assert.deepEqual([...host.errors, ...pages.flatMap(g => g.errors)].map(String), []);
   } finally { for (const g of all) await g.close(); }
+});
+
+// chaos-v23: 🍈 Ăn khế and 🐃 Chọi trâu open a market like Bà Chúa Kho's (user 2026-12-23). The host's player picks duck 0
+// on the host page, the other players in turn on theirs (the last one is dealt).
+// Firebase keeps no null field: a request pushed with `target: null` reaches the host without `target`.
+const likeFirebase = { beforeScripts(window) { window.BroadcastChannel = class extends Channel { postMessage(data) { super.postMessage(data?.kind === 'request' ? JSON.parse(JSON.stringify(data, (k, v) => (v === null ? undefined : v))) : data); } }; } };
+async function marketRoom(kingo, names) {
+  const host = loadGame({}, { ...withChannel, url: `http://localhost/?kingo=${kingo}` }), pages = [];
+  host.fill('setup-season-name', 'Mùa hội'); host.fill('setup-names', names.join('\n')); host.fill('setup-date', '2026-12-23'); host.fill('setup-rounds', '3'); host.fill('setup-duration', '55');
+  submit(host, 'setup-form'); await settle();
+  const code = host.storage()['vit-dua-room'];
+  host.click('room-close'); host.click('skills-close');
+  for (const name of names.slice(1)) pages.push(loadGame({}, { ...likeFirebase, url: `http://localhost/?phong=${code}&ten=${name}` }));
+  const all = [host, ...pages], step = async (ms = 100) => { for (const g of all) g.advance(ms, 50); await new Promise(r => setTimeout(r, 25)); };
+  for (let i = 0; i < 10; i++) await step();
+  for (let i = 0; i < 40 && !duck(host, 0); i++) await step();
+  duck(host, 0).click();
+  for (let k = 0; k < pages.length - 1; k++) { for (let i = 0; i < 40 && duck(pages[k], k + 1)?.disabled !== false; i++) await step(); duck(pages[k], k + 1).click(); }
+  for (let i = 0; i < 60 && host.$('start').disabled; i++) await step();
+  host.click('start');
+  for (let i = 0; i < 60 && !all.every(g => g.$('god-card')); i++) await step();
+  return { host, pages, all, step };
+}
+const labelOf = (g, d) => g.window.document.querySelectorAll('#lanes .racer')[d].textContent;
+const finish = async (all, step) => { for (let i = 0; i < 1600 && !all.every(g => g.$('result-dialog').open); i++) await step(); for (let i = 0; i < 20; i++) await step(); };
+
+test('chaos-v23 Ăn khế: players switch to túi 12 gang until the market closes, every page shows the bags and scores the same round', async () => {
+  const { host, pages, all, step } = await marketRoom('khe', ['Phú', 'An', 'Bình']);
+  try {
+    assert.equal(current(host).active.engine, 'chaos-v23');
+    assert.deepEqual(giftsOf(host), [false, false, false], 'everyone starts with túi 3 gang');
+    for (const g of all) assert.match(g.$('god-card').textContent, /CHIM THẦN/);
+    assert.equal(buyButton(pages[0]), null, 'no market while the bird speaks');
+    for (let i = 0; i < 90 && !pages.every(buyButton); i++) await step();
+    assert.match(buyButton(pages[0]).textContent, /Túi 3 gang/);
+    buyButton(pages[0]).click(); key(pages[1], 'KeyG', 'g');
+    for (let i = 0; i < 5; i++) await step();
+    assert.deepEqual(giftsOf(host), [false, true, true]);
+    buyButton(pages[1]).click(); for (let i = 0; i < 5; i++) await step(); // Bình goes back to 3 gang …
+    assert.deepEqual(giftsOf(host), [false, true, false]);
+    buyButton(pages[1]).click(); for (let i = 0; i < 5; i++) await step(); // … and greedy again
+    assert.deepEqual(giftsOf(host), [false, true, true]);
+    assert.match(buyButton(pages[0]).textContent, /Túi 12 gang/);
+    assert.match(host.$('god-card').textContent, /2 người may túi 12 gang/);
+    assert.equal(buyButton(host), null, 'the host only counts');
+    for (let i = 0; i < 80 && !all.every(g => /Chim thần cất cánh/.test(g.$('god-card').textContent)); i++) await step();
+    for (const g of all) { assert.match(g.$('god-card').textContent, /Túi 12 gang: An, Bình/); for (const d of [1, 2]) assert.match(labelOf(g, d), /💰/); assert.doesNotMatch(labelOf(g, 0), /💰/); }
+    assert.equal(buyButton(pages[0]), null, 'closed: no more switching');
+    await finish(all, step);
+    const round = current(host).session.rounds[0], replay = current(host).raceReplays.at(-1);
+    assert.equal(round.twist, 'khe'); assert.deepEqual(round.bags, [1, 2]);
+    for (const e of round.entries) assert.equal(e.points, host.window.DuckTournament.roundPoints(3, e.rank, !!e.star, 5, 'khe', { bag: e.duckId > 0 }));
+    const table = tableOf(host);
+    for (const g of all) assert.match(g.$('result-content').textContent, /Túi 12 gang/);
+    pages.forEach(g => { assert.deepEqual(tableOf(g), table); assert.equal(g.$('river').dataset.ended, sigOf(replay.lineup)); });
+    assert.deepEqual([...host.errors, ...pages.flatMap(g => g.errors)].map(String), []);
+  } finally { for (const g of all) await g.close(); }
+});
+
+test('chaos-v23 Ăn khế: a page that draws no frame (a tab in the background) still tags the duck that took túi 12 gang', async () => {
+  const { host, pages, all, step } = await marketRoom('khe', ['Phú', 'An', 'Bình']);
+  const [an, binh] = pages, awake = async () => { for (const g of [host, an]) g.advance(100, 50); await new Promise(r => setTimeout(r, 25)); };
+  try {
+    for (let i = 0; i < 90 && !buyButton(an); i++) await step();
+    buyButton(an).click(); // from here Bình's page only hears the host
+    for (let i = 0; i < 20 && !giftsOf(host)[1]; i++) await awake();
+    assert.deepEqual(giftsOf(host), [false, true, false]);
+    for (let i = 0; i < 10 && !/💰/.test(labelOf(binh, 1)); i++) await settle();
+    assert.match(labelOf(binh, 1), /💰 An/, "Bình's page tags An's duck");
+    assert.doesNotMatch(labelOf(binh, 2), /💰/);
+  } finally { for (const g of all) await g.close(); }
+});
+const duelsOf = host => current(host).active.lineup.duels;
+const pickFor = (g, d) => g.window.document.querySelector(`#god-card .duel-pick[data-duck="${d}"]`);
+test('chaos-v23 Chọi trâu: one kèo per person, first come first served, switch or cancel until the close, and the higher duck takes 3 points', async () => {
+  const { host, pages, all, step } = await marketRoom('buffalo', ['Phú', 'An', 'Bình', 'Chi']);
+  const [an, binh, chi] = pages;
+  try {
+    assert.equal(current(host).active.engine, 'chaos-v23');
+    assert.deepEqual(duelsOf(host), [null, null, null, null]);
+    for (const g of all) assert.match(g.$('god-card').textContent, /MỞ HỘI/);
+    for (let i = 0; i < 90 && !pickFor(an, 2); i++) await step();
+    assert.equal(pickFor(an, 1), null, 'nobody challenges themselves');
+    assert.equal(pickFor(host, 2), null, 'the host only shows the kèo');
+    pickFor(an, 2).click(); pickFor(chi, 2).click(); // An and Chi both go for Bình at once
+    for (let i = 0; i < 8; i++) await step();
+    const d = duelsOf(host), winner = d[1] === 2 ? 1 : 3, loser = winner === 1 ? 3 : 1, wPage = winner === 1 ? an : chi, lPage = winner === 1 ? chi : an;
+    assert.equal(d[winner], 2, 'one of them got Bình'); assert.equal(d[loser], null, 'the other was refused: Bình is in one kèo only');
+    assert.equal(pickFor(binh, 0), null, 'Bình is challenged: no buttons on their page');
+    assert.match(binh.$('god-card').textContent, /đã thách bạn/);
+    assert.equal(pickFor(lPage, 2).disabled, true, 'Bình shows as taken');
+    pickFor(lPage, 0).click(); for (let i = 0; i < 5; i++) await step(); // the other one challenges Phú
+    assert.equal(duelsOf(host)[loser], 0);
+    assert.equal(pickFor(wPage, 0).disabled, true, 'Phú is taken now');
+    pickFor(wPage, 2).click(); for (let i = 0; i < 5; i++) await step(); // a second tap cancels …
+    assert.equal(duelsOf(host)[winner], null);
+    pickFor(wPage, 2).click(); for (let i = 0; i < 5; i++) await step(); // … and a third takes Bình again
+    assert.deepEqual(duelsOf(host), winner === 1 ? [null, 2, null, 0] : [null, 0, null, 2]);
+    for (let i = 0; i < 80 && !all.every(g => /Hội đóng/.test(g.$('god-card').textContent)); i++) await step();
+    for (const g of all) for (let k = 0; k < 4; k++) assert.match(labelOf(g, k), /🐃/, `duck ${k} shows its kèo`);
+    assert.equal(pickFor(an, 0), null, 'closed: no more challenges');
+    await finish(all, step);
+    const round = current(host).session.rounds[0], replay = current(host).raceReplays.at(-1);
+    assert.equal(round.twist, 'buffalo');
+    assert.deepEqual(round.bouts, winner === 1 ? [[1, 2], [3, 0]] : [[1, 0], [3, 2]]);
+    const rankOf = id => round.entries.find(e => e.duckId === id).rank;
+    for (const e of round.entries) {
+      const bout = round.bouts.find(b => b.includes(e.duckId)), rival = bout.find(x => x !== e.duckId);
+      assert.equal(e.points, (4 - e.rank + 1 + (e.rank < rankOf(rival) ? 3 : -3)) * (e.star ? 2 : 1));
+    }
+    const table = tableOf(host);
+    for (const g of all) assert.match(g.$('result-content').textContent, /thắng kèo/);
+    pages.forEach(g => { assert.deepEqual(tableOf(g), table); assert.equal(g.$('river').dataset.ended, sigOf(replay.lineup)); });
+    assert.deepEqual([...host.errors, ...pages.flatMap(g => g.errors)].map(String), []);
+  } finally { for (const g of all) await g.close(); }
+});
+
+test('chaos-v23: the host page reloads in the middle of a market (chợ quà, Ăn khế, Chọi trâu) and goes on with the same race', async () => {
+  for (const kingo of ['gift', 'khe', 'buffalo']) {
+    const { host, pages, step } = await marketRoom(kingo, ['Phú', 'An', 'Bình']);
+    let again = null, closed = false;
+    try {
+      for (let i = 0; i < 10; i++) await step(); // 1 s into the market
+      const before = current(host).active;
+      assert.ok(before.countdownLeft > 9, `${kingo}: still in the market (${before.countdownLeft})`);
+      const saved = host.storage(); await host.close(); closed = true;
+      again = loadGame(saved, { ...withChannel, url: 'http://localhost/' }); await settle();
+      assert.equal(again.$('storage-warning').hidden, true, `${kingo}: ${again.$('storage-warning').textContent}`);
+      assert.equal(current(again).active.id, before.id, `${kingo}: the same race`);
+      assert.deepEqual(again.errors.map(String), []);
+    } finally { if (!closed) await host.close(); for (const g of [again, ...pages]) await g?.close(); }
+  }
 });
 
 // Long river (display only): pages sized like a laptop (view 800 px, world 2080 px, runway 1900 px).
@@ -1162,7 +1296,7 @@ test("long river: a player's camera follows their own duck, the host's the leade
     duck(host, 0).click(); await sync(host, viewer); duck(viewer, 1).click(); await sync(host, viewer);
     host.click('start'); await sync(host, viewer, 100);
     const elapsed = () => current(host).active?.elapsed ?? 0, a = current(host).active;
-    const sprint = host.window.DuckChaosEngineV22.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).sprintStart;
+    const sprint = host.window.DuckChaosEngineV23.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).sprintStart;
     for (let i = 0; i < 400 && elapsed() < 20; i++) await sync(host, viewer, 500);
     const doc = page => page.window.document, lead = page => doc(page).querySelector('.racer.leading');
     const mine = doc(viewer).querySelector('.racer.mine');
@@ -1197,7 +1331,7 @@ test("long river: in Chú Cuội's fog the sprint keeps a player's camera on the
     duck(host, 0).click(); await sync(host, viewer); duck(viewer, 1).click(); await sync(host, viewer);
     host.click('start'); await sync(host, viewer, 100);
     const elapsed = () => current(host).active?.elapsed ?? 0, a = current(host).active;
-    const sprint = host.window.DuckChaosEngineV22.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).sprintStart;
+    const sprint = host.window.DuckChaosEngineV23.createRace(['a', 'b', 'c'], 55, a.seed, a.lineup).sprintStart;
     for (let i = 0; i < 600 && elapsed() < sprint + 2; i++) await sync(host, viewer, 250);
     const doc = viewer.window.document, mine = doc.querySelector('.racer.mine');
     assert.ok(elapsed() < 55, 'still racing');

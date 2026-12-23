@@ -60,7 +60,7 @@ test('duck cards show the skill and trait dealt for this round; the race uses ex
     setup(game);
     const cards = [...game.$('duck-grid').querySelectorAll('button')];
     assert.equal(cards.length, 7);
-    const lineup = current(game).lineup, V3 = game.window.DuckChaosEngineV22;
+    const lineup = current(game).lineup, V3 = game.window.DuckChaosEngineV23;
     for (let id = 0; id < cards.length; id++) {
       assert.ok(cards[id].querySelector('.skill-tag').textContent.includes(V3.skills.find(s => s.id === lineup.skills[id]).name));
       assert.ok(cards[id].querySelector('.talent-tag').textContent.includes(V3.traits.find(t => t.id === lineup.traits[id]).name));
@@ -75,7 +75,7 @@ test('duck cards show the skill and trait dealt for this round; the race uses ex
     assert.equal(restored.$('skill-reveal').querySelectorAll('[data-skill-id]').length, 0);
     assert.equal(restored.$('start').disabled, true);
     chooseAll(restored); restored.click('start');
-    assert.equal(current(restored).active.engine, 'chaos-v22');
+    assert.equal(current(restored).active.engine, 'chaos-v23');
     assert.equal(restored.$('selection').hidden, true);
     assert.equal(restored.$('track').hidden, false);
     const revealed = [...restored.$('skill-reveal').querySelectorAll('[data-skill-id]')];
@@ -109,7 +109,7 @@ test('F5 mid-race preserves revealed skills, event chronology, result and one-ti
     assert.deepEqual(round.entries, current(game).session.rounds[0].entries);
     assert.deepEqual(round.entries.map(e => e.points), [7, 6, 5, 4, 3, 2, 1]);
     assert.equal(current(restored).raceReplays.length, 1);
-    assert.deepEqual(current(restored).raceReplays[0], { id: round.id, seed: original.seed, engine: 'chaos-v22', lineup: original.lineup });
+    assert.deepEqual(current(restored).raceReplays[0], { id: round.id, seed: original.seed, engine: 'chaos-v23', lineup: original.lineup });
     restored.advance(100000);
     assert.equal(current(restored).session.rounds.length, 1);
     after = loadGame(restored.storage());
@@ -134,7 +134,7 @@ test('pre-update active season race keeps legacy simulation, then next round opt
     assert.deepEqual(current(game).session.rounds[0].entries.map(e => e.duckId), expected.results.map(r => r.id));
     assert.equal(current(game).raceReplays?.length ?? 0, 0);
     game.click('result-next'); chooseAll(game); game.click('start');
-    assert.equal(current(game).active.engine, 'chaos-v22');
+    assert.equal(current(game).active.engine, 'chaos-v23');
     noErrors(game);
   } finally { await game.close(); }
 });
@@ -205,11 +205,11 @@ test('ten seven-player chaos rounds retain daily points and only assess60k/40k a
 // The draw keeps two cycles (user, 2026-12-21): the score kì ngộ come in about 40% of the regular rounds and cycle among
 // themselves; the rest cycle on their own. Inside a family a rule comes back only once every other rule of that family
 // that could come in that race has come since the cycle began. A tiebreak (mild only) may repeat early, which starts the
-// family's next cycle. No room here, so no gift. At most 3 regular rounds a day get a mild kì ngộ (user, 2026-12-22);
+// family's next cycle. No room here, so no market kì ngộ (gift, khe, buffalo). At most 3 regular rounds a day get a mild kì ngộ (user, 2026-12-22);
 // once a day has 3, a mild one can't come in its regular rounds.
-const SCORE = ['gift', 'jar', 'points2', 'lucky', 'thief'];
+const SCORE = ['gift', 'jar', 'points2', 'lucky', 'thief', 'khe', 'buffalo'], MARKET = ['gift', 'khe', 'buffalo'];
 function checkCycles(game, days) {
-  const rules = game.window.DuckChaosEngineV22.dayRules.filter(r => r.id !== 'ogre' && r.id !== 'gift');
+  const rules = game.window.DuckChaosEngineV23.dayRules.filter(r => r.id !== 'ogre' && !MARKET.includes(r.id));
   const live = rules.map(r => r.id), mild = new Set(rules.filter(r => !r.big).map(r => r.id));
   const seen = { true: new Set(), false: new Set() }, order = days.flatMap(d => d.races.map(r => r.lineup.rule)).join(',');
   let previous = null;
@@ -270,7 +270,7 @@ for (const [rule, key] of [['lucky', 'place'], ['thief', 'place'], ['jar', 'jar'
       setup(game, 3);
       chooseAll(game); runRound(game);
       const e = current(game), round = e.session.rounds[0], replay = e.raceReplays.at(-1);
-      assert.equal(replay.engine, 'chaos-v22');
+      assert.equal(replay.engine, 'chaos-v23');
       assert.equal(replay.lineup.rule, rule);
       assert.equal(round.twist, rule);
       assert.ok(round[key] !== undefined, `${key} kept`);
@@ -324,7 +324,7 @@ test('saved chaos-v1 active race restores with chaos-v1 and keeps its recap', as
     assert.ok(recap, 'older v1 replay still opens');
     assert.ok(recap.textContent.includes(C1.talentFor(0).name), 'v1 recap still lists talents');
     game.click('result-next'); game.click('next'); chooseAll(game); game.click('start');
-    assert.equal(current(game).active.engine, 'chaos-v22');
+    assert.equal(current(game).active.engine, 'chaos-v23');
     noErrors(game);
   } finally { await game.close(); }
 });
@@ -334,8 +334,8 @@ test('new races carry a weather that the river shows', async () => {
   try {
     setup(game); chooseAll(game); game.click('start');
     const active = current(game).active;
-    assert.equal(active.engine, 'chaos-v22');
-    const race = game.window.DuckChaosEngineV22.createRace(names.map((_, id) => A.name(id)), 55, active.seed, active.lineup); // the lineup carries the day rule, which can change the weather
+    assert.equal(active.engine, 'chaos-v23');
+    const race = game.window.DuckChaosEngineV23.createRace(names.map((_, id) => A.name(id)), 55, active.seed, active.lineup); // the lineup carries the day rule, which can change the weather
     assert.ok(game.$('weather-label').textContent.includes(race.weather.name));
     assert.ok(game.window.document.querySelector('.race-water').classList.contains(`weather-${race.weather.id}`));
     assert.ok(game.$('map-name').textContent.includes(race.map.name.toUpperCase()), 'the river header names the map');
@@ -383,7 +383,7 @@ test('Sơn Tinh – Thủy Tinh: each duck shows its side on its name tag, its l
   try {
     setup(game, 3);
     chooseAll(game); game.click('start'); game.advance(16000, 50);
-    const doc = game.window.document, water = current(game).active && game.window.DuckChaosEngineV22.createRace(names.map((_, i) => `V${i}`), 25, current(game).active.seed, current(game).active.lineup).water;
+    const doc = game.window.document, water = current(game).active && game.window.DuckChaosEngineV23.createRace(names.map((_, i) => `V${i}`), 25, current(game).active.seed, current(game).active.lineup).water;
     assert.ok(Array.isArray(water) && water.length, 'a sides race');
     const racers = [...doc.querySelectorAll('#lanes .racer')], lanes = [...doc.querySelectorAll('#lanes .lane')], dots = [...doc.querySelectorAll('.race-map .map-dot')];
     racers.forEach((r, id) => {
@@ -399,7 +399,7 @@ test('Sơn Tinh – Thủy Tinh: each duck shows its side on its name tag, its l
 });
 
 // ---------- chaos-v21 passives on screen (user 2026-12-22: "nhìn cho nó rõ ràng") ----------
-const raceOf = game => { const a = current(game).active; return game.window.DuckChaosEngineV22.createRace(names.map((_, id) => A.name(id)), 55, a.seed, a.lineup); };
+const raceOf = game => { const a = current(game).active; return game.window.DuckChaosEngineV23.createRace(names.map((_, id) => A.name(id)), 55, a.seed, a.lineup); };
 const runTo = (game, t) => { for (let i = 0; i < 4000 && (current(game).active?.elapsed ?? 0) < t; i++) game.advance(50, 50); };
 
 test('chaos-v21: every duck shows its passive badge armed, and it greys out when the passive fires', async () => {
@@ -424,7 +424,7 @@ test('chaos-v21: every duck shows its passive badge armed, and it greys out when
 
 test('chaos-v21: a passive banner waits for the skill banner of the same tick, then shows', async () => {
   const engine = readFileSync(new URL('../dist/chaos-engine-v2.js', import.meta.url), 'utf8');
-  const allRecharge = engine.replace('return dealLineup(V22_RULES, count, seed);', 'return { ...dealLineup(V22_RULES, count, seed), traits: Array(count).fill(\'recharge\') };');
+  const allRecharge = engine.replace('return dealLineup(V23_RULES, count, seed);', 'return { ...dealLineup(V23_RULES, count, seed), traits: Array(count).fill(\'recharge\') };');
   assert.notEqual(allRecharge, engine);
   const game = loadGame({}, { scripts: { 'chaos-engine-v2.js': allRecharge } });
   try {
@@ -469,7 +469,7 @@ test('a saved chaos-v20 race still shows its trait badges and no passive badge',
 // ---------- chaos-v21 final review: passives stay calm and their marks stay honest ----------
 const v21Traits = traits => {
   const engine = readFileSync(new URL('../dist/chaos-engine-v2.js', import.meta.url), 'utf8');
-  const patched = engine.replace('return dealLineup(V22_RULES, count, seed);', `return { ...dealLineup(V22_RULES, count, seed), traits: Array.from({ length: count }, (_, i) => ${JSON.stringify(traits)}[i % ${traits.length}]) };`);
+  const patched = engine.replace('return dealLineup(V23_RULES, count, seed);', `return { ...dealLineup(V23_RULES, count, seed), traits: Array.from({ length: count }, (_, i) => ${JSON.stringify(traits)}[i % ${traits.length}]) };`);
   assert.notEqual(patched, engine);
   return { scripts: { 'chaos-engine-v2.js': patched } };
 };

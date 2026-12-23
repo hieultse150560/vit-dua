@@ -144,6 +144,15 @@ Mỗi trận còn có 2–4 **sự kiện sông nước** (nhân theo `ceil(N / 
 
 Có 18 đặc tính; mỗi trận 7 vịt nhận 7 cái khác nhau. Đo 40.000 trận 7 vịt × 40 giây: người có đặc tính nào cũng thắng trong khoảng 0,85–1,14 lần mức công bằng (test giữ mốc 0,7–1,3).
 
+### `chaos-v23`: 🍈 Ăn khế trả vàng và 🐃 Chọi trâu
+
+Trận mới chạy `chaos-v23`: trận đua y hệt `chaos-v22`, thêm hai kì ngộ lớn tính điểm. Cả hai mở chợ 8 giây sau lời thần, giống chợ quà của Bà Chúa Kho, và chỉ ra khi đang mở phòng. Người chơi chọn trên trang của mình; trang máy chủ chỉ đếm. Chợ đóng 3 giây trước 3-2-1.
+
+- 🍈 **Ăn khế trả vàng**: ai cũng cầm sẵn túi 3 gang (điểm như thường +3). Bấm nút hoặc phím G để may túi 12 gang, bấm lại để về túi 3 gang. Túi 12 gang về nửa trên (7 người: top 3) thì điểm ×3, nửa dưới rơi xuống biển, 0 điểm. Vịt túi 12 gang đeo 💰 trên tên suốt trận. Không ra ở vòng cuối ngày (ngôi sao còn lại đều nổ ở vòng đó).
+- 🐃 **Chọi trâu**: ai muốn thì bấm tên một người để thách. Mỗi người chỉ dính một kèo: ai đã thách hoặc bị thách thì không ai thách được nữa, ai bấm tới máy chủ trước thì được. Bấm tên khác để đổi, bấm lại tên mình đã thách để huỷ. Về đích ai đứng trên lấy 3 điểm của người kia (về chót mà thua kèo thì 1 − 3 = −2). Hai vịt có kèo đeo 🐃 và tên đối thủ suốt trận.
+- ⭐ nhân đôi cả lượt như các kì ngộ tính điểm khác (túi 12 gang về nhất có ⭐, 7 người: 7 × 3 × 2 = 42; âm cũng nhân đôi).
+- Bảng kết quả ghi ai mang vàng về, ai rơi xuống biển, ai thắng kèo ai, và phép tính từng dòng ("= 7×3", "= 6 +3", "= 4 −3").
+
 ### `chaos-v22`: nội tại chỉ nổ khi có tác dụng thật
 
 Trận mới chạy `chaos-v22`. Vẫn là 10 nội tại của `chaos-v21`, cùng skill, kì ngộ, quà và tinh chỉnh. Chỉ khác ở lúc nội tại nổ và câu nó báo:

@@ -120,15 +120,19 @@
   // ids) the rounded-up average of the group's points; 'sides' (Sơn Tinh – Thủy Tinh) gives each duck of the side with the
   // higher average points SIDE_BONUS (`water`: the Thủy side's duck ids, the rest is Sơn; a tie: nobody); 'ogre' (Thạch
   // Sanh) gives the `hero` duck HERO_BONUS. The star doubles the whole round, bonus included.
-  const TWISTS = new Set(['reverse', 'points2', 'lucky', 'thief', 'jar', 'gift', 'thread', 'sides', 'ogre']);
-  const SIDE_BONUS = 2, HERO_BONUS = 2;
+  // chaos-v23 adds two chosen in a market at the start: 'khe' (Ăn khế trả vàng) scores a duck in `bags` (túi 12 gang)
+  // BAG_TIMES in the top half and 0 below, any other duck +SAFE_BAG (túi 3 gang); 'buffalo' (Chọi trâu): in each of `bouts`
+  // ([challenger, target] duck pairs, nobody twice) the duck finishing higher takes BOUT_STAKE points from the other.
+  const TWISTS = new Set(['reverse', 'points2', 'lucky', 'thief', 'jar', 'gift', 'thread', 'sides', 'ogre', 'khe', 'buffalo']);
+  const SIDE_BONUS = 2, HERO_BONUS = 2, SAFE_BAG = 3, BAG_TIMES = 3, BOUT_STAKE = 3;
   const GIFT_PRICE = 1, GIFT_PRICES = new Set([1, 2]), GIFT_POINTS = { gold: 6, lixi: 4, empty: 0, loss: -2, vault: 8, fortune: 12, bust: -4 }, JARS = new Set([1, 2, 3, -2, -3]);
   const GIFT_BOX_IDS = Object.freeze(['gold', 'lixi', 'godluck', 'rocket', 'carp', 'shield', 'clover', 'balloon', 'empty', 'loss', 'doze', 'bolt', 'turtle', 'hook', 'swap', 'vault', 'fortune', 'dragon', 'bust']);
-  function roundPoints(count, rank, star, version, twist = null, { place = null, jar = null, gift = null, price = null, mates = null, bonus = 0 } = {}) {
+  function roundPoints(count, rank, star, version, twist = null, { place = null, jar = null, gift = null, price = null, mates = null, bonus = 0, bag = false } = {}) {
     const finish = twist === 'reverse' ? count - rank + 1 : twist === 'thief' && rank === 1 ? place : twist === 'thief' && rank === place ? 1 : rank;
     let base = (count - finish + 1) * (twist === 'points2' ? 2 : 1) * (twist === 'lucky' && rank === place ? 3 : 1);
     if (twist === 'jar') base = jar > 0 ? base * jar : Math.ceil(base / -jar);
     if (twist === 'thread' && mates) base = Math.ceil(mates.reduce((sum, r) => sum + count - r + 1, 0) / mates.length);
+    if (twist === 'khe') base = !bag ? base + SAFE_BAG : finish <= Math.floor(count / 2) ? base * BAG_TIMES : 0;
     base += bonus;
     const doubled = star && (version >= 5 || finish <= Math.floor(count / 2));
     const box = gift ? (gift === 'godluck' ? base : GIFT_POINTS[gift] ?? 0) - (price ?? GIFT_PRICE) : 0;
@@ -137,7 +141,7 @@
   }
   // The hidden value a twist needs, and only that: a place (lucky 1..count, thief 2..count), a jar factor or a gift price
   // other than 1.
-  function twistExtra(twist, count, { place = null, jar = null, price = null, groups = null, water = null, hero = null } = {}) {
+  function twistExtra(twist, count, { place = null, jar = null, price = null, groups = null, water = null, hero = null, bags = null, bouts = null } = {}) {
     const placed = twist === 'lucky' || twist === 'thief';
     const duck = id => Number.isInteger(id) && id >= 0 && id < count, all = list => list.every(duck) && new Set(list).size === list.length;
     // Ông Tơ: groups of 2, one of 3 when the count is odd, every duck once.
@@ -147,16 +151,25 @@
     const sided = Array.isArray(water) && all(water) && (water.length === Math.floor(count / 2) || water.length === Math.ceil(count / 2));
     if (twist === 'sides' ? !sided : water !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
     if (twist === 'ogre' ? !duck(hero) : hero !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
+    if (twist === 'khe' ? !(Array.isArray(bags) && all(bags)) : bags !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
+    const paired = Array.isArray(bouts) && bouts.every(b => Array.isArray(b) && b.length === 2) && all(bouts.flat());
+    if (twist === 'buffalo' ? !paired : bouts !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
     if (placed ? !(Number.isInteger(place) && place >= (twist === 'thief' ? 2 : 1) && place <= count) : place !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
     if (twist === 'jar' ? !JARS.has(jar) : jar !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
     if (twist === 'gift' ? !(price === null || GIFT_PRICES.has(price)) : price !== null) fail('Kì ngộ của lượt đua không hợp lệ.');
     return { ...(placed ? { place } : {}), ...(twist === 'jar' ? { jar } : {}), ...(twist === 'gift' && price !== null && price !== GIFT_PRICE ? { price } : {}),
-      ...(twist === 'thread' ? { groups: groups.map(g => [...g]) } : {}), ...(twist === 'sides' ? { water: [...water] } : {}), ...(twist === 'ogre' ? { hero } : {}) };
+      ...(twist === 'thread' ? { groups: groups.map(g => [...g]) } : {}), ...(twist === 'sides' ? { water: [...water] } : {}), ...(twist === 'ogre' ? { hero } : {}),
+      ...(twist === 'khe' ? { bags: [...bags] } : {}), ...(twist === 'buffalo' ? { bouts: bouts.map(b => [...b]) } : {}) };
   }
   // chaos-v18: what a duck's points need from the others (`rankOf`: duck id -> rank): its group's ranks or its bonus.
-  function share(twist, { groups = null, water = null, hero = null }, rankOf, count, duckId) {
+  function share(twist, { groups = null, water = null, hero = null, bags = null, bouts = null }, rankOf, count, duckId) {
     if (twist === 'thread') return { mates: (groups.find(g => g.includes(duckId)) ?? fail('Kì ngộ của lượt đua không hợp lệ.')).map(id => rankOf(id)) };
     if (twist === 'ogre') return { bonus: duckId === hero ? HERO_BONUS : 0 };
+    if (twist === 'khe') return { bag: bags.includes(duckId) };
+    if (twist === 'buffalo') {
+      const bout = bouts.find(b => b.includes(duckId)), rival = bout?.find(id => id !== duckId);
+      return { bonus: bout ? (rankOf(duckId) < rankOf(rival) ? BOUT_STAKE : -BOUT_STAKE) : 0 };
+    }
     if (twist !== 'sides') return {};
     const mean = list => list.reduce((sum, id) => sum + count - rankOf(id) + 1, 0) / list.length;
     const thuy = mean(water), son = mean([...Array(count).keys()].filter(id => !water.includes(id)));
@@ -207,13 +220,13 @@
     });
   }
 
-  function recordRound(session, { id, picks, order, completedAt, stars = [], twist = null, place = null, jar = null, price = null, groups = null, water = null, hero = null, gifts = {} } = {}) {
+  function recordRound(session, { id, picks, order, completedAt, stars = [], twist = null, place = null, jar = null, price = null, groups = null, water = null, hero = null, bags = null, bouts = null, gifts = {} } = {}) {
     identifier(id, 'Mã lượt đua');
     if (twist !== null && !TWISTS.has(twist)) fail('Kì ngộ của lượt đua không hợp lệ.');
     if (session.rounds.some(round => round.id === id)) return session;
     if (session.tiebreaks.some(round => round.id === id)) fail('Mã lượt đua đã được sử dụng.');
     if (session.rounds.length >= session.roundLimit) fail('Đã hoàn tất số lượt của giải đua.');
-    const extra = twistExtra(twist, session.players.length, { place, jar, price, groups, water, hero }), given = validGifts(twist, session.players, gifts);
+    const extra = twistExtra(twist, session.players.length, { place, jar, price, groups, water, hero, bags, bouts }), given = validGifts(twist, session.players, gifts);
     const entries = resultEntries(session.players, picks, order, true, validateStars(session, stars), session.version, twist, extra, given);
     const round = { id, number: session.rounds.length + 1, entries, completedAt: timestamp(completedAt), ...(twist ? { twist } : {}), ...extra };
     return { ...session, rounds: [...session.rounds, round] };
@@ -315,7 +328,7 @@
     const twist = has(record, 'twist') ? record.twist : null;
     if (twist !== null && (!awardPoints || !TWISTS.has(twist))) fail('Dữ liệu kì ngộ đã lưu không hợp lệ.');
     const kept = key => (has(record, key) ? record[key] : null);
-    const extra = twistExtra(twist, players.length, { place: kept('place'), jar: kept('jar'), price: kept('price'), groups: kept('groups'), water: kept('water'), hero: kept('hero') });
+    const extra = twistExtra(twist, players.length, { place: kept('place'), jar: kept('jar'), price: kept('price'), groups: kept('groups'), water: kept('water'), hero: kept('hero'), bags: kept('bags'), bouts: kept('bouts') });
     const playerIds = new Set(players.map(player => player.id));
     const seen = new Set();
     const picks = Object.create(null), order = new Array(players.length);
